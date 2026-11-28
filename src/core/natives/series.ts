@@ -12,6 +12,7 @@ import {
   NONE, TRUE, integer, char, logic, strictEqual,
   type Cell, type BlockCell, type StringCell, type Series,
 } from '../values.ts';
+import { mapFind, keyOut } from '../maps.ts';
 import { bindSeries, copyDeep } from '../ctx.ts';
 import { isEqual, compare, foldCase } from '../compare.ts';
 import { pick, isMiss } from '../access.ts';
@@ -296,7 +297,7 @@ function findIn(s: SeriesCell, v: Cell, o: FindOpts): { at: number; len: number 
   return { at: -1, len };
 }
 
-native('find', '["Finds a value in a series; gives the series where it is, or none." series [series! none! typeset! bitset!] value [any-type!] /part "Look only this far" length [integer! decimal! series!] /only "A block is one value" /case "Capitals matter" /skip "Look only at every so many" size [integer!] /last "Find the last one" /tail "Give the series just after it" /match "Only where the series is" /reverse "Look back from where the series is" /any "In a string, * is any run of characters and ? any one" /same "In a block, the very same value (same?), not an equal one"]', (_t, f) => {
+native('find', '["Finds a value in a series; gives the series where it is, or none." series [series! map! none! typeset! bitset!] value [any-type!] /part "Look only this far" length [integer! decimal! series!] /only "A block is one value" /case "Capitals matter" /skip "Look only at every so many" size [integer!] /last "Find the last one" /tail "Give the series just after it" /match "Only where the series is" /reverse "Look back from where the series is" /any "In a string, * is any run of characters and ? any one" /same "In a block, the very same value (same?), not an equal one"]', (_t, f) => {
   const x = f.args[0]!;
   if (x.t === K.None) return value(NONE);
   const bad = countsFail(used(f.args[2]!) ? f.args[3]! : null);
@@ -308,6 +309,11 @@ native('find', '["Finds a value in a series; gives the series where it is, or no
   // In a bitset, whether it holds the character, the code point or every one of a text or block
   // (R3); a letter holds either case unless /case.
   if (x.t === K.Bitset) return value(logic(bitsetHolds(x, f.args[1]!, used(f.args[5]!))));
+  // In a map, the key as the map holds it, or none (R3); the other refinements do not apply.
+  if (x.t === K.Map) {
+    const i = mapFind(x.s, f.args[1]!, used(f.args[5]!));
+    return value(i < 0 ? NONE : keyOut(x.s.data[i - 1]!));
+  }
   const s = x as SeriesCell;
   const a = f.args;
   const o: FindOpts = {
@@ -324,7 +330,11 @@ native('select', '["The value after the one found, or none." series [series! map
   const x = f.args[0]!;
   const a = f.args;
   if (x.t === K.None) return value(NONE);
-  if (x.t === K.Map || x.t === K.Object || x.t === K.Error) {
+  if (x.t === K.Map) {
+    const i = mapFind(x.s, a[1]!, used(a[3]!));
+    return value(i < 0 ? NONE : x.s.data[i]!);
+  }
+  if (x.t === K.Object || x.t === K.Error) {
     const r = pick(x, a[1]!);
     return value(isMiss(r) ? NONE : r);
   }

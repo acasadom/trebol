@@ -60,3 +60,34 @@ Trebol [
     n: copy m  n/21: 0  m/22: 0
     all [21 = length? n  21 = length? m  none? n/22  none? m/21]
 ]
+"find in a map: the key or none (R3)"
+[
+    m: make map! [a 1 "s" 2 c #[none]]
+    all [
+        'a = find m 'a
+        none? find m 'z
+        "s" = find m "s"
+        'c = find m 'c
+        'a = find m 'A
+        none? find/case m 'A
+        'a = find/case m 'a
+        none? find m 1
+    ]
+]
+[word? find make map! [a 1] 'a]
+[none? find make map! ["s" 1] "S"]
+[
+    m: make map! ["s" 1]
+    k: find m "s"
+    append k "x"
+    "s" = find m "s"
+]
+[
+    m: make map! [b 1]
+    all [1 = select m 'B  none? select/case m 'B  1 = select/case m 'b  1 = m/B]
+]
+[
+    m: make map! []
+    m/x: none
+    all [none? m/x  'x = find m 'x  none? find m 'y]
+]

@@ -179,6 +179,16 @@ Unlike an object, a map takes new keys whenever you set them, and gives `none` f
 == 3
 ```
 
+`fees/painting` gives `none` too when the map holds `painting` with the value `none`. `find` tells the two
+apart: it gives the key when the map has it, whatever its value, and `none` when it does not:
+
+```trebol-console
+>> find fees 'wash
+== wash
+>> find fees 'painting
+== none
+```
+
 Keys can be words, as here, or strings, numbers or any other value. A map has each key once: given twice,
 as in `make map! [rush $10.00 rush $12.00]`, the key keeps its first place and takes the last value. A
 string key is copied when it goes in, so changing the string you used later leaves the map as it was.

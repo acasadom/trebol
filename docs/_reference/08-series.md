@@ -127,7 +127,13 @@ A position with no value there is out of range.
 
 ## find
 
+In a map, `find` gives the key as the map holds it (a word key as a word, a text key as a copy), or `none` when
+the map does not have it, even when the value of the key is `none`. Only `/case` counts there: a word key must
+then match in case too. In R3 it gives a word key as a set-word.
+
 ## select
+
+In a map, `select` gives the value of a key, or `none`; with `/case` a word key must match in case too, as R3.
 
 ## replace
 
