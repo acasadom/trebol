@@ -127,6 +127,15 @@ export function mapSet(s: Series<Cell>, key: Cell, v: Cell): void {
   }
 }
 
+/** Removes `key` and its value from a map series; false when it is not there. */
+export function mapRemove(s: Series<Cell>, key: Cell): boolean {
+  const j = keyAt(s, key);
+  if (j < 0) return false;
+  s.data.splice(j, 2);
+  touch(s);
+  return true;
+}
+
 /** The data of a map made from key value pairs: as R3, a key given twice keeps its first place and its last value. */
 export function mapData(pairs: readonly Cell[]): Cell[] {
   const s: Series<Cell> = { data: [] };
