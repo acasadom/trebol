@@ -145,4 +145,36 @@ describe('inputs made of others', () => {
       h/value: "Main 1"
       ui-parts h`), /address home: its value is a map of its parts or none/);
   });
+  test('its on-change runs when a part changes, with value its value', async () => {
+    const got = await run(`${STYLES}
+      seen: copy []
+      root: view [form [period p "Valid" on-change [append/only seen value]]]
+      p: first root/pane/1/pane
+      ui-input part p 'from "2026-01-01"
+      ui-input part p 'to "2026-02-01"
+      seen`);
+    assert.equal(got, '[#(from: 1-Jan-2026 to: none) #(from: 1-Jan-2026 to: 1-Feb-2026)]');
+  });
+
+  test('its parts are readonly and disabled when it is, and follow it; one readonly of its own stays so', async () => {
+    const got = await run(`${STYLES}
+      stylize [fixed: input [layout: [field a "A" readonly  field b "B"]]]
+      root: view [address home "Home" readonly  fixed x "X"  period p "P" disabled]
+      h: root/pane/1  x: root/pane/2  p: root/pane/3
+      ui-react root
+      a: reduce [get in part h 'zip 'readonly  get in part x 'a 'readonly  get in part x 'b 'readonly  get in part p 'to 'disabled]
+      h/readonly: false  x/readonly: true  p/disabled: false
+      ui-react root
+      reduce [a reduce [get in part h 'zip 'readonly  get in part x 'a 'readonly  get in part x 'b 'readonly  get in part p 'to 'disabled]]`);
+    assert.equal(got, '[[true true false true] [false true true false]]');
+  });
+
+  test('it takes a label and a hint as any input; a label of a part may be a word of the dictionary', async () => {
+    const got = await run(`${STYLES}
+      stylize [span: input [layout: [row [date from 'start  date to 'end]]]]
+      root: view [span s "Valid" "From the first day; the end may be left out" required]
+      s: first root/pane
+      reduce [s/text s/hint  s/rules/1/1  get in part s 'from 'text]`);
+    assert.equal(got, '["Valid" "From the first day; the end may be left out" required start]');
+  });
 });

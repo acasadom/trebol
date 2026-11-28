@@ -1,4 +1,4 @@
-// --- rows ---------------------------------------------------------------------------
+// --- rows, and inputs made of others ----------------------------------------------
 //
 // The dialect makes the rows as faces; the host only draws them, as one line each
 // with the labels of the first line as the headers, or as cards on narrow screens.
@@ -42,9 +42,44 @@ export function syncRowsField(m: Mounted, err: string | null): void {
   }
 }
 
-/** An input made of others: code gave it a new value (a map, an object, none), so the dialect fills its parts. */
-export function syncParts(m: Mounted): void {
-  const v = get(m.face, 'value');
+/**
+ * An input made of others (src/ui/dialect/parts.trb) is one field: its label, its parts as one group named by
+ * that label, its hint under them, and its error.
+ */
+export function buildPartsField(m: Mounted): HTMLElement {
+  const id = `tb-${newId()}`;
+  const wrap = el('div', 'tb-field');
+  const label = el('div', 'tb-label');
+  label.id = id;
+  const control = el('div', 'tb-control');
+  const box = el('div', 'tb-column tb-parts');
+  box.setAttribute('role', 'group');
+  box.setAttribute('aria-labelledby', id);
+  const hint = el('div', 'tb-hint');
+  hint.id = `${id}-hint`;
+  const error = el('div', 'tb-error');
+  error.id = `${id}-error`;
+  error.setAttribute('aria-live', 'polite');
+  box.setAttribute('aria-describedby', `${hint.id} ${error.id}`);
+  control.append(box, hint, error);
+  wrap.append(label, control);
+  m.label = label;
+  m.error = error;
+  m.box = box;
+  return wrap;
+}
+
+/** Its label, hint and error; and when code gave it a new value (a map, an object, none), the dialect fills its parts. */
+export function syncParts(m: Mounted, err: string | null): void {
+  const f = m.face;
+  m.label!.textContent = str(f, 'text') ?? '';
+  m.label!.classList.toggle('tb-required', required(f));
+  const hint = m.box!.nextElementSibling as HTMLElement;
+  hint.textContent = str(f, 'hint') ?? '';
+  hint.hidden = hint.textContent === '';
+  m.error!.textContent = err ?? '';
+  m.box!.setAttribute('aria-invalid', err !== null ? 'true' : 'false');
+  const v = get(f, 'value');
   const now = v.t === K.Map ? v.s : v.t === K.Object ? v.ctx : v.t;
   if (m.shown === undefined) m.shown = now;
   else if (m.shown !== now) {

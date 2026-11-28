@@ -83,13 +83,21 @@ ui-compose: function [f def place [block!]] [
 
 ; The faces of a layout that say no role or size of their own take the face's, and follow
 ; it when it changes: `kpi "Takings" 12 success` colours its number. Those given for slot
-; are the user's and keep theirs; a face made of a layout passes it on to its own.
+; are the user's and keep theirs; a face made of a layout passes it on to its own. The parts
+; of an input made of others that are not readonly or disabled of their own are when it is.
 follow-it: function [faces [block!] given [block!] ctx [object!]] [
     foreach g faces [
         unless find/same given g [
             foreach facet [role size] [
                 if none? select g facet [
                     add-reaction g 'react bind reduce [to set-path! reduce ['face facet] to path! reduce ['it facet]] ctx false
+                ]
+            ]
+            if ctx/it/parts [
+                foreach facet [readonly disabled] [
+                    unless select g facet [
+                        add-reaction g 'react bind reduce [to set-path! reduce ['face facet] to path! reduce ['it facet]] ctx false
+                    ]
                 ]
             ]
             if all [block? g/pane  not g/composed] [follow-it g/pane given ctx]

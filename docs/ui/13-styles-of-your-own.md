@@ -222,6 +222,33 @@ row of `rows` are: `values` in a handler of a part is the parts' values, and `ma
 may be a field made of others too, whose value is then a map in the map. A style made from it holds the same
 parts, unless it says a `layout:` of its own. Its layout holds only its own faces: it takes no `slot`.
 
+It is an input as any other: written in a form, its text is the label of the group its parts make, which a screen
+reader names by it, and a second text is a hint shown under the group. `readonly` and `disabled` reach every part
+that is not so of its own, and follow it when it changes; its `on-change` runs when any part changes, with `value`
+its whole value:
+
+```trebol-ui
+stylize [
+    period: input [layout: [row [date from "From"  date to "To"]]]
+]
+view [
+    form [
+        period valid "Valid" "Leave the end empty while it goes on" on-change [said/text: mold value]
+        check locked "Locked" on-change [valid/readonly: value]
+    ]
+    said: text muted
+]
+```
+
+```trebol-test
+"the hint is under the group, and a part changed is the period changed"
+[
+    see "Leave the end empty while it goes on"
+    type "From" "2026-01-01"
+    see "#(from: 1-Jan-2026 to: none)"
+]
+```
+
 ## Faces from what it holds
 
 The faces of a `layout:` may also come from a field of the face. A container in it whose reaction lays out a
