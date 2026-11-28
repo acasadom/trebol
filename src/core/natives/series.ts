@@ -156,7 +156,8 @@ native('remove', '["Removes what the series holds where it is; gives the series.
   return value(at(s, from));
 });
 
-// remove/key: the key and the value after it, as R3; a map or a block (the first key equal to it from the position)
+// remove/key: the key and the value after it, as R3; a map or a block. In a block only key places count: from the
+// position, every other value (as select/skip 2), so a value equal to the key is never taken for it.
 function removeKey(x: Cell, key: Cell): Step {
   if (x.t === K.Map) {
     mapRemove(x.s, key);
@@ -164,7 +165,7 @@ function removeKey(x: Cell, key: Cell): Step {
   }
   if (!isAnyBlock(x.t)) return fail('script', 'invalid-arg', 'remove/key takes a map or a block');
   const s = x as SeriesCell;
-  const r = findIn(s, key, { only: true, cased: false, skip: 1, last: false, match: false, end: s.s.data.length, same: false });
+  const r = findIn(s, key, { only: true, cased: false, skip: 2, last: false, match: false, end: s.s.data.length, same: false });
   if (r.at >= 0) splice(s.s as Series<Item>, r.at, Math.min(2, s.s.data.length - r.at), []);
   return value(s);
 }

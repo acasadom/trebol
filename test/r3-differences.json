@@ -516,7 +516,7 @@
     "why": "Trebol has no protect: find in a map gives a copy of a text key, so changing it leaves the map as it was; R3 gives the key itself, protected, and changing it is an error."
   },
   {
-    "test": "[b: [x [k] 9 y] remove/key b [k] b = [x y]]",
+    "test": "[b: [x 1 [k] 9 y 2] remove/key b [k] b = [x 1 y 2]]",
     "why": "remove/key in a block finds a block key as one value, as select/only does; R3 finds no block key and removes nothing."
   },
   {
@@ -526,5 +526,9 @@
   {
     "test": "[e: try [remove make map! [a 1]] all [error? e e/id = 'invalid-arg]]",
     "why": "remove on a map without /key is an error: R3 silently removes nothing, which hides a missing /key."
+  },
+  {
+    "test": "[b: [a 1 B 2] remove/key b 'b b = [a 1]]",
+    "why": "remove/key in a block matches a key as select does (capitals and the kind of word do not matter); R3 remove/key uses strict equality there, unlike its own select."
   }
 ]

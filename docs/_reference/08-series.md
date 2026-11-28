@@ -108,7 +108,8 @@ A position with no value there is out of range.
 ## remove
 
 `/key` takes a key and the value after it out of a map, or out of a block of keys and values: `remove/key
-prices 'brakes`. A key that is not there changes nothing. Without `/key`, a map gives an error.
+prices 'brakes`. In a block only the key places count, every other value from the position, so a value
+that equals the key is never taken for it. A key that is not there changes nothing. Without `/key`, a map gives an error.
 
 ## clear
 
