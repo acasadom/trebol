@@ -42,6 +42,17 @@ export function syncRowsField(m: Mounted, err: string | null): void {
   }
 }
 
+/** An input made of others: code gave it a new value (a map, an object, none), so the dialect fills its parts. */
+export function syncParts(m: Mounted): void {
+  const v = get(m.face, 'value');
+  const now = v.t === K.Map ? v.s : v.t === K.Object ? v.ctx : v.t;
+  if (m.shown === undefined) m.shown = now;
+  else if (m.shown !== now) {
+    m.shown = now;
+    void fire('ui-parts', m.face);
+  }
+}
+
 /** Puts the rows in their new order, keeping the nodes (and the focus) of the ones that stay. */
 export function placeEntries(m: Mounted): void {
   const box = m.box!;

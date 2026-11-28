@@ -170,12 +170,17 @@ ui-board: function [
     board-fill f
 ]
 
-; A field of a row changed: so did the value of its rows, and of the rows those are in.
+; A field of a row changed: so did the value of its rows, and of the rows those are in;
+; a part of an input made of others: so did the value of that input.
 store-around: function [f] [
     e: f/form
     if all [e  e/style = 'entry] [
         rows-store e/owner
         store-around e/owner
+    ]
+    if all [e  e/parts] [
+        parts-store e
+        store-around e
     ]
 ]
 

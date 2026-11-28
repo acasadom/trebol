@@ -188,6 +188,40 @@ panel's title, only where the layout puts it. Its `style` is its own name, `sect
 container it is drawn as, `panel`. A style whose layout has no `slot` takes no block: giving it one is a problem of the layout. A style made from
 one with a `layout:` holds the same faces, unless it says a `layout:` of its own.
 
+## A field made of others
+
+A style made from `input` with a `layout:` is one field made of the faces of its layout. Its parts belong to it,
+not to the form: the form sees only its name, and its value is a map of the values of its named parts, or `none`
+while every part is empty:
+
+```trebol-ui
+stylize [
+    address: input [layout: [field street "Street"  row [field zip "Postcode"  field town "Town"]]]
+]
+view [
+    form [
+        field customer "Customer"
+        address home "Home"
+        submit "Save" [saved/text: mold values]
+    ]
+    saved: text muted
+]
+```
+
+```trebol-test
+"the form sees the address as one field, a map of its parts"
+[
+    type "Customer" "Ana Ruiz"  type "Town" "Lugo"  click "Save"
+    see {#(customer: "Ana Ruiz" home: #(street: none zip: none town: "Lugo"))}
+]
+```
+
+Giving it a value fills its parts, and so do `set-values` of its form and `is`; `none` clears them. A map or an
+object is taken, the parts missing from it are left empty. Its parts are a scope of their own, as the fields of a
+row of `rows` are: `values` in a handler of a part is the parts' values, and `match` names another part. A part
+may be a field made of others too, whose value is then a map in the map. A style made from it holds the same
+parts, unless it says a `layout:` of its own. Its layout holds only its own faces: it takes no `slot`.
+
 ## Faces from what it holds
 
 The faces of a `layout:` may also come from a field of the face. A container in it whose reaction lays out a

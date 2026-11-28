@@ -35,6 +35,7 @@ main-facet: func [f] [
         f/style = 'orbit ['data]
         f/style = 'canvas ['draw]
         find value-styles f/style ['value]
+        f/parts ['value]
         true ['text]
     ]
 ]
@@ -174,7 +175,10 @@ react-run: function [f r] [
     v: either r/kind = 'calc [attempt [run-handler f r/body]] [run-handler f r/body]
     unless strict-equal? :v select f m [
         poke f m :v
-        if m = 'value [store-around f]
+        if m = 'value [
+            if f/parts [parts-fill f]
+            store-around f
+        ]
     ]
 ]
 

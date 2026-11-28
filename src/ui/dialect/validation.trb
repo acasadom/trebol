@@ -138,7 +138,7 @@ check-async: function [f] [
 ; every field of the form is valid. A view checks only the faces outside its forms.
 refresh-form: function [scope] [
     ; the fields of a row count for the form its rows are in
-    while [all [scope  scope/style = 'entry]] [scope: any [scope/form scope/root]]
+    while [all [scope  any [scope/style = 'entry  scope/parts]]] [scope: any [scope/form scope/root]]
     unless all [scope  find [form view] scope/style] [exit]
     ok: true
     faces: own-faces scope

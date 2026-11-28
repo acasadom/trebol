@@ -26,18 +26,23 @@ collect-own: function [f out] [
     if all [f/pane  f/style <> 'form] [foreach c f/pane [collect-own c out]]
 ]
 
-; The fields of a row are not fields of the form: rows holds their values.
+; The fields of a row are not fields of the form: rows holds their values; nor are the
+; parts of an input made of others: their values are its value.
 named-faces: function [scope] [
     out: copy []
-    collect-named scope out
+    if all [scope/name  not scope-face? scope] [append out scope]
+    if scope/pane [foreach c scope/pane [collect-named c out]]
     out
 ]
 
 collect-named: function [f out] [
     if f/name [append out f]
     if all [f/style = 'step  f/hidden] [exit]
-    if all [f/pane  f/style <> 'rows] [foreach c f/pane [collect-named c out]]
+    if all [f/pane  f/style <> 'rows  not f/parts] [foreach c f/pane [collect-named c out]]
 ]
+
+; A face whose faces are a scope of their own: a form, a row of rows, an input made of others.
+scope-face?: func [f] [to logic! any [find [form entry] f/style  f/parts]]
 
 form-values: function [
     "The values of the named fields of a form (or view), as a map."
@@ -62,6 +67,7 @@ set-values: function [
             f/built: none
             rows-fill f
         ]
+        if f/parts [parts-fill f]
     ]
     refresh-form scope
 ]

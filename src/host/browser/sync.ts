@@ -22,7 +22,7 @@ import { syncWidget } from './widget.ts';
 import { syncLookup } from './lookup.ts';
 import { syncCanvas, syncChart } from './drawings.ts';
 import { syncOrbit } from './orbits.ts';
-import { syncRowsField, placeEntries } from './row-faces.ts';
+import { syncRowsField, syncParts, placeEntries } from './row-faces.ts';
 import { syncRich } from './richtext.ts';
 import { syncRows, morphName } from './tables.ts';
 import { menuButton } from './events.ts';
@@ -74,6 +74,7 @@ function draw(m: Mounted): void {
     cls.push('tb-composed');
     markComposed(m.el, t);
   }
+  if (flag(f, 'parts')) syncParts(m);
   if (role !== null && !INPUTS.has(style)) cls.push(`tb-${role}`);
   const size = word(f, 'size');
   if (size !== null) cls.push(`tb-${size}`);
