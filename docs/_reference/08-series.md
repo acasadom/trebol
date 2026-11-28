@@ -9,6 +9,15 @@ it. See [series](../language/08-series.md).
 
 ## empty?
 
+`none` is empty too, so a value that may be missing needs no check first, as in R3:
+
+```trebol-console
+>> empty? none
+== true
+>> empty? make object! []
+== true
+```
+
 ## first
 
 ## second
@@ -19,7 +28,26 @@ it. See [series](../language/08-series.md).
 
 ## fifth
 
+## sixth
+
+## seventh
+
+## eighth
+
+## ninth
+
+## tenth
+
 ## last
+
+`last` reads from the series' position on, so at the tail there is nothing to read:
+
+```trebol-console
+>> last tail [1 2]
+== none
+>> last 1.2.3
+== 3
+```
 
 ## pick
 

@@ -63,15 +63,6 @@ slash: #"/"
 backslash: #"\"
 dbl-quote: #"^""
 
-first: func ["The first value of a series." series] [pick series 1]
-second: func ["The second value of a series." series] [pick series 2]
-third: func ["The third value of a series." series] [pick series 3]
-fourth: func ["The fourth value of a series." series] [pick series 4]
-fifth: func ["The fifth value of a series." series] [pick series 5]
-last: func ["The last value of a series." series [series!]] [pick back tail series 1]
-
-empty?: func ["True if the series has nothing from its position on, or the map nothing at all." series [series! map!]] [zero? length? series]
-
 rejoin: func [
     "Reduces a block and joins the values into one series, of the type of the first."
     block [block!] /local result
