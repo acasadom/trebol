@@ -502,5 +502,17 @@
   {
     "test": "[e: try [remainder 5.0 0] all [error? e e/id = 'zero-divide]]",
     "why": "A decimal remainder by zero is a zero-divide error, as for integers and as / gives; R3 gives 1.#NaN, a value that is no number and spreads silently."
+  },
+  {
+    "test": "[word? find make map! [a 1] 'a]",
+    "why": "find in a map gives a word key as the word it is, as words-of does; R3 gives it as a set-word, the way it holds it inside."
+  },
+  {
+    "test": "[none? find make map! [\"s\" 1] \"S\"]",
+    "why": "Text keys of a map tell upper case from lower case (owner's decision, 2026-11-24), so find in a map does too; R3 finds a text key whatever the case."
+  },
+  {
+    "test": "[m: make map! [\"s\" 1] k: find m \"s\" append k \"x\" \"s\" = find m \"s\"]",
+    "why": "Trebol has no protect: find in a map gives a copy of a text key, so changing it leaves the map as it was; R3 gives the key itself, protected, and changing it is an error."
   }
 ]

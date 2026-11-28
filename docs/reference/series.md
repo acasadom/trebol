@@ -532,7 +532,7 @@ Finds a value in a series; gives the series where it is, or none.
 find series value
 ```
 
-- `series` (`series!` `none!` `typeset!` `bitset!`)
+- `series` (`series!` `map!` `none!` `typeset!` `bitset!`)
 - `value` (`any-type!`)
 - `/part length` (`integer!` `decimal!` `series!`): Look only this far
 - `/only`: A block is one value
@@ -544,6 +544,10 @@ find series value
 - `/reverse`: Look back from where the series is
 - `/any`: In a string, \* is any run of characters and ? any one
 - `/same`: In a block, the very same value (same?), not an equal one
+
+In a map, `find` gives the key as the map holds it (a word key as a word, a text key as a copy), or `none` when
+the map does not have it, even when the value of the key is `none`. Only `/case` counts there: a word key must
+then match in case too. In R3 it gives a word key as a set-word.
 
 (fn-select)=
 ## select
@@ -561,6 +565,8 @@ select series value
 - `/skip size` (`integer!`)
 - `/last`
 - `/same`: In a block, the very same value (same?), not an equal one
+
+In a map, `select` gives the value of a key, or `none`; with `/case` a word key must match in case too, as R3.
 
 (fn-replace)=
 ## replace

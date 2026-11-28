@@ -86,10 +86,12 @@ function keyAt(s: Series<Cell>, key: Cell): number {
   return -1;
 }
 
-/** Index of the value slot for `key` in a map series, or -1. */
-export function mapFind(s: Series<Cell>, key: Cell): number {
+/** Index of the value slot for `key` in a map series, or -1; `cased`: a word key must also match in case (/case, R3). */
+export function mapFind(s: Series<Cell>, key: Cell, cased = false): number {
   const j = keyAt(s, key);
-  return j < 0 ? -1 : j + 1;
+  if (j < 0) return -1;
+  if (cased && isAnyWord(key.t) && (s.data[j] as WordCell).sym !== (key as WordCell).sym) return -1;
+  return j + 1;
 }
 
 /** A key as a map holds it: any word as a word, text copied. */
