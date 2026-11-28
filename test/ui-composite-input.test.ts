@@ -177,4 +177,77 @@ describe('inputs made of others', () => {
       reduce [s/text s/hint  s/rules/1/1  get in part s 'from 'text]`);
     assert.equal(got, '["Valid" "From the first day; the end may be left out" required start]');
   });
+  test('its parts are checked only when it must be filled or has a value', async () => {
+    const got = await run(`${STYLES}
+      stylize [span: input [layout: [row [date from "From" required  date to "To"]]]]
+      root: view [form [span s "Valid"  span t "Term" required  submit "Save"]]
+      fm: first root/pane
+      s: fm/pane/1  t: fm/pane/2  b: fm/pane/3
+      ui-click b
+      a: reduce [s/error  get in part s 'from 'error  t/error  get in part t 'from 'error  b/disabled]
+      ui-input part s 'to "2026-02-01"
+      ui-input part t 'from "2026-01-01"
+      c: reduce [get in part s 'from 'error  t/error  b/disabled]
+      ui-input part s 'from "2026-01-01"
+      reduce [a c b/disabled]`);
+    assert.equal(got, '[[none none "This field is required" "This field is required" true] ["This field is required" none true] false]');
+  });
+
+  test('its own rules see its whole value, the message is its own', async () => {
+    const got = await run(`${STYLES}
+      root: view [form [
+        period p "Valid" check [any [none? value/to  none? value/from  value/to >= value/from]]
+        submit "Save"
+      ]]
+      fm: first root/pane
+      p: fm/pane/1  b: fm/pane/2
+      ui-input part p 'from "2026-03-01"
+      ui-input part p 'to "2026-02-01"
+      ui-blur part p 'to
+      a: reduce [p/touched p/error  get in part p 'to 'error  b/disabled]
+      ui-input part p 'to "2026-04-01"
+      reduce [a p/error b/disabled]`);
+    assert.equal(got, '[[true "This value is not valid" none true] none false]');
+  });
+
+  test('a message from outside lands on it as on any input', async () => {
+    const got = await run(`${STYLES}
+      root: view [form [period p "Valid"  submit "Save"]]
+      fm: first root/pane
+      p: fm/pane/1  b: fm/pane/2
+      ui-input part p 'from "2026-03-01"
+      ok: field-error fm 'p "Overlaps another period"
+      a: reduce [ok p/error b/disabled]
+      ui-input part p 'to "2026-04-01"
+      reduce [a p/error b/disabled]`);
+    assert.equal(got, '[[true "Overlaps another period" true] none false]');
+  });
+
+  test('its parts keep their own rules, also those a program adds', async () => {
+    const got = await run(`${STYLES}
+      rule 'even-code "Enter an even code" [even? to integer! value]
+      stylize [coded: input [layout: [field code "Code" even-code  field note "Note"]]]
+      root: view [form [coded c "Coded"  submit "Save"]]
+      fm: first root/pane
+      c: fm/pane/1  b: fm/pane/2
+      ui-input part c 'code "3"
+      ui-blur part c 'code
+      a: reduce [get in part c 'code 'error  c/error  b/disabled]
+      ui-input part c 'code "4"
+      reduce [a get in part c 'code 'error  b/disabled]`);
+    assert.equal(got, '[["Enter an even code" none true] none false]');
+  });
+  test('its own rules wait until its parts break none', async () => {
+    const got = await run(`${STYLES}
+      stylize [span: input [layout: [row [date from "From" required  date to "To"]]]]
+      root: view [form [span s "Valid" check [value/to >= value/from]  submit "Save"]]
+      fm: first root/pane
+      s: fm/pane/1  b: fm/pane/2
+      ui-input part s 'to "2026-02-01"
+      ui-click b
+      a: reduce [s/error  get in part s 'from 'error]
+      ui-input part s 'from "2026-03-01"
+      reduce [a s/error  get in part s 'from 'error  b/disabled]`);
+    assert.equal(got, '[[none "This field is required"] "This value is not valid" none true]');
+  });
 });

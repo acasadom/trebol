@@ -162,6 +162,7 @@ ui-blur: function [
 ] [
     f/touched: true
     check-async f
+    parts-left f
     refresh-form any [f/form f/root]
 ]
 

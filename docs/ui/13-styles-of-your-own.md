@@ -249,6 +249,35 @@ view [
 ]
 ```
 
+Its parts keep their rules, and so does it. A part's rules count only once the field it is part of has a value
+or must have one: a period that is not `required` may be left empty, though its start is `required`, while a
+period begun must have its start. Its own rules, `check` among them, see its whole value and say their message
+under the group; `field-error` with its name puts there what a server refused, as on any field:
+
+```trebol-ui
+stylize [
+    period: input [layout: [row [date from "From" required  date to "To"]]]
+]
+view [
+    form [
+        period valid "Valid" check [any [none? value/to  value/to >= value/from  "The end comes before the start"]]
+        submit "Save" [saved/text: mold values]
+    ]
+    saved: text muted
+]
+```
+
+```trebol-test
+"an empty period is no period; one begun needs its start and an end after it"
+[
+    click "Save"  see "#(valid: none)"
+    type "From" "2026-03-01"  type "To" "2026-02-01"  see "The end comes before the start"
+    type "From" ""  see "This field is required"
+    type "From" "2026-03-01"  type "To" "2026-04-01"  click "Save"
+    see "#(valid: #(from: 1-Mar-2026 to: 1-Apr-2026))"
+]
+```
+
 ## Faces from what it holds
 
 The faces of a `layout:` may also come from a field of the face. A container in it whose reaction lays out a
