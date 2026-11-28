@@ -499,3 +499,12 @@ Trebol [
 [p: load {x/2.9/50%/1.2.3/#"c"/1x2/$1/#iss/1:00/<t>/#{00}/a@b/%f}  p = load mold p]
 [p: to path! [x %a b]  all [{x/%"a"/b} = mold p  p = load mold p]]
 [e: try [load {x/2.9: 1}]  error? e]
+"first .. tenth, last and empty? give what R3 gives"
+[all [none? first []  #"a" = first "abc"  2 = second 1.2.3  2020 = first 1-Jan-2020  none? first #(a: 1)]]
+[all [6 = sixth [1 2 3 4 5 6]  10 = tenth [1 2 3 4 5 6 7 8 9 10]  none? tenth []  6 = sixth 1.2.3.4.5.6]]
+[all [#"b" = last "ab"  3 = last 1.2.3  none? last []  none? last tail [1 2]  none? last tail "ab"]]
+[e: try [last 1x2]  all [error? e  e/id = 'expect-arg]]
+[e: try [first 5]  error? e]
+[all [empty? none  empty? #{}  empty? #()  empty? tail [1]  empty? make object! []  not empty? make object! [a: 1]]]
+[all [not empty? charset "a"  empty? make typeset! []  not empty? make typeset! [integer!]]]
+[e: try [empty? 'a]  all [error? e  e/id = 'expect-arg]]

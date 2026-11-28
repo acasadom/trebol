@@ -53,6 +53,7 @@ style-def: make object! [
     written: true       ; written in a layout; false when another face makes it
     layout: none        ; the faces each face of it holds, made from a container (composites.trb)
     slot: false         ; whether its layout has slot, where the faces given to it go
+    tries: none         ; what ui-take tries, by word and by type (ui-tries), made when first asked
 ]
 
 take-entry: make object! [
@@ -290,20 +291,66 @@ ui-take-at: function [f e pos labels] [
 ]
 
 ; Takes the value or values at pos for some entry of def: where they end, or none.
-ui-take: function [f def pos labels] [
+ui-take: function [f def pos labels /local words keyword? values] [
     if tail? pos [return none]
+    set [words keyword? values] ui-tries def first pos
     ; words that start an entry first, then values by their type
-    foreach e def/entries [
-        if all [not e/lead  e/how <> 'value  q: ui-take-at f e pos labels] [return q]
-        if all [not e/lead  e/how = 'value  block? first e/args  'one-of = first first e/args  q: ui-take-at f e pos labels] [return q]
-    ]
+    foreach e words [if q: ui-take-at f e pos labels [return q]]
     ; a keyword given the wrong value is a problem, never a value of another entry (money min "x": not
     ; the currency MIN)
-    if all [word? first pos  ui-keyword def first pos] [return none]
-    foreach e def/entries [
-        if all [not e/lead  e/how = 'value  q: ui-take-at f e pos labels] [return q]
-    ]
+    if keyword? [return none]
+    foreach e values [if q: ui-take-at f e pos labels [return q]]
     none
+]
+
+; What ui-take tries for the value v of a layout: [words keyword? values]. Words: the entries, in
+; their order, that may start with v (its flags, keywords and rules, the custom ones and the one-of
+; values); keyword?: whether v starts a keyword or rule; values: the value entries whose first
+; argument takes the type of v. Which entries may take v depends only on the word v or on its type,
+; so it is made once for each in def/tries; whether one does take it is still asked of each.
+ui-tries: function [def v] [
+    unless def/tries [def/tries: reduce [make map! []  make map! []]]
+    either word? :v [
+        if got: select first def/tries v [return got]
+        words: copy []
+        foreach e def/entries [
+            if all [not e/lead  any [
+                all [e/kw = v  find [flag keyword rule] e/how]
+                e/how = 'custom
+                all [e/how = 'value  block? first e/args  'one-of = first first e/args]
+            ]] [append words e]
+        ]
+        got: reduce [words  to logic! ui-keyword def v  ui-tries-values def :v]
+        poke first def/tries v got
+    ] [
+        t: to word! type? :v
+        if got: select second def/tries t [return got]
+        got: reduce [[]  false  ui-tries-values def :v]
+        poke second def/tries t got
+    ]
+    got
+]
+
+; The value entries of def whose first argument may take a value of the type of v, in their order.
+ui-tries-values: function [def v] [
+    out: copy []
+    foreach e def/entries [
+        if all [not e/lead  e/how = 'value  ui-may-take? first e/args :v] [append out e]
+    ]
+    out
+]
+
+; Whether an argument may take a value of the type of v: one-of asks the word itself, and a block
+; that is not only types is asked each time.
+ui-may-take?: function [arg v] [
+    case [
+        arg = 'text [ui-arg? arg reduce [:v]]
+        'one-of = first arg [word? :v]
+        true [
+            foreach t arg [unless all [word? t  value? t  any [datatype? get t  typeset? get t]] [return true]]
+            ui-arg? arg reduce [:v]
+        ]
+    ]
 ]
 
 ; Takes what may come right after the style, in the order of the entries: where it ends.

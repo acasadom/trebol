@@ -39,20 +39,6 @@ function: func [
     make function! reduce [append spec words body]
 ]
 
-; Type predicates: integer? string? series? ... for every datatype and typeset.
-foreach type [
-    unset! none! logic! integer! decimal! percent! money! char! pair! tuple! date! time!
-    string! file! email! url! tag! binary! bitset! word! set-word! get-word! lit-word!
-    refinement! issue! block! paren! path! set-path! get-path! lit-path! map! object!
-    error! function! native! op! datatype! typeset! handle!
-    any-type! any-value! number! scalar! any-string! series! any-word! any-block!
-    any-path! any-object! any-function!
-] [
-    set bind/new to word! append copy/part form type (length? form type) - 1 "?" 'type? func compose [(append copy "True if the value is " form type) value [any-type!]] compose [
-        find (make typeset! reduce [get type]) type? :value
-    ]
-]
-
 ; Converters: to-integer to-string ... for every datatype that to makes.
 foreach type [
     logic! integer! decimal! percent! money! char! pair! tuple! date! time!
@@ -76,15 +62,6 @@ dot: #"."
 slash: #"/"
 backslash: #"\"
 dbl-quote: #"^""
-
-first: func ["The first value of a series." series] [pick series 1]
-second: func ["The second value of a series." series] [pick series 2]
-third: func ["The third value of a series." series] [pick series 3]
-fourth: func ["The fourth value of a series." series] [pick series 4]
-fifth: func ["The fifth value of a series." series] [pick series 5]
-last: func ["The last value of a series." series [series!]] [pick back tail series 1]
-
-empty?: func ["True if the series has nothing from its position on, or the map nothing at all." series [series! map!]] [zero? length? series]
 
 rejoin: func [
     "Reduces a block and joins the values into one series, of the type of the first."

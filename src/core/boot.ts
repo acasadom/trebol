@@ -17,6 +17,8 @@ import { scriptStart } from './natives/data.ts';
 
 export { scriptStart };
 import './natives/math.ts';
+import './natives/predicates.ts';
+import './natives/picks.ts';
 import './natives/series.ts';
 import './natives/sets.ts';
 import './natives/version.ts';

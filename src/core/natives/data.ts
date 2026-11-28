@@ -22,6 +22,7 @@ import { native, value, fail, doBlock, hostCall } from './define.ts';
 import { pushAll } from '../arrays.ts';
 import { timeOfParts } from './text.ts';
 import { touch } from '../values.ts';
+import { bitsetOf } from '../bitset.ts';
 
 /** Loads a string into a block bound to the user context. */
 const TREBOL = canon(intern('trebol'));
@@ -187,6 +188,9 @@ function makeOf(k: Kind, spec: Cell): Cell | string {
       // make binary! 10 is empty, room kept for 10 bytes, as R3
       if (spec.t === K.Integer) return { t: k, s: { data: [] }, i: 0 } as Cell;
       break;
+    case K.Bitset:
+      if (spec.t === K.Bitset) return { t: K.Bitset, s: { data: spec.s.data.slice() }, neg: spec.neg };
+      return bitsetOf(spec) ?? `cannot make bitset! from ${kindName(spec.t)}`;
     case K.Pair: {
       // make pair! [3 4], as R3
       if (spec.t !== K.Block) break;
@@ -229,7 +233,7 @@ native('make', '["Makes a new value of a type, or from a prototype object." type
     kind = type.t;
   } else if (type.t === K.Datatype) {
     // a size below zero or past 32 bits is out of range, as R3
-    if (spec.t === K.Integer && (isAnyBlock(type.k) || isAnyString(type.k) || type.k === K.Binary)
+    if (spec.t === K.Integer && (isAnyBlock(type.k) || isAnyString(type.k) || type.k === K.Binary || type.k === K.Bitset)
         && (I64.toNumber(spec.v) < 0 || I64.toNumber(spec.v) > 0x7fffffff)) {
       return fail('script', 'out-of-range', `${mold(spec)} is out of range`);
     }
@@ -377,9 +381,10 @@ native('use', '["Evaluates a block with words of its own, which exist only insid
 
 // --- minimal series ----------------------------------------------------------------
 
-native('length?', '["The number of values from the series\' position to its tail." series [series! map! object!]]', (_t, f) => {
+native('length?', '["The number of values from the series\' position to its tail; the bits of a bitset." series [series! map! object! bitset!]]', (_t, f) => {
   const x = f.args[0]!;
   if (x.t === K.Map) return value({ t: K.Integer, v: x.s.data.length / 2 });
+  if (x.t === K.Bitset) return value({ t: K.Integer, v: x.s.data.length * 8 });
   if (x.t === K.Object || x.t === K.Error) return value({ t: K.Integer, v: x.ctx.keys.length });
   const s = x as BlockCell | StringCell;
   return value({ t: K.Integer, v: Math.max(0, s.s.data.length - s.i) });

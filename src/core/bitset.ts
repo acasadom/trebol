@@ -65,3 +65,17 @@ function codeOf(c: Cell): number | null {
   if (c.t === K.Integer) return I64.toNumber(c.v);
   return null;
 }
+
+/**
+ * The bitset `make bitset!` and `to bitset!` give, as R3: an integer is that
+ * many bits, all off; a char, string, binary or block as `charset`. A string
+ * is the error message; null when the spec is of no kind a bitset is made from.
+ */
+export function bitsetOf(spec: Cell): BitsetCell | string | null {
+  if (spec.t === K.Integer) {
+    return { t: K.Bitset, s: { data: new Array<number>(Math.ceil(I64.toNumber(spec.v) / 8)).fill(0) }, neg: false };
+  }
+  if (spec.t !== K.Char && spec.t !== K.Binary && spec.t !== K.Block && !(spec.t >= K.String && spec.t <= K.Tag)) return null;
+  const bytes: number[] = [];
+  return bitsFrom(spec, bytes) ?? { t: K.Bitset, s: { data: bytes }, neg: false };
+}

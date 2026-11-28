@@ -95,3 +95,9 @@ Trebol [
 [not parse "a" [reject]]
 [parse "aaab" [any ["a" reject] "aaab"]]
 [not parse "aab" [some ["a" [reject]] "aab"]]
+"make bitset! and to bitset!, as R3: an integer is that many bits, all off; the rest as charset"
+[all [#{00} = to binary! make bitset! 8  #{0000} = to binary! make bitset! 9  16 = length? make bitset! 9  0 = length? make bitset! 0]]
+[all [(charset "ab") = make bitset! "ab"  (charset "ab") = to bitset! "ab"  find make bitset! [#"a" - #"c"] #"b"  104 = length? charset "a"]]
+[e: try [make bitset! -1]  all [error? e  e/id = 'out-of-range]]
+[e: try [make bitset! 2.5]  error? e]
+[all [#{00000000000000000000000040} = to binary! charset "a"  #{FFFFFFFFFFFFFFFFFFFFFFFFBF} = to binary! complement charset "a"]]

@@ -10,24 +10,33 @@ it. See [series](../language/08-series.md).
 (fn-length-3f)=
 ## length?
 
-The number of values from the series' position to its tail.
+The number of values from the series' position to its tail; the bits of a bitset.
 
 ```text
 length? series
 ```
 
-- `series` (`series!` `map!` `object!`)
+- `series` (`series!` `map!` `object!` `bitset!`)
 
 (fn-empty-3f)=
 ## empty?
 
-True if the series has nothing from its position on, or the map nothing at all.
+True if the series has nothing from its position on, the map, object, bitset or typeset nothing at all, or it is none.
 
 ```text
 empty? series
 ```
 
-- `series` (`series!` `map!`)
+- `series` (`series!` `map!` `object!` `bitset!` `typeset!` `none!`)
+
+`none` is empty too, so a value that may be missing needs no check first, as in R3:
+
+```trebol-console
+>> empty? none
+== true
+>> empty? make object! []
+== true
+```
 
 (fn-first)=
 ## first
@@ -84,16 +93,80 @@ fifth series
 
 - `series` (any value)
 
+(fn-sixth)=
+## sixth
+
+The sixth value of a series.
+
+```text
+sixth series
+```
+
+- `series` (any value)
+
+(fn-seventh)=
+## seventh
+
+The seventh value of a series.
+
+```text
+seventh series
+```
+
+- `series` (any value)
+
+(fn-eighth)=
+## eighth
+
+The eighth value of a series.
+
+```text
+eighth series
+```
+
+- `series` (any value)
+
+(fn-ninth)=
+## ninth
+
+The ninth value of a series.
+
+```text
+ninth series
+```
+
+- `series` (any value)
+
+(fn-tenth)=
+## tenth
+
+The tenth value of a series.
+
+```text
+tenth series
+```
+
+- `series` (any value)
+
 (fn-last)=
 ## last
 
-The last value of a series.
+The last value of a series, or none at its tail.
 
 ```text
 last series
 ```
 
-- `series` (`series!`)
+- `series` (`series!` `tuple!`)
+
+`last` reads from the series' position on, so at the tail there is nothing to read:
+
+```trebol-console
+>> last tail [1 2]
+== none
+>> last 1.2.3
+== 3
+```
 
 (fn-pick)=
 ## pick
