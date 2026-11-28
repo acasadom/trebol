@@ -10,13 +10,13 @@ it. See [series](../language/08-series.md).
 (fn-length-3f)=
 ## length?
 
-The number of values from the series' position to its tail.
+The number of values from the series' position to its tail; the bits of a bitset.
 
 ```text
 length? series
 ```
 
-- `series` (`series!` `map!` `object!`)
+- `series` (`series!` `map!` `object!` `bitset!`)
 
 (fn-empty-3f)=
 ## empty?

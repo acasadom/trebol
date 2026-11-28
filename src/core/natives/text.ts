@@ -23,6 +23,7 @@ import { native, value, fail, truthy, doBlock } from './define.ts';
 import { count, countsFail } from './counts.ts';
 import { spliceAll } from '../arrays.ts';
 import { touch } from '../values.ts';
+import { bitsetOf } from '../bitset.ts';
 
 const used = (c: Cell): boolean => c === TRUE;
 // a count may be a decimal, cut toward zero (R3)
@@ -174,6 +175,8 @@ function toKind(k: Kind, v: Cell): Cell | string {
     case K.Binary:
       if (v.t === K.Binary) return { t: K.Binary, s: { data: v.s.data.slice(v.i) }, i: 0 };
       if (v.t === K.Block) return { t: K.Binary, s: { data: v.s.data.slice(v.i).map(c => (c.t === K.Integer ? num(c) & 255 : 0)) }, i: 0 };
+      // a bitset's bytes, flipped when it is negated, as R3
+      if (v.t === K.Bitset) return { t: K.Binary, s: { data: v.s.data.map(b => (v.neg ? ~b & 255 : b)) }, i: 0 };
       return { t: K.Binary, s: { data: utf8(textOf(v)) }, i: 0 };
     case K.Word: case K.SetWord: case K.GetWord: case K.LitWord: case K.Refinement: case K.Issue: {
       if (isAnyWord(v.t)) return { t: k, sym: (v as WordCell).sym, bind: (v as WordCell).bind };
@@ -279,6 +282,9 @@ function toKind(k: Kind, v: Cell): Cell | string {
         return found === undefined ? bad() : datatype(found);
       }
       return bad();
+    case K.Bitset:
+      if (v.t === K.Bitset) return { t: K.Bitset, s: { data: v.s.data.slice() }, neg: v.neg };
+      return bitsetOf(v) ?? bad();
     case K.Typeset: {
       if (v.t === K.Typeset) return v;
       if (v.t === K.Datatype) return typeset(kindBit(v.k));

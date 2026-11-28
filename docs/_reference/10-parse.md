@@ -49,4 +49,13 @@ Without `/case`, text matches whatever its case: `"Chain"` matches `"chain"`.
 
 ## charset
 
+`make bitset!` and `to bitset!` take the same specs; an integer there is a size, that many bits all off, as R3:
+
+```trebol-console
+>> length? make bitset! 16
+== 16
+>> find make bitset! "abc" #"b"
+== true
+```
+
 ## complement

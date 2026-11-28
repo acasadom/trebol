@@ -71,6 +71,15 @@ charset spec
 
 - `spec` (`char!` `integer!` `any-string!` `binary!` `block!`)
 
+`make bitset!` and `to bitset!` take the same specs; an integer there is a size, that many bits all off, as R3:
+
+```trebol-console
+>> length? make bitset! 16
+== 16
+>> find make bitset! "abc" #"b"
+== true
+```
+
 (fn-complement)=
 ## complement
 
