@@ -37,6 +37,8 @@ test-walk: function [f parent out] [
     if any [f/hidden  f/narrow-only] [exit]
     ; a browser deals a board's cards again when its data changes; here, when it is looked at
     if f/style = 'board [ui-board f]
+    ; and fills the parts of an input made of others when code gave it a new value
+    if f/parts [ui-parts f]
     append out reduce [f parent]
     unless block? f/pane [exit]
     ; a browser links the faces code puts in a pane to their view and form; here, when they are looked at

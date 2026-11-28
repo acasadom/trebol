@@ -20,6 +20,13 @@ own; the names it gives are local to it, unless written with `global`.
 
 ## stylize
 
+Besides values for the fields of the style it is made from, a style may say `takes:`, the words a layout writes
+after it, and `layout:`, the faces each face of it holds. A style made from a container (`column`, `row`,
+`panel`) with a `layout:` is made of other styles, and `slot` marks where the faces written in a block after it
+go. One made from `input` with a `layout:` is one field made of others: the form sees only its name, its value
+is a map of its named parts, and it takes what any input takes. [Styles of your own](../ui/13-styles-of-your-own.md)
+shows both.
+
 ## rule
 
 A rule made with `rule` goes after a field like the ones Trebol has, by its name: `field account "Account"

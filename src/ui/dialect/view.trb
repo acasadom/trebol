@@ -99,7 +99,7 @@ attach: function [f root form] [
     f/root: root
     f/form: form
     if f/pane [
-        inner: either find [form entry] f/style [f] [form]
+        inner: either scope-face? f [f] [form]
         foreach c f/pane [attach c root inner]
     ]
 ]

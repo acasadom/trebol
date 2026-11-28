@@ -1,0 +1,76 @@
+; A part of the UI dialect: see ui.trb, whose words it shares.
+
+; --- inputs made of others (after composites.trb) --------------------------------------
+;
+; stylize [
+;     address: input [layout: [field street "Street"  row [field zip "Zip"  field town "Town"]]]
+; ]
+; view [form [address home "Home"]]       ; values/home: #(street: ... zip: ... town: ...)
+;
+; A style made from input with a layout: is one field made of the faces of its layout, as a
+; row of rows is made of the fields of its template: its parts are a scope of their own, so
+; the form sees only its name, `values` in a handler of a part is the parts' values, and
+; match names a part. Its value is a map of the values of its named parts, or none when every
+; part is empty; giving it a value (or set-values, or is) fills the parts, none clears them.
+
+; True if a value leaves a field empty: none, an empty text, false.
+part-empty?: func [v] [any [blank? :v  false = :v]]
+
+; The value of an input made of others, from its parts.
+parts-value: function [f] [
+    m: form-values f
+    foreach v values-of m [unless part-empty? :v [return m]]
+    none
+]
+
+; A part changed: so did the value.
+parts-store: function [f] [
+    f/value: parts-value f
+    ; a copy, so a value changed in place is a new value too
+    f/built: either f/value [copy f/value] [none]
+]
+
+; The value was given: the parts show it, unless they gave it.
+parts-fill: function [f] [
+    if equal? f/value f/built [exit]
+    unless any [none? f/value  map? f/value  object? f/value] [
+        do make error! rejoin [f/style " " any [f/name ""] ": its value is a map of its parts or none, not " mold f/value]
+    ]
+    set-values f f/value
+    parts-store f
+]
+
+; A part of an input made of others that is empty and need not be filled: its rules wait
+; until that input has a value or must have one, as a field that is not required and is left
+; empty breaks none. So inside one inside another.
+part-free?: function [f] [
+    c: f/form
+    while [all [c  c/parts]] [
+        if all [none? c/value  not find/only any [c/rules []] [required]] [return true]
+        c: c/form
+    ]
+    false
+]
+
+; True if a part of an input made of others breaks a rule, or holds text that is not a value.
+parts-broken?: function [f] [
+    foreach g next own-faces f [if all [any [g/rules  g/typed]  validate-face g] [return true]]
+    false
+]
+
+; A part was left: so was the input it is part of, whose own rules may speak now.
+parts-left: function [f] [
+    while [all [f/form  f/form/parts]] [
+        f: f/form
+        f/touched: true
+        check-async f
+    ]
+]
+
+ui-parts: function [
+    "Called by the host when code gave an input made of others a new value: its parts show it."
+    f
+] [
+    parts-fill f
+    refresh-form any [f/form f/root]
+]

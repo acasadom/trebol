@@ -159,7 +159,7 @@ ui-pane: function [
     "Called by the host when code gave a face a new pane: links the new faces to their view and form."
     f
 ] [
-    inner: either find [form entry] f/style [f] [f/form]
+    inner: either scope-face? f [f] [f/form]
     foreach c any [f/pane []] [attach c f/root inner]
     unless f/root [exit]
     refresh-form any [inner f/root]

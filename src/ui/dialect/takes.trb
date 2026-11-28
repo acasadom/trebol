@@ -111,7 +111,7 @@ takes-of: function [spec [block!] style [word!] /local field kw t c fn h v p] [
 
 ; Defines a style: name made from base (none for face itself), with the fields of defaults,
 ; and takes: [...] among them for what it takes besides what base takes.
-ui-define: function [name [word!] base defaults [block!] /abstract /local w own events done written lay slot] [
+ui-define: function [name [word!] base defaults [block!] /abstract /local w own events done written lay slot input] [
     parent: none
     either base [
         unless parent: select ui-style-defs base [
@@ -126,11 +126,15 @@ ui-define: function [name [word!] base defaults [block!] /abstract /local w own 
         remove/part p 2
     ]
     set [own events done written] takes-of takes name
-    set [lay slot] composite-layout name parent defaults
+    set [lay slot input] composite-layout name parent defaults
     proto: make proto defaults
-    ; a face made of a layout says its own name, as in R2, and composed the container it is drawn as
+    ; a face made of a layout says its own name, as in R2, and composed the container it is drawn as:
+    ; an input made of others is drawn as a column
     if lay [
-        unless word? proto/composed [proto/composed: proto/style]
+        unless word? proto/composed [
+            proto/composed: either input ['column] [proto/style]
+            proto/parts: input
+        ]
         proto/style: name
     ]
     foreach e own [

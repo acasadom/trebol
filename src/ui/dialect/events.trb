@@ -81,6 +81,8 @@ changed: function [f] [
     if f/action [run-handler f f/action]
     if h: handler-for f 'on-change [run-handler f h]
     if all [f/form  f/form/style = 'entry] [changed f/form/owner]
+    ; a part of an input made of others: that input changed
+    if all [f/form  f/form/parts] [changed f/form]
 ]
 
 ; An upload's value is none or a block of objects [name size type file];
@@ -160,6 +162,7 @@ ui-blur: function [
 ] [
     f/touched: true
     check-async f
+    parts-left f
     refresh-form any [f/form f/root]
 ]
 

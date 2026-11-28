@@ -30,22 +30,35 @@ slot-count: function [b [block!]] [
     n
 ]
 
-; Takes layout: [...] out of the fields of style name, made from parent: [layout slot?],
-; the parent's if it says none; an error if it cannot have one.
+; Takes layout: [...] out of the fields of style name, made from parent: [layout slot? input?],
+; the parent's if it says none; an error if it cannot have one. A style made from input, or
+; from one made of others, is an input made of others (parts.trb).
 composite-layout: function [name [word!] parent defaults [block!]] [
     p: find defaults first [layout:]
-    unless p [return either parent [reduce [parent/layout parent/slot]] [reduce [none false]]]
+    unless p [
+        return either parent [reduce [parent/layout parent/slot parent/proto/parts]] [reduce [none false false]]
+    ]
     b: second p
     remove/part p 2
     unless block? :b [do make error! rejoin ["stylize: " name " layout: a block of faces"]]
     d: parent
-    while [all [d  d/name <> 'container]] [d: d/parent]
-    unless d [
-        do make error! rejoin ["stylize: " name " has a layout:, so it is made from a container: column row panel"]
+    while [all [d  not find [container input] d/name]] [d: d/parent]
+    if any [
+        none? d
+        all [d/name = 'input  parent/name <> 'input  not parent/proto/parts]
+    ] [
+        do make error! rejoin [
+            "stylize: " name " has a layout:, so it is made from a container (column row panel), from input,"
+            " or from a style made of others"
+        ]
     ]
     n: slot-count b
     if n > 1 [do make error! rejoin ["stylize: " name " layout: has slot " n " times; it takes one at most"]]
-    reduce [b n = 1]
+    input: d/name = 'input
+    if all [input  n = 1] [
+        do make error! rejoin ["stylize: " name " is an input made of others: its layout: holds only its own faces, no slot"]
+    ]
+    reduce [b n = 1 input]
 ]
 
 ; Fills a face of a style with a layout: with its own faces, slot holding those it was given.
@@ -65,17 +78,26 @@ ui-compose: function [f def place [block!]] [
     bind-labels spec labels reduce [to set-word! 'it f]
     f/pane: out
     follow-it out given make object! reduce [to set-word! 'it f]
+    if f/parts [parts-store f]
 ]
 
 ; The faces of a layout that say no role or size of their own take the face's, and follow
 ; it when it changes: `kpi "Takings" 12 success` colours its number. Those given for slot
-; are the user's and keep theirs; a face made of a layout passes it on to its own.
+; are the user's and keep theirs; a face made of a layout passes it on to its own. The parts
+; of an input made of others that are not readonly or disabled of their own are when it is.
 follow-it: function [faces [block!] given [block!] ctx [object!]] [
     foreach g faces [
         unless find/same given g [
             foreach facet [role size] [
                 if none? select g facet [
                     add-reaction g 'react bind reduce [to set-path! reduce ['face facet] to path! reduce ['it facet]] ctx false
+                ]
+            ]
+            if ctx/it/parts [
+                foreach facet [readonly disabled] [
+                    unless select g facet [
+                        add-reaction g 'react bind reduce [to set-path! reduce ['face facet] to path! reduce ['it facet]] ctx false
+                    ]
                 ]
             ]
             if all [block? g/pane  not g/composed] [follow-it g/pane given ctx]

@@ -16,7 +16,7 @@ import { buildWidget } from './widget.ts';
 import { buildLookup } from './lookup.ts';
 import { buildCanvas, buildChart } from './drawings.ts';
 import { buildOrbit } from './orbits.ts';
-import { buildRowsField } from './row-faces.ts';
+import { buildRowsField, buildPartsField } from './row-faces.ts';
 import { buildRich } from './richtext.ts';
 import { buildRows } from './tables.ts';
 import { buildTree } from './trees.ts';
@@ -206,7 +206,7 @@ export function build(face: ObjectCell): HTMLElement {
   } else {
     switch (style) {
       case 'view': node = el('main', 'tb-view'); break;
-      case 'column': node = el('div', 'tb-column'); break;
+      case 'column': node = flag(face, 'parts') ? buildPartsField(m) : el('div', 'tb-column'); break;
       case 'row': node = el('div', 'tb-row'); break;
       case 'toolbar': node = buildToolbar(); break;
       case 'breadcrumb': node = buildBreadcrumb(m); break;

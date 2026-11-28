@@ -35,7 +35,7 @@ validate-face: function [
     "Checks a face's rules; returns a message or none."
     f
 ] [
-    if f/readonly [return none]
+    if any [f/readonly  part-free? f] [return none]
     v: f/value
     rules: any [f/rules []]
     if f/style = 'rows [
@@ -56,6 +56,8 @@ validate-face: function [
         return either find/only rules [required] [message 'required []] [f/async-error]
     ]
     if all [logic-face? f  find/only rules [required]  not v] [return message 'required []]
+    ; made of others: its rules see its value once its parts are values that break none
+    if all [f/parts  parts-broken? f] [return f/async-error]
     foreach r rules [
         problem: switch/default first r [
             email [unless parse v email-rule [message 'email []]]
@@ -138,7 +140,7 @@ check-async: function [f] [
 ; every field of the form is valid. A view checks only the faces outside its forms.
 refresh-form: function [scope] [
     ; the fields of a row count for the form its rows are in
-    while [all [scope  scope/style = 'entry]] [scope: any [scope/form scope/root]]
+    while [all [scope  any [scope/style = 'entry  scope/parts]]] [scope: any [scope/form scope/root]]
     unless all [scope  find [form view] scope/style] [exit]
     ok: true
     faces: own-faces scope

@@ -22,7 +22,7 @@ import { syncWidget } from './widget.ts';
 import { syncLookup } from './lookup.ts';
 import { syncCanvas, syncChart } from './drawings.ts';
 import { syncOrbit } from './orbits.ts';
-import { syncRowsField, placeEntries } from './row-faces.ts';
+import { syncRowsField, syncParts, placeEntries } from './row-faces.ts';
 import { syncRich } from './richtext.ts';
 import { syncRows, morphName } from './tables.ts';
 import { menuButton } from './events.ts';
@@ -70,7 +70,9 @@ function draw(m: Mounted): void {
   if (flag(f, 'segmented')) cls.push('tb-segmented');
   if (flag(f, 'drop')) cls.push('tb-drop-zone');
   // made of its style's layout: (composites.trb); the theme makes it part of a panel it is in
-  if (flag(f, 'composed')) {
+  // an input made of others is a field: its parts are a group named by its label (row-faces.ts)
+  if (flag(f, 'parts')) syncParts(m, err);
+  else if (flag(f, 'composed')) {
     cls.push('tb-composed');
     markComposed(m.el, t);
   }

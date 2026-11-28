@@ -188,6 +188,96 @@ panel's title, only where the layout puts it. Its `style` is its own name, `sect
 container it is drawn as, `panel`. A style whose layout has no `slot` takes no block: giving it one is a problem of the layout. A style made from
 one with a `layout:` holds the same faces, unless it says a `layout:` of its own.
 
+## A field made of others
+
+A style made from `input` with a `layout:` is one field made of the faces of its layout. Its parts belong to it,
+not to the form: the form sees only its name, and its value is a map of the values of its named parts, or `none`
+while every part is empty:
+
+```trebol-ui
+stylize [
+    address: input [layout: [field street "Street"  row [field zip "Postcode"  field town "Town"]]]
+]
+view [
+    form [
+        field customer "Customer"
+        address home "Home"
+        submit "Save" [saved/text: mold values]
+    ]
+    saved: text muted
+]
+```
+
+```trebol-test
+"the form sees the address as one field, a map of its parts"
+[
+    type "Customer" "Ana Ruiz"  type "Town" "Lugo"  click "Save"
+    see {#(customer: "Ana Ruiz" home: #(street: none zip: none town: "Lugo"))}
+]
+```
+
+Giving it a value fills its parts, and so do `set-values` of its form and `is`; `none` clears them. A map or an
+object is taken, the parts missing from it are left empty. Its parts are a scope of their own, as the fields of a
+row of `rows` are: `values` in a handler of a part is the parts' values, and `match` names another part. A part
+may be a field made of others too, whose value is then a map in the map. A style made from it holds the same
+parts, unless it says a `layout:` of its own. Its layout holds only its own faces: it takes no `slot`.
+
+It is an input as any other: written in a form, its text is the label of the group its parts make, which a screen
+reader names by it, and a second text is a hint shown under the group. `readonly` and `disabled` reach every part
+that is not so of its own, and follow it when it changes; its `on-change` runs when any part changes, with `value`
+its whole value:
+
+```trebol-ui
+stylize [
+    period: input [layout: [row [date from "From"  date to "To"]]]
+]
+view [
+    form [
+        period valid "Valid" "Leave the end empty while it goes on" on-change [said/text: mold value]
+        check locked "Locked" on-change [valid/readonly: value]
+    ]
+    said: text muted
+]
+```
+
+```trebol-test
+"the hint is under the group, and a part changed is the period changed"
+[
+    see "Leave the end empty while it goes on"
+    type "From" "2026-01-01"
+    see "#(from: 1-Jan-2026 to: none)"
+]
+```
+
+Its parts keep their rules, and so does it. A part's rules count only once the field it is part of has a value
+or must have one: a period that is not `required` may be left empty, though its start is `required`, while a
+period begun must have its start. Its own rules, `check` among them, see its whole value and say their message
+under the group; `field-error` with its name puts there what a server refused, as on any field:
+
+```trebol-ui
+stylize [
+    period: input [layout: [row [date from "From" required  date to "To"]]]
+]
+view [
+    form [
+        period valid "Valid" check [any [none? value/to  value/to >= value/from  "The end comes before the start"]]
+        submit "Save" [saved/text: mold values]
+    ]
+    saved: text muted
+]
+```
+
+```trebol-test
+"an empty period is no period; one begun needs its start and an end after it"
+[
+    click "Save"  see "#(valid: none)"
+    type "From" "2026-03-01"  type "To" "2026-02-01"  see "The end comes before the start"
+    type "From" ""  see "This field is required"
+    type "From" "2026-03-01"  type "To" "2026-04-01"  click "Save"
+    see "#(valid: #(from: 1-Mar-2026 to: 1-Apr-2026))"
+]
+```
+
 ## Faces from what it holds
 
 The faces of a `layout:` may also come from a field of the face. A container in it whose reaction lays out a
