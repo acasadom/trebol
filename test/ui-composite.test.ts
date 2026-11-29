@@ -189,8 +189,9 @@ describe('styles made of other styles', () => {
     assert.deepEqual([frameRole(kpi as ObjectCell), frameRole(panel as ObjectCell), mold(inner!)], [null, 'success', 'success']);
   });
   test('in a panel it is no card of its own, and in a row its faces share it equally (theme)', () => {
-    // its pad goes with the card, even one it says
-    assert.match(LAYOUT, /\.tb-panel \.tb-panel\.tb-composed \{ margin: 0; padding: 0 !important; background: none; border: 0;/);
+    // its pad goes with the card, even one it says; a panel that holds a view, as a preview does, is not its card
+    // which panels it reaches is checked in Chromium (test/browser/composed.browser.ts)
+    assert.match(LAYOUT, /@scope \(\.tb-panel\) to \(\.tb-view\) \{\n  :scope \.tb-panel\.tb-composed \{ margin: 0; padding: 0 !important; background: none; border: 0;/);
     assert.match(LAYOUT, /\.tb-row > \.tb-composed \{ flex: 1 1 10rem; min-width: 0; \}/);
   });
 });

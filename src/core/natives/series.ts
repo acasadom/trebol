@@ -12,7 +12,7 @@ import {
   NONE, TRUE, integer, char, logic, strictEqual,
   type Cell, type BlockCell, type StringCell, type Series,
 } from '../values.ts';
-import { mapFind, keyOut } from '../maps.ts';
+import { mapFind, mapRemove, keyOut } from '../maps.ts';
 import { bindSeries, copyDeep } from '../ctx.ts';
 import { isEqual, compare, foldCase } from '../compare.ts';
 import { pick, isMiss } from '../access.ts';
@@ -144,14 +144,31 @@ native('change', '["Puts a value over what the series holds where it is; gives t
   return value(at(s, s.i + add.length));
 });
 
-native('remove', '["Removes what the series holds where it is; gives the series." series [series!] /part "Remove this much" range [integer! decimal! series!]]', (_t, f) => {
-  const s = f.args[0] as SeriesCell;
+native('remove', '["Removes what the series holds where it is; gives the series." series [series! map!] /part "Remove this much" range [integer! decimal! series!] /key "Remove a key and its value, from a map or a block" key-arg [any-type!]]', (_t, f) => {
+  const x = f.args[0]!;
+  if (used(f.args[3]!)) return removeKey(x, f.args[4]!);
+  if (x.t === K.Map) return fail('script', 'invalid-arg', 'remove on a map takes /key: remove/key map key');
+  const s = x as SeriesCell;
   const bad = countsFail(used(f.args[1]!) ? f.args[2]! : null);
   if (bad !== null) return bad;
   const [from, end] = used(f.args[1]!) ? partSpan(s, f.args[2]!) : [s.i, Math.min(s.s.data.length, s.i + 1)];
   splice(s.s as Series<Item>, from, Math.max(0, end - from), []);
   return value(at(s, from));
 });
+
+// remove/key: the key and the value after it, as R3; a map or a block. In a block only key places count: from the
+// position, every other value (as select/skip 2), so a value equal to the key is never taken for it.
+function removeKey(x: Cell, key: Cell): Step {
+  if (x.t === K.Map) {
+    mapRemove(x.s, key);
+    return value(x);
+  }
+  if (!isAnyBlock(x.t)) return fail('script', 'invalid-arg', 'remove/key takes a map or a block');
+  const s = x as SeriesCell;
+  const r = findIn(s, key, { only: true, cased: false, skip: 2, last: false, match: false, end: s.s.data.length, same: false });
+  if (r.at >= 0) splice(s.s as Series<Item>, r.at, Math.min(2, s.s.data.length - r.at), []);
+  return value(s);
+}
 
 native('clear', '["Removes everything from the series\' position to its tail." series [series! map!]]', (_t, f) => {
   const x = f.args[0]!;

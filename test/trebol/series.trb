@@ -508,3 +508,18 @@ Trebol [
 [all [empty? none  empty? #{}  empty? #()  empty? tail [1]  empty? make object! []  not empty? make object! [a: 1]]]
 [all [not empty? charset "a"  empty? make typeset! []  not empty? make typeset! [integer!]]]
 [e: try [empty? 'a]  all [error? e  e/id = 'expect-arg]]
+"remove/key takes a key and its value out of a map or a block, as R3"
+[m: make map! [a 1 b 2]  r: remove/key m 'a  all [same? r m  [b] = keys-of m  none? select m 'a]]
+[m: make map! ["a" 1]  remove/key m "z"  1 = length? m]
+[m: make map! []  repeat i 40 [put m i i * 2]  remove/key m 7  all [39 = length? m  none? select m 7  16 = select m 8  80 = select m 40]]
+[b: [a 1 b 2]  remove/key b 'a  b = [b 2]]
+[b: [x 1 [k] 9 y 2]  remove/key b [k]  b = [x 1 y 2]]
+"remove/key in a block looks only at key places, every other value from the position, as R3"
+[b: [first target last 3]  remove/key b 'target  b = [first target last 3]]
+[b: [a 1 b 2 c 3]  remove/key next b 'b  b = [a 1 b 2 c 3]]
+[b: [x 1 a 1 b 2]  remove/key skip b 2 'b  b = [x 1 a 1]]
+[b: [a 1 b 2 c]  remove/key b 'c  b = [a 1 b 2]]
+[b: [1 2 3 4]  remove/key b 3  b = [1 2]]
+[b: [a 1 B 2]  remove/key b 'b  b = [a 1]]
+[e: try [remove/key "abc" 1]  all [error? e  e/id = 'invalid-arg]]
+[e: try [remove make map! [a 1]]  all [error? e  e/id = 'invalid-arg]]

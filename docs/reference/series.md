@@ -405,8 +405,13 @@ Removes what the series holds where it is; gives the series.
 remove series
 ```
 
-- `series` (`series!`)
+- `series` (`series!` `map!`)
 - `/part range` (`integer!` `decimal!` `series!`): Remove this much
+- `/key key-arg` (`any-type!`): Remove a key and its value, from a map or a block
+
+`/key` takes a key and the value after it out of a map, or out of a block of keys and values: `remove/key
+prices 'brakes`. In a block only the key places count, every other value from the position, so a value
+that equals the key is never taken for it. A key that is not there changes nothing. Without `/key`, a map gives an error.
 
 (fn-clear)=
 ## clear
