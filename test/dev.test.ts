@@ -37,6 +37,29 @@ test('an app folder loads Trebol by name and brings its own API', async () => {
   }
 });
 
+test('an API that throws answers that request with a 500 and the server goes on', async () => {
+  const app = mkdtempSync(join(tmpdir(), 'trebol-app-'));
+  writeFileSync(join(app, 'api.ts'), `export async function handleApi(req: unknown, res: { end(s: string): void }, url: URL): Promise<boolean> {
+  if (url.pathname === '/api/fail') throw new Error('disk full');
+  if (url.pathname !== '/api/ping') return false;
+  res.end('pong');
+  return true;
+}`);
+  const dev = await startDev({ root: app, port: 0, api: join(app, 'api.ts') });
+  const base = `http://localhost:${dev.port}`;
+  const shown = console.error;
+  console.error = () => {};
+  try {
+    const r = await fetch(`${base}/api/fail`);
+    assert.equal(r.status, 500);
+    assert.equal(await r.text(), 'The API failed: disk full');
+    assert.equal(await (await fetch(`${base}/api/ping`)).text(), 'pong');
+  } finally {
+    console.error = shown;
+    await dev.close();
+  }
+});
+
 test('a folder with only an app.trb is served as that app', async () => {
   const app = mkdtempSync(join(tmpdir(), 'trebol-app-'));
   writeFileSync(join(app, 'app.trb'), 'view [title "Hi"]');

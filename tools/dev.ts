@@ -149,7 +149,16 @@ export async function startDev(options: DevOptions = {}): Promise<Dev> {
       forward(proxy, req, res);
       return;
     }
-    if (api !== null && await api(req, res, url)) return;
+    // an API that throws answers that request with a 500; the server goes on serving the others
+    if (api !== null) {
+      const answered = await api(req, res, url).catch((e: unknown) => {
+        console.error(e);
+        if (!res.headersSent) res.writeHead(500, { 'content-type': 'text/plain' });
+        res.end(`The API failed: ${e instanceof Error ? e.message : String(e)}`);
+        return true;
+      });
+      if (answered) return;
+    }
     const name = decodeURIComponent(url.pathname);
     let path = name.startsWith(PREFIX) ? inside(TREBOL, name.slice(PREFIX.length)) : inside(root, name);
     // import 'name looks for node_modules/name/ going up: the folder's own, or one of a folder above it
