@@ -17,9 +17,11 @@ export { daysOf, civilOf, utcDayMs } from './days.ts';
 export { splice } from './series.ts';
 export {
   T, F, run, resume, resumeError, newTask, registerNative, throwError, currentFile,
-  type Task, type Runtime, type RunResult, type Step, type Thrown, type Feed, type NativeFrame, type NativeFn,
-  LIBRARY_FILES,
+  type Task, type Frame, type Runtime, type RunResult, type Step, type Thrown, type Feed, type NativeFrame, type NativeFn,
+  LIBRARY_FILES, callDepth,
 } from './eval.ts';
+export { newProbe, setBreakpoints, type Probe, type PauseWhy, type StepMode } from './probe.ts';
+export { frames, variables, evaluateIn, type DebugFrame, type Variable } from './debug.ts';
 export { native, op, value, truthy } from './natives/define.ts';
 export { makeRuntime, runSync, doSource, scriptStart } from './boot.ts';
 export { parseJson, toJson } from './natives/json.ts';
