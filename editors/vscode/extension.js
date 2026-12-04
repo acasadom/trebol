@@ -12,7 +12,8 @@ const factory = {
       extensionDir: __dirname,
     });
     if ('error' in found) throw new Error(found.error);
-    return new vscode.DebugAdapterExecutable(found.command, found.args);
+    // The extension host is VS Code's own Electron: as a command it needs this to behave as plain node.
+    return new vscode.DebugAdapterExecutable(found.command, found.args, { env: { ELECTRON_RUN_AS_NODE: '1' } });
   },
 };
 

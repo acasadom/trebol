@@ -42,3 +42,7 @@ test('package.json declares the debugger, its entry point and the files it needs
   assert.equal(pkg.main, './extension.js');
   readFileSync(join(dir, pkg.main));
 });
+
+test('the adapter is started as plain node even though VS Code runs it from Electron', () => {
+  assert.match(readFileSync(join(dir, 'extension.js'), 'utf8'), /ELECTRON_RUN_AS_NODE: '1'/);
+});
