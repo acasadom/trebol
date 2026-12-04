@@ -7,6 +7,7 @@
 //   trebol check [file.trb ...]  the problems in the layouts of the files (default: app.trb), without running them
 //   trebol test [file.test.trb|folder ...]  the screen tests (default: every *.test.trb under the current folder)
 //   trebol build [folder] [--out dir] [--csp]  the app as one page to publish (default: folder/build); see bundle.ts
+//   trebol debug              the debugger of an editor, speaking the Debug Adapter Protocol on stdin and stdout
 //   trebol supplier           the parts supplier of the language tutorial, on port 8089
 //   trebol --version          the version of the package
 //
@@ -17,7 +18,7 @@ import { readFileSync } from 'node:fs';
 import { relative } from 'node:path';
 import { consoleHost, runScript, startRepl } from './console.ts';
 
-const USAGE = 'usage: trebol [file.trb] | trebol --version | trebol dev [folder] [--port n] [--api file] [--proxy /prefix=url ...] [--host] | trebol check [file.trb ...] | trebol test [file.test.trb|folder ...] | trebol build [folder] [--out dir] [--csp] | trebol supplier';
+const USAGE = 'usage: trebol [file.trb] | trebol --version | trebol dev [folder] [--port n] [--api file] [--proxy /prefix=url ...] [--host] | trebol check [file.trb ...] | trebol test [file.test.trb|folder ...] | trebol build [folder] [--out dir] [--csp] | trebol debug | trebol supplier';
 
 const [command, ...rest] = process.argv.slice(2);
 const version = (): string => (JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string }).version;
@@ -45,6 +46,10 @@ if (command === undefined) {
   }
 } else if (command === 'build') {
   await buildCommand(rest);
+} else if (command === 'debug' && rest.length === 0) {
+  const { serveDebugAdapter } = await import('./debug-adapter.ts');
+  await serveDebugAdapter(process.stdin, process.stdout);
+  process.exit(0);
 } else if (command === 'supplier' && rest.length === 0) {
   const { startSupplier, SUPPLIER_PORT } = await import('../docs/_servers/supplier.ts');
   await startSupplier();

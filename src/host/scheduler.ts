@@ -11,7 +11,7 @@
 
 import {
   K, UNSET, intern, newTask, run, resume, resumeError, makeError, bindSeries, copyDeep, context,
-  type Cell, type BlockCell, type ObjectCell, type Runtime, type Task, type Series,
+  type Cell, type BlockCell, type ObjectCell, type Runtime, type Task, type Series, type Probe, type PauseWhy,
 } from '../core/index.ts';
 
 /** Steps a task runs before the scheduler yields to the host. */
@@ -20,7 +20,7 @@ export const SLICE = 10_000;
 export interface HostTask {
   readonly id: number;
   readonly task: Task;
-  state: 'ready' | 'waiting' | 'done' | 'failed' | 'cancelled';
+  state: 'ready' | 'waiting' | 'paused' | 'done' | 'failed' | 'cancelled';
   result: Cell;
   error: ObjectCell | null;
   /** Aborts the operation the task is waiting on, if any. */
@@ -39,6 +39,11 @@ export interface Scheduler {
   live: number;
   /** Called after each round of slices: the browser host syncs the DOM here. */
   afterPump: (() => void) | null;
+  /** The debugger: every task started gets this probe, and a pause stops the whole scheduler (see `resumeDebug`). */
+  probe: Probe | null;
+  /** Called when a task pauses; the task is then `sch.paused` and nothing runs until `resumeDebug`. */
+  onPause: ((ht: HostTask, why: PauseWhy) => void) | null;
+  paused: HostTask | null;
 }
 
 let nextId = 1;
@@ -73,7 +78,7 @@ export function dropHandle(c: Cell): void {
 const schedulers = new WeakMap<Runtime, Scheduler>();
 
 export function makeScheduler(rt: Runtime, onError: Scheduler['onError']): Scheduler {
-  const sch: Scheduler = { rt, ready: [], byTask: new WeakMap(), onError, pumping: false, live: 0, afterPump: null };
+  const sch: Scheduler = { rt, ready: [], byTask: new WeakMap(), onError, pumping: false, live: 0, afterPump: null, probe: null, onPause: null, paused: null };
   schedulers.set(rt, sch);
   return sch;
 }
@@ -94,6 +99,7 @@ export function schedulerOf(t: Task): Scheduler {
 /** Starts a task for `code` (a block bound to the user context or deeper). */
 export function spawn(sch: Scheduler, s: Series<Cell>, i = 0): HostTask {
   const task = newTask(sch.rt, s, i);
+  task.probe = sch.probe;
   const ht: HostTask = { id: nextId++, task, state: 'ready', result: UNSET, error: null, abort: null, watchers: [] };
   sch.byTask.set(task, ht);
   sch.live++;
@@ -162,6 +168,11 @@ function slice(sch: Scheduler, ht: HostTask): boolean {
       break;
     case 'yield':
       return true;
+    case 'pause':
+      ht.state = 'paused';
+      sch.paused = ht;
+      sch.onPause?.(ht, r.why);
+      break;
     case 'await':
       ht.state = 'waiting';
       r.p.then(
@@ -190,12 +201,29 @@ function slice(sch: Scheduler, ht: HostTask): boolean {
 /** Runs ready tasks, one slice each, until none is ready; then yields. */
 function pump(sch: Scheduler): void {
   sch.pumping = false;
+  if (sch.paused !== null) return;
   const batch = sch.ready.splice(0);
-  for (const ht of batch) {
+  for (let k = 0; k < batch.length; k++) {
+    const ht = batch[k]!;
     if (ht.state === 'ready' && slice(sch, ht)) sch.ready.push(ht);
+    if (sch.paused !== null) {
+      // the rest of the round waits for the resume, in order
+      sch.ready.unshift(...batch.slice(k + 1));
+      break;
+    }
   }
   sch.afterPump?.();
   if (sch.ready.length > 0) schedule(sch);
+}
+
+/** Lets the task the debugger paused go on, and with it the rest of the program. */
+export function resumeDebug(sch: Scheduler): void {
+  const ht = sch.paused;
+  if (ht === null) return;
+  sch.paused = null;
+  ht.state = 'ready';
+  sch.ready.unshift(ht);
+  schedule(sch);
 }
 
 /** Slices a task started with `runNow` may take before it waits its turn like the others. */
@@ -208,6 +236,7 @@ const NOW_SLICES = 10;
  */
 export function runNow(sch: Scheduler, s: Series<Cell>, i = 0): HostTask {
   const task = newTask(sch.rt, s, i);
+  task.probe = sch.probe;
   const ht: HostTask = { id: nextId++, task, state: 'ready', result: UNSET, error: null, abort: null, watchers: [] };
   sch.byTask.set(task, ht);
   sch.live++;
