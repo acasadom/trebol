@@ -10,7 +10,7 @@ import {
 } from '../../core/index.ts';
 import { resumeDebug, type HostTask } from '../scheduler.ts';
 import { devLog } from '../devlog.ts';
-import { side, el, button, read, write } from './state.ts';
+import { side, state, el, button, read, write } from './state.ts';
 import { moldShort } from './read.ts';
 
 const BREAKS_KEY = 'trebol-dev-breaks';
@@ -186,7 +186,8 @@ function label(file: string): string {
 
 function drawCode(): void {
   codeList.replaceChildren();
-  if (shown === null) return;
+  // the program's text is in the page only while the tab is in sight, so it never doubles what the page itself shows
+  if (shown === null || !state.open || state.tab !== 'debugger') return;
   const text = sources.get(shown) ?? '';
   const here = stop !== null ? stop.frames[stop.picked] : undefined;
   const stopLine = here !== undefined && here.file === shown ? here.line : 0;
