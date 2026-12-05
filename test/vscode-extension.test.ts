@@ -46,3 +46,36 @@ test('package.json declares the debugger, its entry point and the files it needs
 test('the adapter is started as plain node even though VS Code runs it from Electron', () => {
   assert.match(readFileSync(join(dir, 'extension.js'), 'utf8'), /ELECTRON_RUN_AS_NODE: '1'/);
 });
+
+test('the language server is started from the same trebol with the lsp command', () => {
+  const cli = join('/work/app', 'node_modules', 'trebol', 'dist', 'cli.js');
+  const got = adapterCommand({ subcommand: 'lsp', folders: ['/work/app'], extensionDir: '/ext', exists: found(cli), node: 'node' });
+  assert.deepEqual(got, { command: 'node', args: [cli, 'lsp'] });
+});
+
+test('the language server is started as plain node too, and the extension wakes up on a Trebol file', () => {
+  assert.match(readFileSync(join(dir, 'language-server.js'), 'utf8'), /ELECTRON_RUN_AS_NODE: '1'/);
+  const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
+  assert.ok(pkg.activationEvents.includes('onLanguage:trebol'));
+});
+
+test('the small client talks to the real server: a request, an answer, a notification', async () => {
+  const { rpc } = createRequire(import.meta.url)(join(dir, 'lsp-rpc.js'));
+  const { spawn } = await import('node:child_process');
+  const cli = join(import.meta.dirname, '..', 'tools', 'cli.ts');
+  const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', cli, 'lsp'], { stdio: ['pipe', 'pipe', 'inherit'] });
+  try {
+    const told: Array<{ method: string; params: any }> = [];
+    const server = rpc(child, (method: string, params: any) => told.push({ method, params }));
+    const init = await server.request('initialize', { capabilities: {} });
+    assert.equal(init.capabilities.hoverProvider, true);
+    server.notify('textDocument/didOpen', { textDocument: { uri: 'file:///x.trb', text: 'a: [' } });
+    const symbols = await server.request('textDocument/documentSymbol', { textDocument: { uri: 'file:///x.trb' } });
+    assert.deepEqual(symbols, []);
+    assert.equal(told[0]!.method, 'textDocument/publishDiagnostics');
+    assert.equal(told[0]!.params.diagnostics.length, 1);
+    await assert.rejects(server.request('no/such', {}), /Method not found/);
+  } finally {
+    child.kill();
+  }
+});
