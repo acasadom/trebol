@@ -9,9 +9,9 @@ import { readFile } from 'node:fs/promises';
 import { dirname, resolve, basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
-  K, kindName, bindSeries, scriptStart, load, LoadError, mold, form, errorField, isAnyBlock, callDepth,
-  newProbe, setBreakpoints, frames, variables, evaluateIn, ctxFind,
-  type Cell, type Ctx, type Task, type DebugFrame, type ObjectCell, type PauseWhy, type Variable,
+  kindName, bindSeries, scriptStart, load, LoadError, mold, form, errorField, callDepth,
+  newProbe, setBreakpoints, frames, words, parts, evaluateIn,
+  type Cell, type Task, type DebugFrame, type ObjectCell, type PauseWhy, type Variable,
 } from '../src/core/index.ts';
 import { spawn, resumeDebug, output, report, type Host, type HostTask } from '../src/host/index.ts';
 import { consoleHost } from './console.ts';
@@ -114,8 +114,8 @@ export class DebugSession {
           const f = this.frameList[a.frameId];
           if (f === undefined) return this.fail(req, 'no such frame');
           const scopes = [];
-          if (f.depth > 0) scopes.push({ name: 'Locals', variablesReference: this.ref(() => this.listCtx(f.ctx, false)), expensive: false });
-          scopes.push({ name: 'Globals', variablesReference: this.ref(() => this.listCtx(this.task()!.rt.user, true)), expensive: false });
+          if (f.depth > 0) scopes.push({ name: 'Locals', variablesReference: this.ref(() => words(this.host!.rt, f.ctx, false)), expensive: false });
+          scopes.push({ name: 'Globals', variablesReference: this.ref(() => words(this.host!.rt, this.task()!.rt.user, true)), expensive: false });
           this.respond(req, { scopes });
           return;
         }
@@ -246,33 +246,10 @@ export class DebugSession {
     return id;
   }
 
-  /** The words of a context; for the globals, without what lib gave every program. */
-  private listCtx(ctx: Ctx, globals: boolean): Variable[] {
-    const lib = this.host!.rt.lib;
-    const out: Variable[] = [];
-    ctx.keys.forEach((sym, n) => {
-      const value = ctx.vals[n]!;
-      if (value.t === K.Unset) return;
-      if (globals) {
-        const i = ctxFind(lib, sym);
-        if (i >= 0 && lib.vals[i] === value) return;
-      } else if (value.t === K.Native || value.t === K.Op) return;
-      out.push(...variables({ ...ctx, keys: [sym], vals: [value] }));
-    });
-    return out;
-  }
-
   /** The variablesReference of a value that has parts to list, or 0. */
   private expandable(v: Cell): number {
-    if (isAnyBlock(v.t)) {
-      const b = v as { s: { data: Cell[] }; i: number };
-      return b.s.data.length > b.i ? this.ref(() => b.s.data.slice(b.i).map((value, n) => ({ name: String(n + 1), value }))) : 0;
-    }
-    if (v.t === K.Object) {
-      const o = v as ObjectCell;
-      return o.ctx.keys.length > 0 ? this.ref(() => variables(o.ctx)) : 0;
-    }
-    return 0;
+    const list = parts(v);
+    return list === null ? 0 : this.ref(() => list);
   }
 
   private describe(v: Variable): Record<string, unknown> {
