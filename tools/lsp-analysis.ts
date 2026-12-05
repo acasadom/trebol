@@ -26,6 +26,9 @@ export interface Def extends Place {
 export interface Ref extends Place {
   readonly name: string;
   readonly owner: string;
+  /** True when the word sits where the program runs it (top level, a function body, a body of `if`, `foreach`...),
+   * not in data or in a dialect block, where a word may mean anything. Only those can be reported as unknown. */
+  readonly code: boolean;
 }
 
 export interface Analysis {
@@ -35,9 +38,23 @@ export interface Analysis {
   readonly refs: Ref[];
   /** The files named by `import %file`, as written. */
   readonly imports: string[];
+  /** For a function defined inside another one: the one it is inside. A word is looked up in each in turn. */
+  readonly inside: Readonly<Record<string, string>>;
+  /** The files named by `do %file`: they run in this file's words, so each sees the words of the other. */
+  readonly runs: string[];
+  /** For a screen test: the file of the app it tests (`app: %file` in its header), '' for none, or null when the
+   * header does not say (then it is the file of the same name without `.test`). */
+  readonly app: string | null;
+  /** Whether the file starts with the `Trebol [...]` header. One without it is data, not a program. */
+  readonly program: boolean;
 }
 
 const MAKERS = new Set(['func', 'function', 'does', 'has', 'closure']);
+/** Words whose block argument is run as code. */
+const CONTROL = new Set(['if', 'unless', 'either', 'while', 'until', 'loop', 'repeat', 'forever', 'for', 'foreach', 'forall', 'forskip',
+  'remove-each', 'map-each', 'case', 'try', 'catch', 'do', 'else', 'default', 'attempt', 'collect', 'reduce-each']);
+/** Words that make the words after them local to the block that follows: `foreach item items [...]`. */
+const LOOPS = new Set(['foreach', 'remove-each', 'map-each', 'repeat', 'for', 'forskip']);
 
 /** Splits the text into lines of code points, to turn the lexer's 1-based indexes into line and column. */
 function lineTable(src: string): { starts: number[]; lines: string[][] } {
@@ -55,12 +72,14 @@ function lineTable(src: string): { starts: number[]; lines: string[][] } {
   return { starts, lines };
 }
 
-export function analyze(src: string): Analysis {
-  const empty = (line: number, col: number, message: string): Analysis => ({ error: { line, col, message }, defs: [], refs: [], imports: [] });
-  let code: BlockCell;
+/** `isCall` says whether a word is a function of the library: a block right after one is its argument (data),
+ * not a branch that runs. Without it every block after a word that is not a control word is data too. */
+export function analyze(src: string, isCall: (name: string) => boolean = () => false): Analysis {
+  const empty = (line: number, col: number, message: string): Analysis => ({ error: { line, col, message }, defs: [], refs: [], imports: [], runs: [], inside: {}, app: null, program: false });
+  let program: BlockCell;
   let spans: BlockCell;
   try {
-    code = load(src);
+    program = load(src);
     spans = loadSpans(src);
   } catch (e) {
     if (e instanceof LoadError) return empty(e.line - 1, Math.max(0, e.col - 1), e.message.replace(/^\d+:\d+: /, ''));
@@ -70,6 +89,8 @@ export function analyze(src: string): Analysis {
   const defs: Def[] = [];
   const refs: Ref[] = [];
   const imports: string[] = [];
+  const runs: string[] = [];
+  const inside: Record<string, string> = {};
 
   const placeOf = (span: Cell | undefined): Place | null => {
     if (span === undefined || span.t !== K.Pair) return null;
@@ -83,10 +104,11 @@ export function analyze(src: string): Analysis {
   };
 
   /** The spans of a series: for a block value the first is its own and the rest are its values'. */
-  const walk = (data: readonly Cell[], sp: readonly Cell[], owner: string): void => {
+  const walk = (data: readonly Cell[], sp: readonly Cell[], owner: string, code: boolean): void => {
     for (let i = 0; i < data.length; i++) {
       const c = data[i]!;
       const s = sp[i];
+      if (c.t === K.Word && LOOPS.has(spell(c.sym))) loopDefs(data, sp, i, owner);
       if (c.t === K.SetWord) {
         const at = placeOf(s);
         // the name without its colon
@@ -104,11 +126,21 @@ export function analyze(src: string): Analysis {
           }
         }
       } else if (c.t === K.Word || c.t === K.GetWord) {
-        const p = placeOf(s);
-        if (p !== null) refs.push({ ...p, name: spell(c.sym), owner });
+        const at = placeOf(s);
+        // the name without the colon of `:name`
+        const p = at === null || c.t === K.Word ? at : { ...at, col: at.col + 1, length: at.length - 1 };
+        // the `Trebol` of the header is not a word of the program
+        const header = owner === '' && i === 0 && code && c.t === K.Word && spell(c.sym).toLowerCase() === 'trebol';
+        // `export` is read by the module loader, not run
+        const keyword = c.t === K.Word && spell(c.sym) === 'export';
+        if (p !== null) refs.push({ ...p, name: spell(c.sym), owner, code: code && !header && !keyword });
         if (c.t === K.Word && spell(c.sym) === 'import') {
           const f = data[i + 1];
           if (f !== undefined && f.t === K.File) imports.push(mold(f).replace(/^%/, ''));
+        }
+        if (c.t === K.Word && spell(c.sym) === 'do') {
+          const f = data[i + 1];
+          if (f !== undefined && f.t === K.File) runs.push(mold(f).replace(/^%/, ''));
         }
       }
       if ((c.t === K.Block || c.t === K.Paren) && s !== undefined && s.t === K.Block) {
@@ -117,24 +149,56 @@ export function analyze(src: string): Analysis {
           paramDefs(c.s, s.s.data.slice(1), own.name);
           continue;
         }
-        walk(c.s.data, s.s.data.slice(1), own.name);
+        if (own.name !== owner && own.name !== '' && inside[own.name] === undefined) inside[own.name] = owner;
+        const runs = c.t === K.Paren || own.body || runsAsCode(data, i);
+        walk(c.s.data, s.s.data.slice(1), own.name, code && runs);
       }
     }
   };
 
   /** A block that is the body of a function belongs to it; its spec block holds the function's parameters. */
-  const defOwner = (data: readonly Cell[], i: number, owner: string): { name: string; params: boolean } => {
+  const defOwner = (data: readonly Cell[], i: number, owner: string): { name: string; params: boolean; body: boolean } => {
     const before = data[i - 1];
     const before2 = data[i - 2];
     const before3 = data[i - 3];
     // name: func [spec] [body]   (i is the body)
     if (before !== undefined && before.t === K.Block && before2 !== undefined && before2.t === K.Word && MAKERS.has(spell(before2.sym))
-      && before3 !== undefined && before3.t === K.SetWord) return { name: spell(before3.sym), params: false };
+      && before3 !== undefined && before3.t === K.SetWord) return { name: spell(before3.sym), params: false, body: true };
     // name: func [spec]   (i is the spec)
     if (before !== undefined && before.t === K.Word && MAKERS.has(spell(before.sym)) && before2 !== undefined && before2.t === K.SetWord) {
-      return { name: spell(before2.sym), params: spell(before.sym) !== 'does' };
+      return { name: spell(before2.sym), params: spell(before.sym) !== 'does', body: spell(before.sym) === 'does' };
     }
-    return { name: owner, params: false };
+    return { name: owner, params: false, body: false };
+  };
+
+  /** A block runs as code when a control word leads to it: `if a > 1 [..]`, `either c [..] [..]`, `foreach x xs [..]`. */
+  const runsAsCode = (data: readonly Cell[], i: number): boolean => {
+    const prev = data[i - 1];
+    // `find [a b] x`: the block is what the function is given
+    if (prev !== undefined && prev.t === K.Word && !CONTROL.has(spell(prev.sym)) && isCall(spell(prev.sym))) return false;
+    let j = i - 1;
+    while (j >= 0 && data[j]!.t === K.Block) j--; // `either c [a] [b]`: the blocks before it
+    for (; j >= 0; j--) {
+      const c = data[j]!;
+      if (c.t === K.Block || c.t === K.SetWord || c.t === K.Paren) return false;
+      if (c.t === K.Word && CONTROL.has(spell(c.sym))) return true;
+    }
+    return false;
+  };
+
+  /** `foreach item items [...]` and `foreach [k v] map [...]` define their words. */
+  const loopDefs = (data: readonly Cell[], sp: readonly Cell[], i: number, owner: string): void => {
+    const first = data[i + 1];
+    const add = (c: Cell | undefined, s: Cell | undefined): void => {
+      const p = c !== undefined && c.t === K.Word ? placeOf(s) : null;
+      if (p !== null && c !== undefined && c.t === K.Word) defs.push({ ...p, name: spell(c.sym), kind: 'variable', owner });
+    };
+    if (first === undefined) return;
+    if (first.t === K.Word) add(first, sp[i + 1]);
+    else if (first.t === K.Block) {
+      const inner = sp[i + 1];
+      if (inner !== undefined && inner.t === K.Block) first.s.data.forEach((c, k) => add(c, inner.s.data[k + 1]));
+    }
   };
 
   const paramDefs = (spec: Series<Cell>, sp: readonly Cell[], owner: string): void => {
@@ -145,8 +209,18 @@ export function analyze(src: string): Analysis {
     });
   };
 
-  walk(code.s.data, spans.s.data, '');
-  return { error: null, defs, refs, imports };
+  walk(program.s.data, spans.s.data, '', true);
+  const first = program.s.data[0];
+  const head = program.s.data[1];
+  let app: string | null = null;
+  if (head !== undefined && head.t === K.Block) {
+    const h = head.s.data;
+    const at = h.findIndex(c => c.t === K.SetWord && spell(c.sym) === 'app');
+    const v = at >= 0 ? h[at + 1] : undefined;
+    if (v !== undefined && v.t === K.File) app = mold(v).replace(/^%/, '');
+    else if (v !== undefined && (v.t === K.None || (v.t === K.Word && spell(v.sym) === 'none'))) app = '';
+  }
+  return { error: null, defs, refs, imports, runs, inside, app, program: first !== undefined && first.t === K.Word && spell(first.sym).toLowerCase() === 'trebol' };
 }
 
 /** The word under a position: a definition or a use. */
@@ -160,6 +234,9 @@ export function wordAt(a: Analysis, line: number, col: number): { name: string; 
 
 /** Where a word is defined for a use inside `owner`: its parameters and words first, then the file's. */
 export function definitionOf(a: Analysis, name: string, owner: string): Def | null {
-  const mine = a.defs.find(d => d.name === name && d.owner === owner && owner !== '');
-  return mine ?? a.defs.find(d => d.name === name && d.owner === '') ?? null;
+  for (let o = owner, hops = 0; o !== '' && hops < 100; o = a.inside[o] ?? '', hops++) {
+    const mine = a.defs.find(d => d.name === name && d.owner === o);
+    if (mine !== undefined) return mine;
+  }
+  return a.defs.find(d => d.name === name && d.owner === '') ?? null;
 }

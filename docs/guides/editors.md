@@ -29,11 +29,24 @@ print total-of [$12.50 $8.00]
 
 - **Errors as you type.** Delete the last `]` of the file and the editor underlines the place the text
   stops making sense, with the message `load` would give: `missing ]`. Nothing is run.
+- **Words nothing defines.** Write `print totl-of [$1]` and `totl-of` gets a warning: neither the library
+  nor the file nor the files it imports define it. Only words the program runs are checked (the top level of a
+  file, the body of a function, the blocks of `if`, `either`, `foreach`, `while`...), not the words inside data
+  or inside a layout, where a word can mean anything. A file without the `Trebol [...]` header is data and
+  is not checked. A file that runs another with `do %other.trb` shares words with it, both ways; a screen test sees
+  the words of the app it tests, and the words of the tests (`click`, `serve`...).
 - **Outline.** The words the file defines (`total-of`, `tax`) are listed in the outline and in
   *Go to Symbol* (Ctrl+Shift+O).
 - **Go to definition.** On `total-of` in the last line, F12 jumps to the line that defines it. On `sum`
   inside the function it jumps to where the function declares `sum`. A word the file does not define
   is looked up in the files it names with `import %file.trb`, next to it on disk.
+- **Find all references.** Shift+F12 on a word lists every place that means it: where it is defined and
+  every use, in this file, in the files that import it and in every `.trb` file of the folder you opened.
+  Two words of the same name that mean different things (a parameter `sum` of one function and another's)
+  are told apart.
+- **Rename.** F2 on a word defined in your project renames it everywhere the references above find it,
+  in all the files at once. The words of the language (`print`, `foreach`) cannot be renamed, and the new
+  name has to be a word.
 - **Hover.** Over `total-of` you see its spec and the first string in it, `Adds the prices.`. Over a
   word of the language, such as `print` or `foreach`, you see its spec and its description.
 - **Completion.** Typing offers the words of the language and the words the file defines.
@@ -43,10 +56,13 @@ print total-of [$12.50 $8.00]
 The server reads the text; it does not run it. A word that a program builds while it runs (with `set`, or
 inside `compose`) is not known to it, and a word is looked up by name, not by its binding, so two
 functions that each have a local `sum` are told apart by the function around them but not beyond that.
-Whether the layouts of an app are right is [`trebol check`](../ui/12-when-it-goes-wrong.md)'s job, not the editor's.
+A rename or a reference search reads every `.trb` file under the folder you opened (not `node_modules`, `dist`
+or folders that start with a dot), so a word one of them builds with `set` is not found. Whether the layouts of an app are right is [`trebol check`](../ui/12-when-it-goes-wrong.md)'s job, not the editor's.
 
 ## Other editors
 
 Any editor that can start a language server for `.trb` files works with `trebol lsp` (or
 `node node_modules/trebol/dist/cli.js lsp`). It needs text synchronisation, and it answers
-`textDocument/documentSymbol`, `definition`, `hover` and `completion`.
+`textDocument/documentSymbol`, `definition`, `references`, `prepareRename`, `rename`, `hover` and `completion`, and it
+publishes diagnostics. Give it the folder of the project (`rootUri` or `workspaceFolders`) so references and rename
+see every file.

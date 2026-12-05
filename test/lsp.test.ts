@@ -49,6 +49,16 @@ describe('analysis', () => {
     assert.equal(definitionOf(a, 'sum', ''), null);
   });
 
+  test('a function inside another sees the words of the one around it; the header names the app of a test', () => {
+    const b = analyze('Trebol [app: %main.trb]\nouter: function [fs] [walk: function [x] [walk x fs] walk fs]\ndo %more.trb');
+    assert.equal(definitionOf(b, 'walk', 'walk')?.name, 'walk');
+    assert.equal(definitionOf(b, 'fs', 'walk')?.owner, 'outer');
+    assert.equal(b.app, 'main.trb');
+    assert.deepEqual(b.runs, ['more.trb']);
+    assert.equal(analyze('Trebol [app: none]').app, '');
+    assert.equal(analyze('Trebol []').app, null);
+  });
+
   test('imports are listed', () => {
     assert.deepEqual(a.imports, ['parts.trb']);
   });
@@ -155,11 +165,80 @@ describe('the language server', () => {
     assert.equal(await c.exit(), 0);
   });
 
+  test('words nothing defines are warned about, only where the program runs them', async t => {
+    const c = client();
+    t.after(() => c.kill());
+    await c.request('initialize', { capabilities: {} });
+    const u = pathToFileURL(join(dir, 'warn.trb')).href;
+    const text = [
+      'Trebol []',
+      'import %parts.trb',
+      'show: func [x] [print x lost-word]',
+      'foreach item [1 2] [print item]',
+      'if markup [print missing-too]',
+      'data: [not-a-word here]',
+      'print find [also-data] 1',
+    ].join('\n');
+    c.notify('textDocument/didOpen', { textDocument: { uri: u, languageId: 'trebol', version: 1, text } });
+    const d = (await c.published(u)).params.diagnostics;
+    assert.deepEqual(d.map((x: any) => [x.severity, x.range.start.line, text.split('\n')[x.range.start.line]!.slice(x.range.start.character, x.range.end.character)]),
+      [[2, 2, 'lost-word'], [2, 4, 'missing-too']]);
+    // a file with no header is data: nothing in it is a word to check
+    const v = pathToFileURL(join(dir, 'data.trb')).href;
+    c.notify('textDocument/didOpen', { textDocument: { uri: v, languageId: 'trebol', version: 1, text: 'tyre 6\nbell 12' } });
+    assert.deepEqual((await c.published(v)).params.diagnostics, []);
+    // the words of the screen tests are known in a test file only
+    const tt = pathToFileURL(join(dir, 'x.test.trb')).href;
+    c.notify('textDocument/didOpen', { textDocument: { uri: tt, languageId: 'trebol', version: 1, text: 'Trebol []\nserve [GET "/x" [1]]' } });
+    assert.deepEqual((await c.published(tt)).params.diagnostics, []);
+    const nt = pathToFileURL(join(dir, 'x.trb')).href;
+    c.notify('textDocument/didOpen', { textDocument: { uri: nt, languageId: 'trebol', version: 1, text: 'Trebol []\nserve [GET "/x" [1]]' } });
+    assert.equal((await c.published(nt)).params.diagnostics.length, 1);
+  });
+
+  test('references and rename follow a word through the files that import it', async t => {
+    const c = client();
+    t.after(() => c.kill());
+    const root = mkdtempSync(join(tmpdir(), 'trebol-lsp-ws-'));
+    writeFileSync(join(root, 'parts.trb'), 'Trebol []\nmarkup: 1.3\nvat: func [x] [x * markup]\n');
+    writeFileSync(join(root, 'other.trb'), 'Trebol []\nimport %parts.trb\nprint markup + 1\n');
+    writeFileSync(join(root, 'alone.trb'), 'Trebol []\nmarkup: 5\nprint markup\n');
+    const mainText = 'Trebol []\nimport %parts.trb\nprint markup\nget-it: func [x] [print x :markup]\nloop-it: function [x] [foreach markup [1] [print markup]]\n';
+    const col = (line: number, nth = 0) => { let at = -1; for (let k = 0; k <= nth; k++) at = mainText.split('\n')[line]!.indexOf('markup', at + 1); return at; };
+    const m = pathToFileURL(join(root, 'main.trb')).href;
+    const rootUri = pathToFileURL(root).href;
+    await c.request('initialize', { capabilities: {}, rootUri });
+    c.notify('textDocument/didOpen', { textDocument: { uri: m, languageId: 'trebol', version: 1, text: mainText } });
+    await c.published(m);
+    const at = (line: number, character: number) => ({ textDocument: { uri: m }, position: { line, character } });
+    const where = (r: any[]) => r.map(x => `${x.uri.split('/').pop()}:${x.range.start.line}:${x.range.start.character}`).sort();
+
+    const refs = await c.request('textDocument/references', { ...at(2, 8), context: { includeDeclaration: true } });
+    assert.deepEqual(where(refs), ['main.trb:2:6', `main.trb:3:${col(3)}`, 'other.trb:2:6', 'parts.trb:1:0', 'parts.trb:2:19']);
+    const uses = await c.request('textDocument/references', { ...at(2, 8), context: { includeDeclaration: false } });
+    assert.equal(uses.length, 4);
+
+    // a word the loop defines is its own: not the one of parts.trb
+    const loopRefs = await c.request('textDocument/references', { ...at(4, col(4) + 2), context: { includeDeclaration: true } });
+    assert.deepEqual(where(loopRefs), [`main.trb:4:${col(4)}`, `main.trb:4:${col(4, 1)}`]);
+
+    assert.deepEqual(await c.request('textDocument/prepareRename', at(2, 8)), { range: { start: { line: 2, character: 6 }, end: { line: 2, character: 12 } }, placeholder: 'markup' });
+    assert.equal(await c.request('textDocument/prepareRename', at(2, 2)), null);
+
+    const edit = await c.request('textDocument/rename', { ...at(2, 8), newName: 'rate' });
+    const files = Object.keys(edit.changes).map(u => u.split('/').pop()).sort();
+    assert.deepEqual(files, ['main.trb', 'other.trb', 'parts.trb']);
+    assert.ok(Object.values(edit.changes).flat().every((e: any) => e.newText === 'rate'));
+    assert.equal((Object.values(edit.changes).flat() as any[]).length, 5);
+    assert.equal(await c.request('textDocument/rename', { ...at(2, 2), newName: 'rate' }), undefined);
+    assert.equal(await c.request('textDocument/rename', { ...at(2, 8), newName: 'not a word' }), undefined);
+  });
+
   test('exit without shutdown is code 1; an unknown request is answered with an error', async t => {
     const c = client();
     t.after(() => c.kill());
     await c.request('initialize', { capabilities: {} });
-    assert.equal(await c.request('textDocument/rename', {}), undefined);
+    assert.equal(await c.request('textDocument/foldingRange', {}), undefined);
     assert.equal(await c.exit(), 1);
   });
 });
