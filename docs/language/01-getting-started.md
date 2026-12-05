@@ -131,18 +131,23 @@ small server of its own while it is being written. When the app's server is one 
 included (see [Talking to a server](../ui/09-server.md)). Only this machine reaches it; `--host` opens it to the network,
 to try the app on a phone, and then anyone on the network can read the folder.
 
-## Colors in the editor
+## Trebol in the editor
 
-Trebol comes with an extension for [Visual Studio Code](https://code.visualstudio.com) that colors `.trb`
+Trebol comes with an extension for [Visual Studio Code](https://code.visualstudio.com). It colors `.trb`
 files: comments, strings, numbers, money and dates, words being set, datatypes and the words that decide and
-repeat each get a color of their own, and `;` comments a line out (Ctrl+/ or Cmd+/). Copy it into VS Code's
-extensions folder and restart VS Code:
+repeat each get a color of their own, and `;` comments a line out (Ctrl+/ or Cmd+/). It also points out a
+missing bracket as you type, jumps to where a word is defined, shows what a function takes when you hover
+over it and completes words ([Editing in Visual Studio Code](../guides/editors.md)), and it debugs a
+script with breakpoints and steps ([Debugging](../guides/debugging.md)). The extension is not on the
+Marketplace; it travels inside the `trebol` package, so you copy it into VS Code's extensions folder and
+restart VS Code:
 
 ```sh
 cp -R node_modules/trebol/editors/vscode ~/.vscode/extensions/trebol
 ```
 
-On Windows the folder is `%USERPROFILE%\.vscode\extensions`. The extension holds a TextMate grammar
+On Windows the folder is `%USERPROFILE%\.vscode\extensions`. The features beyond color use the `trebol` of the
+folder you opened in VS Code, so they work in the shop folder above. The extension holds a TextMate grammar
 (`syntaxes/trebol.tmLanguage.json`), the format most editors read, so others can use it too.
 
 GitHub has no colors of its own for Trebol yet. A line in a `.gitattributes` file at the top of your
