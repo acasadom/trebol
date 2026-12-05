@@ -18,6 +18,7 @@ face: make object! [
     valign: none        ; a row's children, top middle bottom; none lines them up on the controls
     cols: none          ; columns of a grid: a number, or the weight of each [1 4 1]
     icon: none
+    stroke: none        ; how heavy the line of its icons is: light normal heavy; none is normal
     fill: false
     fit: false          ; takes the height the window has left, and its children scroll inside
     pad: none           ; inner and between-children spacing, a step of the spacing scale (0-7)

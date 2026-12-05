@@ -186,8 +186,12 @@ select.tb-input { appearance: none; background-image: linear-gradient(45deg, tra
 [aria-expanded="true"] > .tb-menu-chevron { transform: rotate(180deg); }
 .tb-button.tb-has-icon[aria-haspopup]:not(:has(> span:not(:empty))) { width: auto; padding: 0 var(--tb-space-2); gap: 2px; }
 
-.tb-icon { width: 1.25em; height: 1.25em; flex: none; fill: none; stroke: currentColor; stroke-width: var(--tb-icon-stroke); stroke-linecap: var(--tb-icon-cap); stroke-linejoin: var(--tb-icon-join); }
+.tb-icon { width: 1.25em; height: 1.25em; flex: none; fill: none; stroke: currentColor; stroke-width: min(calc(var(--tb-icon-stroke) * var(--tb-stroke-k, 1)), 3.25); stroke-linecap: var(--tb-icon-cap); stroke-linejoin: var(--tb-icon-join); }
 .tb-button .tb-icon { width: 18px; height: 18px; }
+/* stroke light|normal|heavy: the theme's line times a step; on a container it reaches the icons inside */
+.tb-stroke-light { --tb-stroke-k: .7; }
+.tb-stroke-normal { --tb-stroke-k: 1; }
+.tb-stroke-heavy { --tb-stroke-k: 1.5; }
 .tb-icon-face { display: inline-flex; align-self: flex-start; color: var(--tb-text); }
 .tb-icon-face .tb-icon { width: 24px; height: 24px; }
 .tb-icon-face.tb-small .tb-icon { width: 18px; height: 18px; }
