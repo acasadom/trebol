@@ -16,8 +16,9 @@ The grammar is written by `tools/grammar.ts` (`npm run grammar`) from the rules 
 
 ## Language server
 
-Errors as you type, an outline of the words a file defines, go to definition (also into the files it
-imports), hover with a function's spec and description, and completion. The extension runs `trebol lsp`
+Errors as you type, warnings for words nothing defines, an outline of the words a file defines, go to
+definition (also into the files it imports), find all references and rename (across every `.trb` file of the
+folder), hover with a function's spec and description, and completion. The extension runs `trebol lsp`
 from the `trebol` package of the workspace; see the guide *Editing in Visual Studio Code* in the docs.
 
 ## Debugger

@@ -1,5 +1,5 @@
 // Trebol's language server in VS Code: starts `trebol lsp` and turns what it answers into VS Code's
-// diagnostics, outline, go to definition, hover and completion. The server keeps the analysis; this is
+// diagnostics, outline, go to definition, references, rename, hover and completion. The server keeps the analysis; this is
 // the thin client (no dependency, so the extension stays a folder to copy).
 
 const vscode = require('vscode');
@@ -35,7 +35,7 @@ function startServer(context, log) {
   const server = rpc(child, (method, params) => {
     if (method !== 'textDocument/publishDiagnostics') return;
     diagnostics.set(vscode.Uri.parse(params.uri), params.diagnostics.map(d => {
-      const out = new vscode.Diagnostic(toRange(d.range), d.message, vscode.DiagnosticSeverity.Error);
+      const out = new vscode.Diagnostic(toRange(d.range), d.message, d.severity === 2 ? vscode.DiagnosticSeverity.Warning : vscode.DiagnosticSeverity.Error);
       out.source = d.source;
       return out;
     }));
@@ -62,7 +62,12 @@ function activateLanguageServer(context) {
   const open = doc => {
     if (isTrebol(doc)) server.notify('textDocument/didOpen', { textDocument: { uri: doc.uri.toString(), languageId: 'trebol', version: doc.version, text: doc.getText() } });
   };
-  server.request('initialize', { processId: process.pid, rootUri: null, capabilities: {} }).then(() => {
+  server.request('initialize', {
+    processId: process.pid,
+    rootUri: null,
+    workspaceFolders: (vscode.workspace.workspaceFolders ?? []).map(f => ({ uri: f.uri.toString(), name: f.name })),
+    capabilities: {},
+  }).then(() => {
     server.notify('initialized', {});
     vscode.workspace.textDocuments.forEach(open);
   }, e => log.appendLine(String(e.message ?? e)));
@@ -85,6 +90,29 @@ function activateLanguageServer(context) {
       async provideDefinition(doc, position) {
         const r = await ask('textDocument/definition', doc, position);
         return r ? new vscode.Location(vscode.Uri.parse(r.uri), toRange(r.range)) : null;
+      },
+    }),
+    vscode.languages.registerReferenceProvider(SELECTOR, {
+      async provideReferences(doc, position, context) {
+        const list = (await server.request('textDocument/references', {
+          textDocument: { uri: doc.uri.toString() }, position: fromPosition(position), context: { includeDeclaration: context.includeDeclaration },
+        }).catch(() => [])) ?? [];
+        return list.map(r => new vscode.Location(vscode.Uri.parse(r.uri), toRange(r.range)));
+      },
+    }),
+    vscode.languages.registerRenameProvider(SELECTOR, {
+      async prepareRename(doc, position) {
+        const r = await ask('textDocument/prepareRename', doc, position);
+        if (!r) throw new Error('Only a word defined in this project can be renamed.');
+        return { range: toRange(r.range), placeholder: r.placeholder };
+      },
+      async provideRenameEdits(doc, position, newName) {
+        const r = await server.request('textDocument/rename', { textDocument: { uri: doc.uri.toString() }, position: fromPosition(position), newName });
+        const edit = new vscode.WorkspaceEdit();
+        for (const [uri, edits] of Object.entries(r.changes)) {
+          for (const e of edits) edit.replace(vscode.Uri.parse(uri), toRange(e.range), e.newText);
+        }
+        return edit;
       },
     }),
     vscode.languages.registerHoverProvider(SELECTOR, {
