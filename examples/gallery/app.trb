@@ -190,6 +190,8 @@ view compose/deep/only [
             tile #folder "Reports" [toast "Reports"]
             tile #user "Clients" [toast "Clients"]
             tile #folder "Archive" linked [toast "Archive"]
+            tile #folder "Reports (current)" stroke heavy [toast "Current"]
+            tile #folder "Reports (old)" stroke light [toast "Old"]
         ]
     ]
     panel "Icons" [

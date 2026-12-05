@@ -9,6 +9,7 @@
 ui-define/abstract 'face none [takes: [
     icon: [issue!] :icon-of "an icon before the text, one of those Trebol brings"
     role: one-of roles "how it stands out"
+    stroke: 'stroke one-of strokes "how heavy the line of its icons is: stroke heavy"
     size: one-of sizes "how wide or tall it is"
     size: 'width one-of [small medium large fill] "how wide it is: width small, or fill"
     align: one-of aligns "where its children go across"

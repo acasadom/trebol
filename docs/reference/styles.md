@@ -24,6 +24,7 @@ Every face takes:
 
 - an issue (`icon`): an icon before the text, one of those Trebol brings
 - one of `primary`, `accent`, `danger`, `success`, `warning`, `muted` (`role`): how it stands out
+- [`stroke`](#word-stroke) and one of : how heavy the line of its icons is: stroke heavy
 - one of `small`, `medium`, `large` (`size`): how wide or tall it is
 - [`width`](#word-width) and one of `small`, `medium`, `large`, `fill` (`size`): how wide it is: width small, or fill
 - one of `left`, `center`, `right`, `spread` (`align`): where its children go across
@@ -728,6 +729,7 @@ It takes what [`face`](#style-face) takes, and:
 
 A large icon with its name under it, for a desktop: `tile #folder "Reports" [...]`. `linked` marks with an arrow
 one that stands for something kept elsewhere, and `mark #list "List"` puts a second, small icon on its icon.
+`stroke heavy` draws its icon with a heavier line, `stroke light` with a lighter one.
 
 (style-table)=
 ## table

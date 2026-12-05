@@ -5,6 +5,7 @@
 ; The words of these lists are what some styles take (see styles.trb): role primary, size small.
 roles: [primary accent danger success warning muted]
 sizes: [small medium large]
+strokes: [light normal heavy]
 aligns: [left center right spread]
 valigns: [top middle bottom]
 chart-kinds: [bar line area pie]

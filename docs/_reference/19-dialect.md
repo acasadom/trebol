@@ -130,6 +130,16 @@ so two tiles with the same icon tell what each one is. Its label, a text, a text
 dictionary, goes right after its icon, and a screen reader says it after the tile's: "Records, List". It goes
 with `linked`, whose arrow is at the other corner.
 
+## stroke
+
+`stroke light`, `stroke normal` or `stroke heavy`: how heavy the line of a face's icons is, so two kinds of
+thing that share an icon and a color still look apart. The theme's own line is the normal one; `light` is 0.7 of
+it and `heavy` 1.5 times, never above 3.25, so a small icon stays open. Any face that has an icon takes it
+(a `tile`, a `button`, a field, an `icon`, with the `mark` of a tile), and on a container it reaches the icons
+inside, unless one of them says its own. The scale is a word, so the data of a row can choose it, as it chooses
+an icon: `tile (row/icon) (row/name) stroke (row/weight)` with `weight: heavy`; and code changes it on the face,
+`t/stroke: 'heavy`. Without it nothing changes.
+
 ## by
 
 The field that names the lane of each card of a board: `board jobs by status [...]`.

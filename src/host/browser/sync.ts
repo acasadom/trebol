@@ -77,6 +77,8 @@ function draw(m: Mounted): void {
     markComposed(m.el, t);
   }
   if (role !== null && !INPUTS.has(style)) cls.push(`tb-${role}`);
+  const stroke = word(f, 'stroke');
+  if (stroke !== null) cls.push(`tb-stroke-${stroke}`);
   const size = word(f, 'size');
   if (size !== null) cls.push(`tb-${size}`);
   const align = word(f, 'align');
