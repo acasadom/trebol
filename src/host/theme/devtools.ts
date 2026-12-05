@@ -130,6 +130,28 @@ export const DEVTOOLS = String.raw`
 .tb-dev-prompt { display: flex; align-items: flex-start; gap: var(--tb-space-2); padding: var(--tb-space-1) var(--tb-space-3) var(--tb-space-2); }
 .tb-dev-sign { font: 12px/20px ui-monospace, Menlo, Consolas, monospace; color: var(--tb-primary); }
 textarea.tb-dev-in { flex: 1; resize: none; border: 0; padding: 0; background: transparent; color: var(--tb-text); line-height: 20px; outline: none; }
+.tb-dev-debugger { display: flex; flex-direction: column; }
+.tb-dev-steps { justify-content: flex-start; align-items: center; gap: var(--tb-space-2); }
+.tb-dev-steps button:disabled { opacity: 0.5; }
+.tb-dev-check { display: inline-flex; align-items: center; gap: var(--tb-space-1); margin-left: var(--tb-space-3); }
+.tb-dev-status { margin-left: var(--tb-space-3); color: var(--tb-muted); }
+.tb-dev-debug { flex: 1; min-height: 0; display: grid; grid-template-columns: 3fr 2fr; }
+.tb-dev-source { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--tb-border); }
+.tb-dev-files { margin: var(--tb-space-1) var(--tb-space-3); }
+ol.tb-dev-code { flex: 1; overflow: auto; margin: 0; padding: 0; list-style: none; font: 12px/18px ui-monospace, Menlo, Consolas, monospace; }
+ol.tb-dev-code li { display: flex; white-space: pre; }
+ol.tb-dev-code li.tb-dev-here { background: var(--tb-primary-soft); }
+.tb-dev-line { flex: none; width: 4em; text-align: right; padding: 0 var(--tb-space-2); border: 0; background: transparent; color: var(--tb-muted); font: inherit; cursor: pointer; }
+.tb-dev-line[aria-pressed="true"] { background: var(--tb-danger); color: var(--tb-on-primary); }
+.tb-dev-state { overflow: auto; padding: var(--tb-space-2) var(--tb-space-3); }
+ol.tb-dev-stack { margin: 0 0 var(--tb-space-2); padding: 0; list-style: none; }
+.tb-dev-words h3 { margin: 0 0 var(--tb-space-1); font-size: 14px; }
+.tb-dev-var { display: inline-flex; gap: var(--tb-space-3); font: 12px/18px ui-monospace, Menlo, Consolas, monospace; }
+.tb-dev-name { color: var(--tb-primary); }
+.tb-dev-value { overflow-wrap: anywhere; white-space: pre-wrap; }
+.tb-dev-parts { padding-left: var(--tb-space-4); }
+.tb-dev-eval-out pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tb-dev-eval-in { width: 100%; box-sizing: border-box; margin-top: var(--tb-space-2); font: 12px ui-monospace, Menlo, Consolas, monospace; }
 .tb-dev-log { display: flex; flex-direction: column; }
 .tb-dev-bar { display: flex; justify-content: flex-end; padding: var(--tb-space-1) var(--tb-space-3); flex: none; }
 ol.tb-dev-entries { flex: 1; margin: 0; overflow: auto; list-style: none; padding: 0 var(--tb-space-3) var(--tb-space-2); }

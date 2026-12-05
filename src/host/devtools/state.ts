@@ -18,7 +18,7 @@ export interface DevSide {
   nodeOf(face: ObjectCell): HTMLElement | null;
 }
 
-export type Tab = 'faces' | 'machines' | 'console' | 'log';
+export type Tab = 'faces' | 'machines' | 'debugger' | 'console' | 'log';
 
 /** The panel's state, kept across the reloads of live reload. */
 export interface State { open: boolean; tab: Tab; height: number }

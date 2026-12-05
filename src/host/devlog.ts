@@ -11,6 +11,8 @@ export const devLog = {
   request: (_verb: string, _url: string, _status: number | null, _ms: number, _problem: string | null): void => {},
   /** A toast, an error nobody caught or a warning (a cycle of reactions). */
   note: (_kind: 'toast' | 'error' | 'warning', _text: string): void => {},
+  /** A file of the program was loaded: its address as the lexer was given it, and its text (for the debugger). */
+  source: (_file: string, _text: string): void => {},
   /** The faces on the page were repainted. */
   repainted: (): void => {},
 };

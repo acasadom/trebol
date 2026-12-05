@@ -82,6 +82,16 @@ machine for its state, its data, the events it takes now and every way out of it
 the ways out of that one and what it does (its timeout, what it runs or invokes). A machine made inside a
 function and kept nowhere else is not there.
 
+**Debugger** stops the program where you ask and shows what it holds. Click a line number in the source to set
+a breakpoint (click it again to clear it); the breakpoints stay when the page reloads. When the program reaches
+one it stops, the whole page with it: the tab opens by itself with the line marked, the calls that led to it,
+and the words of the call you choose (for the program itself, the words it made; for a function, its
+arguments). A value that holds more opens, to look inside a block or an object. Type an expression under the
+words to evaluate it in the chosen call. *Over* runs the line, calls and all; *Into* goes into the call;
+*Out* runs to the end of this call; *Continue* goes on to the next breakpoint; *Pause* stops at the next line
+that runs. With *Pause on errors* on, an error nothing catches stops the program before it unwinds, so you see
+the words as they were. The page freezes while it is stopped, and the panel stays alive.
+
 **Console** runs Trebol against the app as it runs, the same `>>` and `==` as `npx trebol`. The face you
 picked is `face`, so you can try a change before writing it in the file:
 
