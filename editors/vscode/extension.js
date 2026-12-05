@@ -1,8 +1,9 @@
-// Starts Trebol's debug adapter for VS Code: `trebol debug`, speaking the Debug
-// Adapter Protocol on stdio. The debugger itself lives in the trebol package.
+// Starts Trebol's debug adapter (`trebol debug`, the Debug Adapter Protocol on stdio) and its language
+// server (`trebol lsp`) for VS Code. Both live in the trebol package.
 
 const vscode = require('vscode');
 const { adapterCommand } = require('./adapter-command.js');
+const { activateLanguageServer } = require('./language-server.js');
 
 const factory = {
   createDebugAdapterDescriptor() {
@@ -34,6 +35,7 @@ const configs = {
 };
 
 function activate(context) {
+  activateLanguageServer(context);
   context.subscriptions.push(
     vscode.debug.registerDebugAdapterDescriptorFactory('trebol', factory),
     vscode.debug.registerDebugConfigurationProvider('trebol', configs),
