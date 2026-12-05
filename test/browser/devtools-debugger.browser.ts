@@ -68,9 +68,10 @@ test('a breakpoint stops the page; the tab shows the call, its words, and the st
 
   await page.getByRole('button', { name: 'Over' }).click();
   await page.waitForFunction(() => document.querySelector('.tb-dev-here code')?.textContent?.includes('c * 2'));
-  await page.fill('.tb-dev-eval-in', 'c');
-  await page.press('.tb-dev-eval-in', 'Enter');
-  assert.match(await page.locator('.tb-dev-eval-out').innerText(), /== 5/);
+  // c is set with no /local: it is a global, and the call's words show it under Globals
+  assert.doesNotMatch(await page.locator('.tb-dev-words').innerText(), /Locals[\s\S]*\bc\b[\s\S]*Globals/);
+  await page.locator('.tb-dev-globals summary').click();
+  assert.match(await page.locator('.tb-dev-globals').innerText(), /\bc\s+5/);
 
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.waitForFunction(() => document.querySelector('.tb-dev-status')?.textContent === 'Running.');

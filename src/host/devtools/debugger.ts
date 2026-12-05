@@ -241,10 +241,20 @@ function drawWords(): void {
     wordsList.append(el('p', 'tb-dev-hint', 'Run the program to a breakpoint, or press Pause.'));
     return;
   }
-  const list = words(side.host.rt, f.ctx, f.depth === 0);
-  wordsList.append(el('h3', undefined, f.depth === 0 ? 'Globals' : 'Locals'));
-  if (list.length === 0) wordsList.append(el('p', 'tb-dev-hint', 'None.'));
-  fill(wordsList, list);
+  const rt = side.host.rt;
+  if (f.depth > 0) {
+    wordsList.append(el('h3', undefined, 'Locals'));
+    const own = words(rt, f.ctx, false);
+    if (own.length === 0) wordsList.append(el('p', 'tb-dev-hint', 'None.'));
+    fill(wordsList, own);
+  }
+  // the program's own words, also inside a call: a word a function sets without /local lives here
+  const globals = words(rt, rt.user, true);
+  const d = el('details', 'tb-dev-globals');
+  d.open = f.depth === 0;
+  d.append(el('summary', undefined, `Globals (${globals.length})`));
+  fill(d, globals);
+  wordsList.append(d);
 }
 
 const cut = (v: Cell): string => {

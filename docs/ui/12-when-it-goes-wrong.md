@@ -85,8 +85,8 @@ function and kept nowhere else is not there.
 **Debugger** stops the program where you ask and shows what it holds. Click a line number in the source to set
 a breakpoint (click it again to clear it); the breakpoints stay when the page reloads. When the program reaches
 one it stops, the whole page with it: the tab opens by itself with the line marked, the calls that led to it,
-and the words of the call you choose (for the program itself, the words it made; for a function, its
-arguments). A value that holds more opens, to look inside a block or an object. Type an expression under the
+and the words of the call you choose: for a function, its arguments and locals; for every call, under *Globals*,
+the words the program made (a word a function sets without `/local` is there). A value that holds more opens, to look inside a block or an object. Type an expression under the
 words to evaluate it in the chosen call. *Over* runs the line, calls and all; *Into* goes into the call;
 *Out* runs to the end of this call; *Continue* goes on to the next breakpoint; *Pause* stops at the next line
 that runs. With *Pause on errors* on, an error nothing catches stops the program before it unwinds, so you see
