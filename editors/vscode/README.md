@@ -5,7 +5,7 @@ literal datatype (numbers, money, dates, times, pairs, tuples, files, urls, emai
 get-words, lit-words, refinements, datatypes, and the words of control flow. `;` comments a line out, and
 brackets close and indent themselves.
 
-To install it, copy this folder into VS Code's extensions folder and restart VS Code:
+To install it, download `trebol-<version>.vsix` from the [releases](https://github.com/acasadom/trebol/releases) and run `code --install-extension` on it, or use *Install from VSIX…* in VS Code's extensions view. Or copy this folder into VS Code's extensions folder and restart VS Code:
 
 ```sh
 cp -R node_modules/trebol/editors/vscode ~/.vscode/extensions/trebol

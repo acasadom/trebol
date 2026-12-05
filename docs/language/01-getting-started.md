@@ -139,8 +139,16 @@ repeat each get a color of their own, and `;` comments a line out (Ctrl+/ or Cmd
 missing bracket as you type, jumps to where a word is defined, shows what a function takes when you hover
 over it and completes words ([Editing in Visual Studio Code](../guides/editors.md)), and it debugs a
 script with breakpoints and steps ([Debugging](../guides/debugging.md)). The extension is not on the
-Marketplace; it travels inside the `trebol` package, so you copy it into VS Code's extensions folder and
-restart VS Code:
+Marketplace. Each [release on GitHub](https://github.com/acasadom/trebol/releases) has it as a file,
+`trebol-<version>.vsix`; download it and install it, from VS Code (*Extensions*, the `…` menu, *Install from
+VSIX…*) or from a terminal:
+
+```sh
+code --install-extension trebol-0.3.0.vsix
+```
+
+The extension also travels inside the `trebol` package, so you can instead copy it into VS Code's extensions
+folder and restart VS Code:
 
 ```sh
 cp -R node_modules/trebol/editors/vscode ~/.vscode/extensions/trebol

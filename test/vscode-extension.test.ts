@@ -79,3 +79,12 @@ test('the small client talks to the real server: a request, an answer, a notific
     child.kill();
   }
 });
+
+test('npm run vsix packs the extension; the folder it writes to is not published or committed', () => {
+  const root = join(dir, '..', '..');
+  const scripts = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).scripts;
+  assert.match(scripts.vsix, /vsce@[\d.]+ package/);
+  assert.match(readFileSync(join(root, '.gitignore'), 'utf8'), /^vsix\/$/m);
+  const files: string[] = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).files;
+  assert.ok(!files.includes('vsix'));
+});
