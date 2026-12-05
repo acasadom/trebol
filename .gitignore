@@ -1,5 +1,6 @@
 node_modules/
 dist/
+vsix/
 docs/_build/
 _site/
 *.log

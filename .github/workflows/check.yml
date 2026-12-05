@@ -66,3 +66,14 @@ jobs:
           chmod +x "$R3"
           "$R3" -v
       - run: npm run r3check
+
+  # The VS Code extension packs into the .vsix that goes with each release.
+  vsix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm run vsix
+      - run: test -f vsix/trebol-$(node -p 'require("./editors/vscode/package.json").version').vsix

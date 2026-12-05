@@ -1,11 +1,11 @@
 # Trebol for Visual Studio Code
 
-Colors and a debugger for [Trebol](https://github.com/acasadom/trebol) `.trb` files: comments, strings and escapes, every
+Colors, a language server and a debugger for [Trebol](https://github.com/acasadom/trebol) `.trb` files: comments, strings and escapes, every
 literal datatype (numbers, money, dates, times, pairs, tuples, files, urls, emails, tags, binaries), set-words,
 get-words, lit-words, refinements, datatypes, and the words of control flow. `;` comments a line out, and
 brackets close and indent themselves.
 
-To install it, copy this folder into VS Code's extensions folder and restart VS Code:
+To install it, download `trebol-<version>.vsix` from the [releases](https://github.com/acasadom/trebol/releases) and run `code --install-extension` on it, or use *Install from VSIX…* in VS Code's extensions view. Or copy this folder into VS Code's extensions folder and restart VS Code:
 
 ```sh
 cp -R node_modules/trebol/editors/vscode ~/.vscode/extensions/trebol
@@ -13,6 +13,12 @@ cp -R node_modules/trebol/editors/vscode ~/.vscode/extensions/trebol
 
 The grammar is written by `tools/grammar.ts` (`npm run grammar`) from the rules of Trebol's lexer;
 `test/grammar.test.ts` checks it colors every `.trb` file of the repository the way `load` reads it.
+
+## Language server
+
+Errors as you type, an outline of the words a file defines, go to definition (also into the files it
+imports), hover with a function's spec and description, and completion. The extension runs `trebol lsp`
+from the `trebol` package of the workspace; see the guide *Editing in Visual Studio Code* in the docs.
 
 ## Debugger
 

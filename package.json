@@ -65,6 +65,7 @@
     "site": "npm run docs && node --disable-warning=ExperimentalWarning tools/web.ts",
     "site:serve": "npm run site && node --disable-warning=ExperimentalWarning tools/cli.ts dev _site --port 8000",
     "docs": "uv run --quiet --no-project --with-requirements docs/requirements.txt sphinx-build -q -E -b html docs docs/_build/html",
+    "vsix": "mkdir -p vsix && cd editors/vscode && npx --yes @vscode/vsce@4.1.1 package --no-dependencies --skip-license --out ../../vsix/",
     "grammar": "node --disable-warning=ExperimentalWarning tools/grammar.ts"
   },
   "devDependencies": {
