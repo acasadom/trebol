@@ -86,6 +86,13 @@ into `print` does not drag you into its implementation.
 Output from `print` goes to the debug console. Timers and `fetch` keep working while the program runs; while
 it is stopped, the whole program is paused, every task together, and continues from the same point.
 
+## In the browser
+
+An app run with `trebol dev` has the same debugger in its dev tools, with no editor: open them with Ctrl+`
+and choose *Debugger* ([looking inside the app](../ui/12-when-it-goes-wrong.md)). It uses the same probe, so
+it stops at the same places and shows the same calls and words. It costs the page one check per statement, so
+it is there only under `trebol dev`, never in a built page.
+
 ## Why this way — and the alternatives
 
 - **A probe in the evaluator.** Trebol's evaluator is a loop over a stack of frames, not a chain of JavaScript

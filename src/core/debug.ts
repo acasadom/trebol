@@ -4,8 +4,10 @@
 
 import { F, LIBRARY_FILES, newTask, run, type Task, type Frame } from './eval.ts';
 import { spell } from './symbols.ts';
-import { unpackPos, type Cell, type Ctx } from './values.ts';
-import { bindSeries } from './ctx.ts';
+import { unpackPos, type Cell, type Ctx, type ObjectCell } from './values.ts';
+import { K, isAnyBlock } from './kinds.ts';
+import type { Runtime } from './eval.ts';
+import { bindSeries, ctxFind } from './ctx.ts';
 import { load, LoadError } from './lexer.ts';
 import { form } from './mold.ts';
 import { errorField } from './errors.ts';
@@ -68,6 +70,38 @@ export function frames(t: Task, library = false): DebugFrame[] {
 /** The words of a context with their values, in the order they were added. */
 export function variables(ctx: Ctx): Variable[] {
   return ctx.keys.map((k, i) => ({ name: spell(k), value: ctx.vals[i]! }));
+}
+
+/**
+ * The words of a context a person wants to see: with `globals`, without what lib
+ * gave every program; otherwise without natives and operators (a function's own
+ * words are its arguments and locals).
+ */
+export function words(rt: Runtime, ctx: Ctx, globals: boolean): Variable[] {
+  const out: Variable[] = [];
+  ctx.keys.forEach((sym, n) => {
+    const value = ctx.vals[n]!;
+    if (value.t === K.Unset) return;
+    if (globals) {
+      const i = ctxFind(rt.lib, sym);
+      if (i >= 0 && rt.lib.vals[i] === value) return;
+    } else if (value.t === K.Native || value.t === K.Op) return;
+    out.push({ name: spell(sym), value });
+  });
+  return out;
+}
+
+/** What a value holds, to open it: a block's elements numbered from 1, an object's fields; null for the rest. */
+export function parts(v: Cell): Variable[] | null {
+  if (isAnyBlock(v.t)) {
+    const b = v as { s: { data: Cell[] }; i: number };
+    return b.s.data.length > b.i ? b.s.data.slice(b.i).map((value, n) => ({ name: String(n + 1), value })) : null;
+  }
+  if (v.t === K.Object) {
+    const o = v as ObjectCell;
+    return o.ctx.keys.length > 0 ? variables(o.ctx) : null;
+  }
+  return null;
 }
 
 /**

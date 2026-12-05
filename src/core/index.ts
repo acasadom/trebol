@@ -21,7 +21,7 @@ export {
   LIBRARY_FILES, callDepth,
 } from './eval.ts';
 export { newProbe, setBreakpoints, type Probe, type PauseWhy, type StepMode } from './probe.ts';
-export { frames, variables, evaluateIn, type DebugFrame, type Variable } from './debug.ts';
+export { frames, variables, words, parts, evaluateIn, type DebugFrame, type Variable } from './debug.ts';
 export { native, op, value, truthy } from './natives/define.ts';
 export { makeRuntime, runSync, doSource, scriptStart } from './boot.ts';
 export { parseJson, toJson } from './natives/json.ts';

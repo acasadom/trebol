@@ -228,6 +228,7 @@ async function boot(): Promise<void> {
     const src = s.getAttribute('src');
     const url = src !== null ? new URL(src, location.href).href : location.href;
     const code = src !== null ? builtInText(url) ?? await (await fetch(url)).text() : s.textContent ?? '';
+    devLog.source(url, code);
     try {
       await runSource(host, code, url);
     } catch (e) {

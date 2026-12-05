@@ -10,6 +10,8 @@
 //   Machines the machines the program holds in its words: their states as a
 //            tree, the ones they are in marked, and of the one chosen its
 //            data, the ways out of its states and the events it takes now.
+//   Debugger breakpoints in the program's files; the program stops at one, at a step or at
+//            an error, and its calls and their words show, with any expression evaluated in them.
 //   Log      events, requests, toasts, errors and warnings, and each change
 //            of state of a machine, newest last.
 
@@ -25,6 +27,7 @@ import { faceKey, buildFaces, drawTree, drawDetail, point, placeOutline, setPick
 import { buildMachines, noteMachines, drawMachines } from './devtools/machines.ts';
 import { buildConsole, say } from './devtools/console.ts';
 import { buildLog, log } from './devtools/log.ts';
+import { startDebugger, buildDebugger, draw as drawDebugger } from './devtools/debugger.ts';
 export { faceRef } from './devtools/read.ts';
 export type { DevSide } from './devtools/state.ts';
 
@@ -47,7 +50,7 @@ export function startDevtools(s: DevSide): void {
   list.setAttribute('role', 'tablist');
   head.append(list);
   const body = el('div', 'tb-dev-body');
-  for (const [tab, label] of [['faces', 'Faces'], ['machines', 'Machines'], ['console', 'Console'], ['log', 'Log']] as const) {
+  for (const [tab, label] of [['faces', 'Faces'], ['machines', 'Machines'], ['debugger', 'Debugger'], ['console', 'Console'], ['log', 'Log']] as const) {
     const b = button('tb-dev-tab', label, () => openTab(tab));
     b.setAttribute('role', 'tab');
     b.id = `tb-dev-tab-${tab}`;
@@ -72,6 +75,11 @@ export function startDevtools(s: DevSide): void {
   });
   buildFaces(tabs.get('faces')!.pane);
   buildMachines(tabs.get('machines')!.pane);
+  startDebugger(() => {
+    setOpen(true);
+    openTab('debugger');
+  });
+  buildDebugger(tabs.get('debugger')!.pane);
   buildConsole(tabs.get('console')!.pane);
   buildLog(tabs.get('log')!.pane);
 
@@ -233,6 +241,7 @@ export function refresh(): void {
     drawDetail();
   }
   if (state.tab === 'machines') void drawMachines();
+  if (state.tab === 'debugger') drawDebugger();
   consoleFace.textContent = picked !== null ? `face: ${faceRef(picked, side.host.rt)}` : 'face: none (pick one in Faces)';
 }
 

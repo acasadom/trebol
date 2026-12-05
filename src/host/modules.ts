@@ -29,6 +29,7 @@ import {
   type Cell, type BlockCell, type StringCell, type ObjectCell, type Runtime, type WordCell, type Series, type Task, type Step, type NativeFrame,
 } from '../core/index.ts';
 import { jsModule } from './js.ts';
+import { devLog } from './devlog.ts';
 
 export interface Loader {
   /** Base for resolving the first file: the page URL, or the working directory as a file: URL. */
@@ -162,6 +163,7 @@ native('do-file', '["Runs the script in a file, as do does; a module is imported
   const { href } = f.data as DoFileState;
   let code: BlockCell;
   try {
+    devLog.source(href, text(v as StringCell));
     code = load(text(v as StringCell), { file: href });
   } catch (e) {
     // LoadError is the one exception on the normal path; it becomes a value here.
@@ -300,6 +302,7 @@ native('import', '["Runs a module and gives its exports; a word is a package by 
   };
   const loadIt = (src: Cell, file: string): BlockCell | Step => {
     try {
+      devLog.source(file, text(src as StringCell));
       return load(text(src as StringCell), { file });
     } catch (e) {
       // LoadError is the one exception on the normal path; it becomes a value here.
