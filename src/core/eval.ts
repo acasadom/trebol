@@ -18,6 +18,7 @@ import { K, kindName, aKindName } from './kinds.ts';
 import { spell, canon, type Sym } from './symbols.ts';
 import {
   NONE, UNSET, TRUE, string, blockOf,
+  unpackPos,
   type Cell, type Ctx, type Series, type BlockCell, type WordCell, type ObjectCell, type OpaqueCell,
 } from './values.ts';
 import { getWord, setWord, instantiate } from './ctx.ts';
@@ -25,6 +26,7 @@ import { makeError, fillErrorField } from './errors.ts';
 import { P, type Spec, type FuncDef, type NativeDef, type OpDef } from './func.ts';
 import { pathPick, pathPoke, pokeValue, hasParts, isMiss } from './access.ts';
 import { sourceOf, mold } from './mold.ts';
+import { probeHit, type Probe, type PauseWhy } from './probe.ts';
 
 // --- steps and throws ------------------------------------------------------------
 
@@ -161,7 +163,13 @@ export interface NativeFrame {
 }
 
 /** A function body running; catches `return`. */
-interface CallFrame { readonly k: typeof F.Call; readonly def: FuncDef; readonly name: Sym | null }
+interface CallFrame {
+  readonly k: typeof F.Call;
+  readonly def: FuncDef;
+  readonly name: Sym | null;
+  /** The context of the call: its arguments and locals, for the debugger. */
+  readonly ctx: Ctx;
+}
 
 const PM = { Call: 0, Get: 1, Set: 2 } as const;
 type PathMode = (typeof PM)[keyof typeof PM];
@@ -181,7 +189,7 @@ interface PathFrame {
   trail: Cell[];
 }
 
-type Frame = DoFrame | ExprFrame | SetFrame | ArgsFrame | NativeFrame | CallFrame | PathFrame;
+export type Frame = DoFrame | ExprFrame | SetFrame | ArgsFrame | NativeFrame | CallFrame | PathFrame;
 
 // --- natives ---------------------------------------------------------------------
 
@@ -225,17 +233,21 @@ export interface Task {
   readonly later: BlockCell[];
   /** The value the task's own code gave, kept while the `at-end` blocks run. */
   kept: Cell | null;
+  /** The debugger's probe; null (the normal case) means the task never pauses. */
+  probe: Probe | null;
 }
 
 export type RunResult =
   | { readonly k: 'done'; readonly v: Cell }
   | { readonly k: 'error'; readonly e: ObjectCell }
   | { readonly k: 'await'; readonly p: Promise<Cell> }
-  | { readonly k: 'yield' };
+  | { readonly k: 'yield' }
+  /** Only for a task with a probe: stopped at a statement or an error; call `run` again to go on. */
+  | { readonly k: 'pause'; readonly why: PauseWhy };
 
 /** A task that evaluates `block`. */
 export function newTask(rt: Runtime, s: Series<Cell>, i = 0): Task {
-  const t: Task = { rt, stack: [], v: null, thrown: null, waiting: null, later: [], kept: null };
+  const t: Task = { rt, stack: [], v: null, thrown: null, waiting: null, later: [], kept: null, probe: null };
   pushDo(t, s, i);
   return t;
 }
@@ -282,6 +294,7 @@ function runSteps(t: Task, budget: number): RunResult {
   if (t.waiting !== null) return { k: 'await', p: t.waiting };
   for (let n = 0; n < budget; n++) {
     if (t.thrown !== null) {
+      if (t.probe !== null && errorStop(t, t.probe)) return { k: 'pause', why: 'error' };
       const done = unwind(t);
       if (done !== null) return done;
       continue;
@@ -304,7 +317,16 @@ function runSteps(t: Task, budget: number): RunResult {
       continue;
     }
     switch (f.k) {
-      case F.Do: if (f.state === 0) doFrame(t, f); else exprInfix(t, f); break;
+      case F.Do:
+        if (f.state === 0) {
+          doFrame(t, f);
+          if (t.probe !== null && t.probe.hit !== null) {
+            const why = t.probe.hit;
+            t.probe.hit = null;
+            return { k: 'pause', why };
+          }
+        } else exprInfix(t, f);
+        break;
       case F.Expr: if (f.state === 0) exprStart(t, f); else exprInfix(t, f); break;
       case F.Set: if (f.state === 0) exprStart(t, f); else exprInfix(t, f); break;
       case F.Args: argsFrame(t, f); break;
@@ -468,7 +490,34 @@ function doFrame(t: Task, f: DoFrame): void {
     t.v = f.out;
     return;
   }
+  if (t.probe !== null && probeStart(t, f)) return;
   exprStart(t, f);
+}
+
+/** How many function calls are under way. */
+export function callDepth(t: Task): number {
+  let n = 0;
+  for (const f of t.stack) if (f.k === F.Call) n++;
+  return n;
+}
+
+/** The debugger asks whether to pause before the statement `f` is about to start. */
+function probeStart(t: Task, f: DoFrame): boolean {
+  const p = t.probe!;
+  const s = f.feed.s;
+  if (s.file === undefined || (!p.library && LIBRARY_FILES.has(s.file))) return false;
+  const pos = s.pos?.[f.feed.i];
+  if (pos === undefined || pos < 0) return false;
+  return probeHit(p, f, f.feed.i, s.file, unpackPos(pos).line, () => callDepth(t));
+}
+
+/** True when an error nothing will catch is about to unwind and the debugger has not reported it yet. */
+function errorStop(t: Task, p: Probe): boolean {
+  const th = t.thrown!;
+  if (!p.onError || th.kind !== T.Error || p.reported === th) return false;
+  for (const f of t.stack) if (f.k === F.Native && (f.trap & (1 << T.Error)) !== 0) return false;
+  p.reported = th;
+  return true;
 }
 
 function exprStart(t: Task, f: ExprFrame | DoFrame | SetFrame): void {
@@ -723,7 +772,7 @@ function argsFrame(t: Task, f: ArgsFrame): void {
   const def = f.fn.p as FuncDef;
   const ctx: Ctx = { keys: def.tmpl.keys, vals: f.vals, parent: null };
   const body = instantiate(def.body, def.tmpl, ctx);
-  t.stack.push({ k: F.Call, def, name: f.name });
+  t.stack.push({ k: F.Call, def, name: f.name, ctx });
   pushDo(t, body, 0);
 }
 

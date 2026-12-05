@@ -1,8 +1,8 @@
 {
   "name": "trebol",
   "displayName": "Trebol",
-  "description": "Syntax highlighting for Trebol (.trb files)",
-  "version": "0.1.0",
+  "description": "Syntax highlighting and a debugger for Trebol (.trb files)",
+  "version": "0.2.0",
   "publisher": "acasadom",
   "license": "Apache-2.0",
   "homepage": "https://github.com/acasadom/trebol",
@@ -15,7 +15,8 @@
     "vscode": "^1.75.0"
   },
   "categories": [
-    "Programming Languages"
+    "Programming Languages",
+    "Debuggers"
   ],
   "contributes": {
     "languages": [
@@ -37,6 +38,80 @@
         "scopeName": "source.trebol",
         "path": "./syntaxes/trebol.tmLanguage.json"
       }
+    ],
+    "breakpoints": [
+      {
+        "language": "trebol"
+      }
+    ],
+    "configuration": {
+      "title": "Trebol",
+      "properties": {
+        "trebol.debug.runtime": {
+          "type": "string",
+          "default": "",
+          "description": "Path to trebol/dist/cli.js, when the debugger should not use the trebol of the workspace (node_modules/trebol)."
+        }
+      }
+    },
+    "debuggers": [
+      {
+        "type": "trebol",
+        "label": "Trebol",
+        "languages": [
+          "trebol"
+        ],
+        "configurationAttributes": {
+          "launch": {
+            "required": [
+              "program"
+            ],
+            "properties": {
+              "program": {
+                "type": "string",
+                "description": "The .trb file to run.",
+                "default": "${file}"
+              },
+              "cwd": {
+                "type": "string",
+                "description": "Folder the program runs in.",
+                "default": "${workspaceFolder}"
+              },
+              "stopOnEntry": {
+                "type": "boolean",
+                "description": "Pause before the first statement.",
+                "default": false
+              }
+            }
+          }
+        },
+        "initialConfigurations": [
+          {
+            "type": "trebol",
+            "request": "launch",
+            "name": "Debug this file",
+            "program": "${file}",
+            "stopOnEntry": false
+          }
+        ],
+        "configurationSnippets": [
+          {
+            "label": "Trebol: Debug a file",
+            "description": "Run a .trb file under the debugger",
+            "body": {
+              "type": "trebol",
+              "request": "launch",
+              "name": "Debug ${1:this file}",
+              "program": "\\${file}"
+            }
+          }
+        ]
+      }
     ]
-  }
+  },
+  "main": "./extension.js",
+  "activationEvents": [
+    "onDebugResolve:trebol",
+    "onDebugDynamicConfigurations:trebol"
+  ]
 }

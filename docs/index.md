@@ -143,5 +143,6 @@ guides/binding
 guides/evaluator
 guides/ui
 guides/themes
+guides/debugging
 guides/testing
 ```
