@@ -265,6 +265,24 @@ describe('a segment written other than its value', () => {
   });
 });
 
+describe('diagnostics of a word nothing defines', () => {
+  test('a word written many times is looked up once, not once for each time through a long chain of do', async () => {
+    const files: Record<string, string> = {};
+    const n = 30;
+    for (let i = 0; i < n; i++) files[`f${i}.trb`] = `Trebol []\ndo %f${i + 1}.trb\n`;
+    files[`f${n}.trb`] = 'Trebol []\n';
+    files['f0.trb'] = `Trebol []\ndo %f1.trb\n${'print zzz\n'.repeat(300)}`;
+    const w = workspace(files);
+    await w.start();
+    let calls = 0;
+    const real = w.session.analysisOf.bind(w.session);
+    w.session.analysisOf = (u: string) => { calls++; return real(u); };
+    await w.open('f0.trb');
+    assert.equal(w.diagnostics('f0.trb').length, 300);
+    assert.ok(calls < 1000, `${calls} lookups`);
+  });
+});
+
 describe('documents that are not on disk', () => {
   test('an unsaved document that runs a file can look up a word: nothing is read from a folder it does not have', async () => {
     const w = workspace({ 'helper.trb': 'Trebol []\ntyre: 6\n' });
