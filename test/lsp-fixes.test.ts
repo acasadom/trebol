@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { LspSession } from '../tools/lsp-session.ts';
+import { analyze } from '../tools/lsp-analysis.ts';
 
 /** A session over a temporary workspace, with the answers it sent. */
 function workspace(files: Record<string, string>) {
@@ -262,6 +263,30 @@ describe('a segment written other than its value', () => {
     await w.start();
     await w.open('a.trb');
     assert.deepEqual(edits(await w.rename('a.trb', 1, 0, 'index')).filter(e => e.startsWith('a.trb:3')), ['a.trb:3:16']);
+  });
+});
+
+describe('a slash that is not a segment separator of a path', () => {
+  test('a slash inside a string, a paren or a block of an earlier segment does not hide the :key after it', async () => {
+    const src = 'Trebol []\nkey: 1\nitems: [[1] [2]]\nprint items/(length? "a/b")/:key\nprint items/(pick [a/b] 1)/:key\nprint items/(length? {a/}/"x")/:key\n';
+    const w = workspace({ 'a.trb': src });
+    await w.start();
+    await w.open('a.trb');
+    const got = edits(await w.rename('a.trb', 1, 0, 'index'));
+    assert.deepEqual(got.filter(e => /^a\.trb:[345]:/.test(e)).map(e => e.split(':')[1]), ['3', '4', '5']);
+  });
+  test('many paths on one line are analysed in time that grows with the line, not with paths times line', () => {
+    const time = (n: number): number => {
+      const src = `Trebol []\nk: 1\nitems: [1]\nprint [${Array.from({ length: n }, () => 'items/:k').join(' ')}]\n`;
+      const t0 = performance.now();
+      analyze(src);
+      return performance.now() - t0;
+    };
+    time(500);
+    const small = Math.min(time(1000), time(1000), time(1000));
+    const big = Math.min(time(4000), time(4000), time(4000));
+    // four times the paths: about four times the time when it grows with the line, sixteen when with paths times line
+    assert.ok(big < small * 9, `1000 paths ${Math.round(small)} ms, 4000 paths ${Math.round(big)} ms`);
   });
 });
 

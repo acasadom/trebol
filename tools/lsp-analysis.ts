@@ -86,6 +86,37 @@ function lineTable(src: string): { starts: number[]; lines: string[][] } {
   return { starts, lines };
 }
 
+/** Splits the text of a path at its slashes, but not at those inside a string, a paren or a block: `items/(length? "a/b")/:key`. */
+function pathSegments(text: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let quote: '"' | '}' | null = null;
+  let braces = 0;
+  let from = 0;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]!;
+    if (quote === '"') {
+      if (ch === '^') i++;
+      else if (ch === '"') quote = null;
+    } else if (quote === '}') {
+      if (ch === '^') i++;
+      else if (ch === '{') braces++;
+      else if (ch === '}' && --braces === 0) quote = null;
+    } else if (ch === '"') quote = '"';
+    else if (ch === '{') {
+      quote = '}';
+      braces = 1;
+    } else if (ch === '(' || ch === '[') depth++;
+    else if (ch === ')' || ch === ']') depth--;
+    else if (ch === '/' && depth === 0) {
+      out.push(text.slice(from, i));
+      from = i + 1;
+    }
+  }
+  out.push(text.slice(from));
+  return out;
+}
+
 /** `isCall` says whether a word is a function of the library: a block right after one is its argument (data),
  * not a branch that runs. Without it every block after a word that is not a control word is data too. */
 export function analyze(src: string, isCall: (name: string) => boolean = () => false): Analysis {
@@ -107,13 +138,24 @@ export function analyze(src: string, isCall: (name: string) => boolean = () => f
   const runs: string[] = [];
   const inside: Record<string, string> = {};
 
+  const rowText: string[] = [];
+  const textOf = (line: number): string => (rowText[line] ??= lines[line]!.join(''));
   const placeOf = (span: Cell | undefined): Place | null => {
     if (span === undefined || span.t !== K.Pair) return null;
     const at = span.x - 1;
-    let line = starts.length - 1;
-    while (starts[line]! > at) line--;
+    // the last line that starts at or before the place
+    let lo = 0;
+    let hi = starts.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (starts[mid]! <= at) lo = mid;
+      else hi = mid - 1;
+    }
+    const line = lo;
     const col = at - starts[line]!;
     const row = lines[line]!;
+    // a line without a code point of two UTF-16 units counts the same in both: no need to measure it for each word
+    if (textOf(line).length === row.length) return { line, col, length: span.y };
     const utf16 = (from: number, to: number): number => row.slice(from, to).join('').length;
     return { line, col: utf16(0, col), length: utf16(col, col + span.y) };
   };
@@ -191,9 +233,11 @@ export function analyze(src: string, isCall: (name: string) => boolean = () => f
     }
     // `items/:key`: a get-word in a path is a use of the word, read where the path is. Its place is found in the
     // text of the path, because a segment is not always written as its value is (`01` is 1).
-    const row = lines[at.line]!.join('');
-    const written = row.slice(at.col + shift, at.col + at.length).split('/');
     const data = (c as BlockCell).s.data;
+    // only a path with a get-word needs its text, so the line is put together for those and once
+    if (!data.some((e, k) => k > 0 && e.t === K.GetWord)) return;
+    const row = textOf(at.line);
+    const written = pathSegments(row.slice(at.col + shift, at.col + at.length));
     if (written.length === data.length) {
       let offset = shift;
       for (let k = 0; k < data.length; k++) {
