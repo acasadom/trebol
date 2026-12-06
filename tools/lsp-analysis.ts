@@ -103,7 +103,17 @@ function pathSegments(text: string): string[] {
       else if (ch === '{') braces++;
       else if (ch === '}' && --braces === 0) quote = null;
     } else if (ch === '"') quote = '"';
-    else if (ch === ';') {
+    else if (ch === '<' && /[A-Za-z/!?]/.test(text[i + 1] ?? '')) {
+      // a tag, as the lexer reads one: to the > that is not inside a quote of its own
+      let q: string | null = null;
+      for (i++; i < text.length; i++) {
+        const c = text[i]!;
+        if (q !== null) {
+          if (c === q) q = null;
+        } else if (c === '"' || c === "'") q = c;
+        else if (c === '>') break;
+      }
+    } else if (ch === ';') {
       // a comment runs to the end of the line, whatever it holds
       while (i + 1 < text.length && text[i + 1] !== '\n') i++;
     } else if (ch === '{') {
@@ -148,6 +158,7 @@ export function analyze(src: string, isCall: (name: string) => boolean = () => f
     return placeAt(span.x - 1, span.y);
   };
   /** The place of `length` code points that start at the code point `at` of the text. */
+  const utf16Of: number[][] = [];
   const placeAt = (at: number, length: number): Place => {
     // the last line that starts at or before the place
     let lo = 0;
@@ -162,8 +173,15 @@ export function analyze(src: string, isCall: (name: string) => boolean = () => f
     const row = lines[line]!;
     // a line without a code point of two UTF-16 units counts the same in both: no need to measure it for each word
     if (textOf(line).length === row.length) return { line, col, length };
-    const utf16 = (from: number, to: number): number => row.slice(from, to).join('').length;
-    return { line, col: utf16(0, col), length: utf16(col, col + length) };
+    // a line with such a point is measured once: the UTF-16 index of each of its code points
+    let up = utf16Of[line];
+    if (up === undefined) {
+      up = [0];
+      for (const c of row) up.push(up[up.length - 1]! + c.length);
+      utf16Of[line] = up;
+    }
+    const to = Math.min(col + length, row.length);
+    return { line, col: up[col]!, length: up[to]! - up[col]! };
   };
 
   /** The spans of a series: for a block value the first is its own and the rest are its values'. */

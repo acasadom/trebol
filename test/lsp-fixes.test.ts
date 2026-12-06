@@ -283,6 +283,28 @@ describe('a slash that is not a segment separator of a path', () => {
     await w.open('a.trb');
     assert.deepEqual(edits(await w.rename('a.trb', 1, 0, 'index')).filter(e => /^a\.trb:[3-6]:/.test(e)), ['a.trb:4:6', 'a.trb:6:3']);
   });
+  test('a ; inside a tag is no comment: the :key after it still counts', async () => {
+    const src = 'Trebol []\nkey: 1\nitems: [1]\nprint items/(either tag? <a;b> [1] [2])/:key\nprint items/(either tag? <a b=\"x>y;\"> [1] [2])/:key\n';
+    const w = workspace({ 'a.trb': src });
+    await w.start();
+    await w.open('a.trb');
+    assert.deepEqual(edits(await w.rename('a.trb', 1, 0, 'index')).filter(e => /^a\.trb:[34]:/.test(e)), ['a.trb:3:41', 'a.trb:4:48']);
+  });
+  test('a line with an emoji is measured once, not for each place in it', () => {
+    const line = (n: number, lead: string): string => `Trebol []\nk: 1\nitems: [1]\n${lead}print [${Array.from({ length: n }, () => 'items/:k').join(' ')}]\n`;
+    const time = (n: number): number => {
+      const t0 = performance.now();
+      analyze(line(n, '"😀" '));
+      return performance.now() - t0;
+    };
+    time(500);
+    const small = Math.min(time(1000), time(1000), time(1000));
+    const big = Math.min(time(8000), time(8000), time(8000));
+    assert.ok(big < small * 24, `1000 paths ${Math.round(small)} ms, 8000 paths ${Math.round(big)} ms`);
+    // the column is in UTF-16 units: the emoji counts two
+    const a = analyze(line(2, '"😀" '));
+    assert.deepEqual(a.refs.filter(r => r.name === 'k' && r.line === 3).map(r => r.col), [19, 28]);
+  });
   test('many paths on one line are analysed in time that grows with the line, not with paths times line', () => {
     const time = (n: number): number => {
       const src = `Trebol []\nk: 1\nitems: [1]\nprint [${Array.from({ length: n }, () => 'items/:k').join(' ')}]\n`;
