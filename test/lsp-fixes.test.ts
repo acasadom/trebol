@@ -242,6 +242,20 @@ describe('a get-word in a path', () => {
   });
 });
 
+describe('rename of a word with many uses', () => {
+  test('the check of a new name does not grow with the square of the uses', async () => {
+    const n = 8000;
+    const w = workspace({ 'a.trb': `Trebol []\nrate: 1\n${'print rate\n'.repeat(n)}` });
+    await w.start();
+    await w.open('a.trb');
+    const t = performance.now();
+    const r = await w.rename('a.trb', 1, 0, 'tax');
+    const ms = performance.now() - t;
+    assert.equal(r.result.changes[w.uri('a.trb')].length, n + 1);
+    assert.ok(ms < 150, `rename took ${Math.round(ms)} ms`);
+  });
+});
+
 describe('documents that are not on disk', () => {
   test('an unsaved document that runs a file can look up a word: nothing is read from a folder it does not have', async () => {
     const w = workspace({ 'helper.trb': 'Trebol []\ntyre: 6\n' });
