@@ -72,6 +72,8 @@ test('the small client talks to the real server: a request, an answer, a notific
     server.notify('textDocument/didOpen', { textDocument: { uri: 'file:///x.trb', text: 'a: [' } });
     const symbols = await server.request('textDocument/documentSymbol', { textDocument: { uri: 'file:///x.trb' } });
     assert.deepEqual(symbols, []);
+    // the diagnostics follow the answer, once the edits stop
+    for (let i = 0; i < 100 && told.length === 0; i++) await new Promise(r => setTimeout(r, 20));
     assert.equal(told[0]!.method, 'textDocument/publishDiagnostics');
     assert.equal(told[0]!.params.diagnostics.length, 1);
     await assert.rejects(server.request('no/such', {}), /Method not found/);
