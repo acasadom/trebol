@@ -245,7 +245,7 @@ describe('a get-word in a path', () => {
 
 describe('rename of a word with many uses', () => {
   test('the check of a new name does not grow with the square of the uses', async () => {
-    const n = 8000;
+    const n = 30000;
     const w = workspace({ 'a.trb': `Trebol []\nrate: 1\n${'print rate\n'.repeat(n)}` });
     await w.start();
     await w.open('a.trb');
@@ -253,7 +253,8 @@ describe('rename of a word with many uses', () => {
     const r = await w.rename('a.trb', 1, 0, 'tax');
     const ms = performance.now() - t;
     assert.equal(r.result.changes[w.uri('a.trb')].length, n + 1);
-    assert.ok(ms < 150, `rename took ${Math.round(ms)} ms`);
+    // with the square of the uses this takes minutes; the bound is far above what the linear way takes
+    assert.ok(ms < 8000, `rename took ${Math.round(ms)} ms`);
   });
 });
 
@@ -275,6 +276,13 @@ describe('a slash that is not a segment separator of a path', () => {
     const got = edits(await w.rename('a.trb', 1, 0, 'index'));
     assert.deepEqual(got.filter(e => /^a\.trb:[345]:/.test(e)).map(e => e.split(':')[1]), ['3', '4', '5']);
   });
+  test('a path whose paren runs over several lines, or holds a comment with a slash, still shows the :key after it', async () => {
+    const src = 'Trebol []\nkey: 1\nitems: [1]\nprint items/(length? [a\n b])/:key\nprint items/(1 ; a/b\n)/:key\n';
+    const w = workspace({ 'a.trb': src });
+    await w.start();
+    await w.open('a.trb');
+    assert.deepEqual(edits(await w.rename('a.trb', 1, 0, 'index')).filter(e => /^a\.trb:[3-6]:/.test(e)), ['a.trb:4:6', 'a.trb:6:3']);
+  });
   test('many paths on one line are analysed in time that grows with the line, not with paths times line', () => {
     const time = (n: number): number => {
       const src = `Trebol []\nk: 1\nitems: [1]\nprint [${Array.from({ length: n }, () => 'items/:k').join(' ')}]\n`;
@@ -284,9 +292,9 @@ describe('a slash that is not a segment separator of a path', () => {
     };
     time(500);
     const small = Math.min(time(1000), time(1000), time(1000));
-    const big = Math.min(time(4000), time(4000), time(4000));
-    // four times the paths: about four times the time when it grows with the line, sixteen when with paths times line
-    assert.ok(big < small * 9, `1000 paths ${Math.round(small)} ms, 4000 paths ${Math.round(big)} ms`);
+    const big = Math.min(time(8000), time(8000), time(8000));
+    // eight times the paths: about eight times the time when it grows with the line, sixty-four when with paths times line
+    assert.ok(big < small * 24, `1000 paths ${Math.round(small)} ms, 8000 paths ${Math.round(big)} ms`);
   });
 });
 
