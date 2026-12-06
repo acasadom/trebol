@@ -15,6 +15,7 @@ function workspace(files: Record<string, string>) {
   }
   const sent: any[] = [];
   const session = new LspSession(m => sent.push(m));
+  const send = (method: string, params: object) => session.handle({ jsonrpc: '2.0', method, params });
   let id = 1;
   const uri = (name: string) => pathToFileURL(join(root, name)).href;
   const call = async (method: string, params: object): Promise<any> => {
@@ -29,8 +30,11 @@ function workspace(files: Record<string, string>) {
     start: () => call('initialize', { capabilities: {}, rootUri: pathToFileURL(root).href }),
     async open(name: string): Promise<void> {
       const text = files[name]!;
-      await session.handle({ jsonrpc: '2.0', method: 'textDocument/didOpen', params: { textDocument: { uri: uri(name), languageId: 'trebol', version: 1, text } } });
+      await send('textDocument/didOpen', { textDocument: { uri: uri(name), languageId: 'trebol', version: 1, text } });
+      await session.settled();
     },
+    change: (name: string, text: string) => send('textDocument/didChange', { textDocument: { uri: uri(name) }, contentChanges: [{ text }] }),
+    settled: () => session.settled(),
     rename: async (name: string, line: number, character: number, newName: string) => call('textDocument/rename', { textDocument: { uri: uri(name) }, position: { line, character }, newName }),
     refs: async (name: string, line: number, character: number) => (await call('textDocument/references', { textDocument: { uri: uri(name) }, position: { line, character }, context: { includeDeclaration: true } })).result,
     definition: async (name: string, line: number, character: number) => (await call('textDocument/definition', { textDocument: { uri: uri(name) }, position: { line, character } })).result,
@@ -175,5 +179,31 @@ describe('file names', () => {
       assert.equal((await w.definition(f, 2, 7)).uri, w.uri('lib space.trb'));
     }
     assert.deepEqual(edits(await w.rename('lib space.trb', 1, 0, 'vat')), ['a.trb:2:6', 'b.trb:2:6', 'lib%20space.trb:0:18', 'lib%20space.trb:1:0']);
+  });
+});
+
+describe('diagnostics', () => {
+  test('they come after the answer, and a newer edit cancels the run in progress', async () => {
+    const w = workspace({ 'a.trb': 'Trebol []\nprint nope\n' });
+    await w.start();
+    await w.open('a.trb');
+    const publishes = () => w.sent.filter(m => m.method === 'textDocument/publishDiagnostics');
+    assert.equal(publishes().length, 1);
+    w.sent.length = 0;
+    await w.change('a.trb', 'Trebol []\nprint first-nope\n');
+    assert.equal(publishes().length, 0, 'the edit is taken before the diagnostics are made');
+    await w.change('a.trb', 'Trebol []\nprint second-nope\n');
+    await w.settled();
+    assert.equal(publishes().length, 1);
+    assert.match(publishes()[0].params.diagnostics[0].message, /^second-nope has no value/);
+  });
+
+  test('a request is answered while diagnostics are due', async () => {
+    const w = workspace({ 'a.trb': 'Trebol []\nx: 1\nprint x\n' });
+    await w.start();
+    await w.open('a.trb');
+    await w.change('a.trb', 'Trebol []\ny: 1\nprint y\n');
+    const d = await w.definition('a.trb', 2, 6);
+    assert.equal(d.range.start.line, 1);
   });
 });
