@@ -231,8 +231,8 @@ const NOW_SLICES = 10;
 
 /**
  * Starts a task and runs it at once, before any other, until it ends or waits;
- * a long one goes on in turn with the rest. The browser host runs reactions
- * this way, between a round and the repaint that follows it.
+ * a long one goes on in turn with the rest. While the debugger has a task paused it waits for the resume.
+ * The browser host runs reactions this way, between a round and the repaint that follows it.
  */
 export function runNow(sch: Scheduler, s: Series<Cell>, i = 0): HostTask {
   const task = newTask(sch.rt, s, i);
@@ -240,6 +240,11 @@ export function runNow(sch: Scheduler, s: Series<Cell>, i = 0): HostTask {
   const ht: HostTask = { id: nextId++, task, state: 'ready', result: UNSET, error: null, abort: null, watchers: [] };
   sch.byTask.set(task, ht);
   sch.live++;
+  // the debugger holds the program: this task goes on after the resume, in its turn
+  if (sch.paused !== null) {
+    sch.ready.push(ht);
+    return ht;
+  }
   let more = true;
   for (let n = 0; more && n < NOW_SLICES; n++) more = slice(sch, ht);
   if (more) {
