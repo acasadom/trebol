@@ -26,7 +26,7 @@ function workspace(files: Record<string, string>) {
     return r;
   };
   return {
-    root, uri, sent,
+    root, uri, sent, session,
     start: () => call('initialize', { capabilities: {}, rootUri: pathToFileURL(root).href }),
     async open(name: string): Promise<void> {
       const text = files[name]!;
@@ -214,5 +214,21 @@ describe('diagnostics', () => {
     await w.change('a.trb', 'Trebol []\ny: 1\nprint y\n');
     const d = await w.definition('a.trb', 2, 6);
     assert.equal(d.range.start.line, 1);
+  });
+});
+
+describe('the files that run a file', () => {
+  test('are looked up once for all the words the diagnostics ask about, not once for each', async () => {
+    const files: Record<string, string> = { 'main.trb': 'Trebol []\n' + 'print nothing-defines-this\n'.repeat(40) };
+    for (let i = 0; i < 30; i++) files[`f${i}.trb`] = `Trebol []\nw${i}: ${i}\n`;
+    const w = workspace(files);
+    let reads = 0;
+    const analysisOf = w.session.analysisOf.bind(w.session);
+    w.session.analysisOf = async (u: string) => { reads++; return analysisOf(u); };
+    await w.start();
+    await w.open('main.trb');
+    const published = w.sent.filter(m => m.method === 'textDocument/publishDiagnostics').at(-1);
+    assert.equal(published.params.diagnostics.length, 40, 'every use is still reported');
+    assert.ok(reads < 150, `${reads} files read; one pass over the project is about 30`);
   });
 });
