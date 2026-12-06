@@ -92,7 +92,8 @@ ui-check: function [
             p: ['view | 'layout | 'stylize | path! if (find [view layout] first first p)]
             ; view compose [...]: its parens stand for values check cannot know
             (compose?: false  deep?: false)
-            opt [['compose | path! if ('compose = first first next p)] (compose?: true  deep?: to logic! all [path? first next p  find first next p 'deep])]
+            ; compose/only puts a block value in as one item, so a block a paren holds is no layout of its own
+            opt [['compose | path! if ('compose = first first next p)] (compose?: not all [path? first next p  find first next p 'only]  deep?: to logic! all [path? first next p  find first next p 'deep])]
             set b block! (
                 append/only blocks reduce [first p b]
                 ; only a view of the top level: one inside a function may run after any assignment
