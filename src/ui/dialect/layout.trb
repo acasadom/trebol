@@ -72,6 +72,10 @@ label-face: function [label labels [block!] global? [logic!] f] [
 text-rule: [string! | map! | lit-word!]
 text-of: func [t] [either lit-word? :t [to word! t] [t]]
 
+; A paren that check takes on trust, as one compose puts a value in: not one compose leaves in the layout (word #compose-leftover).
+ui-leftover?: func [p [paren!]] [#compose-leftover = last p]
+ui-paren: [set ui-p paren! if (not ui-leftover? ui-p)]
+
 ; The faces of a block of the dialect; labels collects [word face ...]. What follows each
 ; style is read by what the style takes (takes.trb); texts, events, reactions and blocks are
 ; read the same for every style.
@@ -84,7 +88,7 @@ build-faces: function [
     face-start: [set-word! | 'global | 'slot | set w word! if (ui-style w)]
     modifier: [
         ; ui-check reads view compose [...] with its parens in it: menu (looks)
-        if (ui-checking) opt [set w word! if (any [ui-keyword def w  select ui-takes w])] some paren!
+        if (ui-checking) opt [set w word! if (any [ui-keyword def w  select ui-takes w])] some ui-paren
         | p: if (q: ui-take f def p labels) :q
         | set s [string! | map!] (either f/text [f/hint: s] [f/text: s])
         ; a word of the dictionary: button 'save
@@ -105,7 +109,7 @@ build-faces: function [
         |
             ; a face that compose puts in: check takes what follows as words of a face it cannot know,
             ; up to the next style; a bare block is its action or pane, which check cannot read either
-            if (ui-checking) paren! (def: ui-any  f: make def/proto []  used: copy []) any [
+            if (ui-checking) ui-paren (def: ui-any  f: make def/proto []  used: copy []) any [
                 not face-start [block! | modifier]
             ]
         |   pos: set style-word word! if (ui-style style-word) (
@@ -133,6 +137,7 @@ build-faces: function [
         |   pos: skip (
                 w: first pos
                 ui-problem pos case [
+                    all [paren? :w  ui-leftover? w] [rejoin ["compose does not read (" first w ") inside a block without /deep"]]
                     not word? :w [rejoin ["a face starts with a style, not " ui-shown :w]]
                     find ui-dialect-words w [rejoin [w " is not a style; it goes after one"]]
                     true [rejoin [w " is not a style" ui-suggest w words-of styles]]

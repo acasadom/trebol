@@ -8,7 +8,7 @@ import { K, ctxFind, intern, spell, mold, text, type Ctx, type Cell, type Opaque
 import { startHost, startUi, runSource, TEST_SOURCE } from '../src/host/index.ts';
 import { analyze, wordAt, sameWord, type Analysis, type Def } from './lsp-analysis.ts';
 import { renameClash } from './lsp-rename.ts';
-import { findDef, resolveWord, referencesAt, isWordName, type Files } from './lsp-refs.ts';
+import { findDef, resolveWord, referencesAt, isWordName, importUri, type Files } from './lsp-refs.ts';
 
 export interface Message {
   readonly jsonrpc: '2.0';
@@ -34,6 +34,8 @@ export class LspSession implements Files {
   private disk = new Map<string, Promise<Analysis | null>>();
   /** The `.trb` files on disk under the workspace folders, scanned once per message. */
   private scanned: Promise<string[]> | null = null;
+  /** For each file, the files that run it with `do`, made once per message. */
+  private runnersOf: Promise<Map<string, string[]>> | null = null;
   /** The diagnostics of the open files are made after the answer, once the edits stop; a newer edit cancels the run. */
   private diagTimer: ReturnType<typeof setTimeout> | null = null;
   private diagRun: Promise<void> = Promise.resolve();
@@ -87,6 +89,7 @@ export class LspSession implements Files {
     const p = msg.params ?? {};
     this.disk.clear();
     this.scanned = null;
+    this.runnersOf = null;
     try {
       return await this.dispatch(msg, p, reply);
     } catch (e) {
@@ -206,9 +209,20 @@ export class LspSession implements Files {
       } else if (a.program) {
         const lib = await this.library();
         const tests = uri.endsWith('.test.trb') ? await this.tests() : new Set<string>();
+        // a word is looked up once for each function it stands in, however many times it is written there
+        const found = new Map<string, boolean>();
+        const defined = async (name: string, owner: string): Promise<boolean> => {
+          const key = `${owner}\0${name}`;
+          let f = found.get(key);
+          if (f === undefined) {
+            f = await findDef(this, uri, a, name, owner) !== null;
+            found.set(key, f);
+          }
+          return f;
+        };
         for (const r of a.refs) {
           if (generation !== this.diagGeneration) return;
-          if (!r.code || ctxFind(lib, intern(r.name)) >= 0 || tests.has(r.name) || await findDef(this, uri, a, r.name, r.owner) !== null) continue;
+          if (!r.code || ctxFind(lib, intern(r.name)) >= 0 || tests.has(r.name) || await defined(r.name, r.owner)) continue;
           diagnostics.push({ range: rangeOf(r), severity: SEVERITY_WARNING, source: 'trebol', message: `${r.name} has no value here: nothing in the library or this file's imports defines it.` });
         }
       }
@@ -220,6 +234,25 @@ export class LspSession implements Files {
   async all(): Promise<string[]> {
     this.scanned ??= this.scan();
     return [...new Set([...this.docs.keys(), ...(await this.scanned)])];
+  }
+
+  async runners(uri: string): Promise<string[]> {
+    this.runnersOf ??= this.runnerMap();
+    return (await this.runnersOf).get(uri) ?? [];
+  }
+
+  private async runnerMap(): Promise<Map<string, string[]>> {
+    const map = new Map<string, string[]>();
+    for (const file of await this.all()) {
+      const a = await this.analysisOf(file);
+      for (const rel of a?.runs ?? []) {
+        const target = importUri(file, rel);
+        const list = map.get(target);
+        if (list === undefined) map.set(target, [file]);
+        else if (!list.includes(file)) list.push(file);
+      }
+    }
+    return map;
   }
 
   private async scan(): Promise<string[]> {
@@ -309,6 +342,7 @@ export class LspSession implements Files {
   async analysisOf(uri: string): Promise<Analysis | null> {
     const open = this.docs.get(uri);
     if (open !== undefined) return open.a;
+    if (!uri.startsWith('file:')) return null;
     let read = this.disk.get(uri);
     if (read === undefined) {
       read = readFile(fileURLToPath(uri), 'utf8').then(text => this.read(text), () => null);

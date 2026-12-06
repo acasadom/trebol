@@ -42,7 +42,8 @@ print total-of [$12.50 $8.00]
   is looked up in the files it names with `import %file.trb`, next to it on disk, among the words that file
   exports (`exports:` in its header, or `export` before a word), as `import` itself brings only those. Names
   are read as the interpreter reads them: `Total` and `total` are one word. After `m: import %lib.trb`, the
-  `rate` of `m/rate` is a use of the `rate` of `lib.trb`, and `m` is a use of `m`.
+  `rate` of `m/rate` is a use of the `rate` of `lib.trb`, and `m` is a use of `m`. A get-word in a path
+  (`items/:key`) is a use of `key`, so renaming `key` edits it too.
 - **Find all references.** Shift+F12 on a word lists every place that means it: where it is defined and
   every use, in this file, in the files that import it and in every `.trb` file of the folder you opened.
   Two words of the same name that mean different things (a parameter `sum` of one function and another's)

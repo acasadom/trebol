@@ -10,6 +10,8 @@ export interface Files {
   analysisOf(uri: string): Promise<Analysis | null>;
   /** Every file of the project: the open ones and the `.trb` files under the workspace folders. */
   all(): Promise<string[]>;
+  /** The files that run a file with `do`: found once for every file of the project, not once per word asked about. */
+  runners(uri: string): Promise<string[]>;
 }
 
 export interface Found {
@@ -21,8 +23,10 @@ export interface Where extends Place {
   readonly uri: string;
 }
 
-/** The file an `import %file` names, as a uri. */
-export const importUri = (from: string, rel: string): string => pathToFileURL(resolve(dirname(fileURLToPath(from)), rel)).href;
+/** The file a path names from a file. A document that is not on disk (an unsaved one) has no folder: what it names is
+ * a place no file lives at, so nothing is found there. */
+export const importUri = (from: string, rel: string): string =>
+  from.startsWith('file:') ? pathToFileURL(resolve(dirname(fileURLToPath(from)), rel)).href : `${from}#${rel}`;
 
 /** The definition a word means in a file: its own, or one in the files it imports (and theirs). A file that
  * runs another with `do` shares its words with it, so the words of each are the other's too. */
@@ -53,10 +57,10 @@ export async function findDef(files: Files, uri: string, a: Analysis, name: stri
     if (d !== null) return d;
   }
   // the files that run this one
-  for (const file of await files.all()) {
+  for (const file of await files.runners(uri)) {
     if (seen.has(file)) continue;
     const parent = await files.analysisOf(file);
-    if (parent === null || !parent.runs.some(rel => importUri(file, rel) === uri)) continue;
+    if (parent === null) continue;
     const d = await findDef(files, file, parent, name, '', seen);
     if (d !== null) return d;
   }
