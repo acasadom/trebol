@@ -35,6 +35,16 @@ export async function renameClash(files: Files, name: string, target: Found, pla
       if (b !== null && f !== null && f.uri === target.uri && f.def.line === target.def.line && f.def.col === target.def.col) seen.set(file, b);
     }
   }
+  // a use of the old word inside a function that has its own word of the new name would read that one
+  for (const w of places) {
+    const b = seen.get(w.uri);
+    const use = b?.refs.find(r => r.line === w.line && r.col === w.col);
+    if (b === undefined || use === undefined) continue;
+    for (const o of chainOf(b, use.owner)) {
+      if (o === scope) break;
+      if (b.defs.some(d => sameWord(d.name, newName) && d.owner === o)) return `"${newName}" is a word of a function that uses "${name}" in ${named(w.uri)}, so the use would read it.`;
+    }
+  }
   for (const [file, b] of seen) {
     const there = b.defs.find(d => sameWord(d.name, newName) && d.owner === scope);
     if (there !== undefined) return `"${newName}" is already defined in ${named(file)}.`;

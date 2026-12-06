@@ -26,7 +26,7 @@ function workspace(files: Record<string, string>) {
     return r;
   };
   return {
-    root, uri, sent,
+    root, uri, sent, session,
     start: () => call('initialize', { capabilities: {}, rootUri: pathToFileURL(root).href }),
     async open(name: string): Promise<void> {
       const text = files[name]!;
@@ -132,6 +132,15 @@ describe('a name that is taken', () => {
     assert.equal(refused(await w.rename('a.trb', 1, 0, 'item')), undefined);
   });
 
+  test('a parameter of the function that uses the word would take the use over', async () => {
+    const w = workspace({ 'a.trb': 'Trebol []\nfoo: 7\nf: func [bar] [foo]\ng: func [baz] [baz]\nprint f 3\n' });
+    await w.start();
+    await w.open('a.trb');
+    assert.match(refused(await w.rename('a.trb', 1, 0, 'bar'))!, /would read it/);
+    assert.equal(refused(await w.rename('a.trb', 1, 0, 'baz')), undefined, 'g does not use foo');
+    assert.equal(refused(await w.rename('a.trb', 1, 0, 'other')), undefined);
+  });
+
   test('a word of the library that the file uses is not taken over', async () => {
     const w = workspace({ 'a.trb': 'Trebol []\nmarkup: 1\nprint markup\nprint form 3\n' });
     await w.start();
@@ -205,5 +214,21 @@ describe('diagnostics', () => {
     await w.change('a.trb', 'Trebol []\ny: 1\nprint y\n');
     const d = await w.definition('a.trb', 2, 6);
     assert.equal(d.range.start.line, 1);
+  });
+});
+
+describe('the files that run a file', () => {
+  test('are looked up once for all the words the diagnostics ask about, not once for each', async () => {
+    const files: Record<string, string> = { 'main.trb': 'Trebol []\n' + 'print nothing-defines-this\n'.repeat(40) };
+    for (let i = 0; i < 30; i++) files[`f${i}.trb`] = `Trebol []\nw${i}: ${i}\n`;
+    const w = workspace(files);
+    let reads = 0;
+    const analysisOf = w.session.analysisOf.bind(w.session);
+    w.session.analysisOf = async (u: string) => { reads++; return analysisOf(u); };
+    await w.start();
+    await w.open('main.trb');
+    const published = w.sent.filter(m => m.method === 'textDocument/publishDiagnostics').at(-1);
+    assert.equal(published.params.diagnostics.length, 40, 'every use is still reported');
+    assert.ok(reads < 150, `${reads} files read; one pass over the project is about 30`);
   });
 });

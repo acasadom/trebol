@@ -47,19 +47,30 @@ ui-sketch: function [
     reduce [either error? r [none] [r] found]
 ]
 
+; What the program has set a word to by a point of its top level, assignments before it only: a block, or none
+; for anything else (a later assignment, or a value check cannot know, is no block it can lay out).
+block-before: function [top [block!] at [integer!] name [word!] /local v n] [
+    v: none
+    parse copy/part top at [any [
+        n: set-word! if ((to word! first n) = name) (v: either block? second n [second n] [none])
+        | skip
+    ]]
+    v
+]
+
 ; The blocks of faces that a view compose [...] splices in by a word, (dialogs), when the program sets
-; that word to a block at its top: dialogs: [...]. Any other paren is a value check cannot know.
-spliced: function [b [block!] top [block!] /local w n v found] [
+; that word to a block before the view: dialogs: [...]. Only the parens of the block compose reads are spliced,
+; those of the blocks inside it too with compose/deep. Any other paren is a value check cannot know.
+spliced: function [b [block!] top [block!] at [integer!] deep? [logic!] /local w v found] [
     found: copy []
     parse b [any [
         set w paren! (
             if all [1 = length? w  word? first w] [
-                v: none
-                parse top [any [n: set-word! if ((to word! first n) = first w) set v block! | skip]]
+                v: block-before top at first w
                 if v [append/only found v]
             ]
         )
-        | set v block! (append found spliced v top)
+        | set v block! (if deep? [append found spliced v top at deep?])
         | skip
     ]]
     found
@@ -80,11 +91,12 @@ ui-check: function [
         parse code [any [
             p: ['view | 'layout | 'stylize | path! if (find [view layout] first first p)]
             ; view compose [...]: its parens stand for values check cannot know
-            (compose?: false)
-            opt [['compose | path! if ('compose = first first next p)] (compose?: true)]
+            (compose?: false  deep?: false)
+            opt [['compose | path! if ('compose = first first next p)] (compose?: true  deep?: to logic! all [path? first next p  find first next p 'deep])]
             set b block! (
                 append/only blocks reduce [first p b]
-                if compose? [foreach s spliced b program [append/only blocks reduce [first p s]]]
+                ; only a view of the top level: one inside a function may run after any assignment
+                if all [compose? same? code program] [foreach s spliced b program (index? p) - 1 deep? [append/only blocks reduce [first p s]]]
                 ; stylize [view: view [...]] defines a style: its blocks are no layouts
                 unless 'stylize = first p [walk b]
             )

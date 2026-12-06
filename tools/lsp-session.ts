@@ -8,7 +8,7 @@ import { K, ctxFind, intern, spell, mold, text, type Ctx, type Cell, type Opaque
 import { startHost, startUi, runSource, TEST_SOURCE } from '../src/host/index.ts';
 import { analyze, wordAt, sameWord, type Analysis, type Def } from './lsp-analysis.ts';
 import { renameClash } from './lsp-rename.ts';
-import { findDef, resolveWord, referencesAt, isWordName, type Files } from './lsp-refs.ts';
+import { findDef, resolveWord, referencesAt, isWordName, importUri, type Files } from './lsp-refs.ts';
 
 export interface Message {
   readonly jsonrpc: '2.0';
@@ -34,6 +34,8 @@ export class LspSession implements Files {
   private disk = new Map<string, Promise<Analysis | null>>();
   /** The `.trb` files on disk under the workspace folders, scanned once per message. */
   private scanned: Promise<string[]> | null = null;
+  /** For each file, the files that run it with `do`, made once per message. */
+  private runnersOf: Promise<Map<string, string[]>> | null = null;
   /** The diagnostics of the open files are made after the answer, once the edits stop; a newer edit cancels the run. */
   private diagTimer: ReturnType<typeof setTimeout> | null = null;
   private diagRun: Promise<void> = Promise.resolve();
@@ -87,6 +89,7 @@ export class LspSession implements Files {
     const p = msg.params ?? {};
     this.disk.clear();
     this.scanned = null;
+    this.runnersOf = null;
     try {
       return await this.dispatch(msg, p, reply);
     } catch (e) {
@@ -220,6 +223,25 @@ export class LspSession implements Files {
   async all(): Promise<string[]> {
     this.scanned ??= this.scan();
     return [...new Set([...this.docs.keys(), ...(await this.scanned)])];
+  }
+
+  async runners(uri: string): Promise<string[]> {
+    this.runnersOf ??= this.runnerMap();
+    return (await this.runnersOf).get(uri) ?? [];
+  }
+
+  private async runnerMap(): Promise<Map<string, string[]>> {
+    const map = new Map<string, string[]>();
+    for (const file of await this.all()) {
+      const a = await this.analysisOf(file);
+      for (const rel of a?.runs ?? []) {
+        const target = importUri(file, rel);
+        const list = map.get(target);
+        if (list === undefined) map.set(target, [file]);
+        else if (!list.includes(file)) list.push(file);
+      }
+    }
+    return map;
   }
 
   private async scan(): Promise<string[]> {

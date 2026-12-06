@@ -219,7 +219,7 @@ view compose [
 `);
   const { clean, lines } = await checked([file]);
   assert.equal(clean, false);
-  // reported once, at the place of the block, though two parens splice it
+  // reported once; the paren in panel [...] is no splice without compose/deep
   assert.deepEqual(lines.map(l => l.slice(dir.length + 1)), ['app.trb:3:38  size is not a word of dialog; write the size alone (large) or width large']);
 });
 
@@ -233,6 +233,25 @@ view compose [button "Open" [open details] (dialogs)]
   const { clean, lines } = await checked([file]);
   assert.equal(clean, true);
   assert.deepEqual(lines, ['No problems.']);
+});
+
+test('check lays out a spliced block only where compose splices it, and as the word is set before the view', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'trebol-check-'));
+  const bad = '[global d: dialog "D" size large [text "x"]]';
+  const run = async (body: string): Promise<string[]> => {
+    const file = join(dir, 'app.trb');
+    writeFileSync(file, `Trebol [title: "Order"]\n${body}\n`);
+    return (await checked([file])).lines.map(l => l.startsWith(dir) ? l.slice(dir.length + 1) : l);
+  };
+  // nested blocks are not spliced by compose, but are by compose/deep
+  assert.deepEqual(await run(`rows: ${bad}\nview compose [button "Go" [(rows)]]`), ['No problems.']);
+  assert.equal((await run(`rows: ${bad}\nview compose/deep [button "Go" [(rows)]]`)).length, 1);
+  // the value at the view counts: none before it, or a block that comes after it, is nothing to lay out
+  assert.deepEqual(await run(`rows: ${bad}\nrows: none\nview compose [button "Go" (rows)]`), ['No problems.']);
+  assert.deepEqual(await run(`rows: none\nview compose [button "Go" (rows)]\nrows: ${bad}`), ['No problems.']);
+  assert.equal((await run(`rows: [button "x"]\nrows: ${bad}\nview compose [button "Go" (rows)]`)).length, 1);
+  // a view inside a function may run after any assignment: check does not guess
+  assert.deepEqual(await run(`rows: ${bad}\nshow: does [view compose [button "Go" (rows)]]`), ['No problems.']);
 });
 
 test('size is no word of any face: the problem says how to write a size', async () => {

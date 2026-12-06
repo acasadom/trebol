@@ -10,6 +10,8 @@ export interface Files {
   analysisOf(uri: string): Promise<Analysis | null>;
   /** Every file of the project: the open ones and the `.trb` files under the workspace folders. */
   all(): Promise<string[]>;
+  /** The files that run a file with `do`: found once for every file of the project, not once per word asked about. */
+  runners(uri: string): Promise<string[]>;
 }
 
 export interface Found {
@@ -53,10 +55,10 @@ export async function findDef(files: Files, uri: string, a: Analysis, name: stri
     if (d !== null) return d;
   }
   // the files that run this one
-  for (const file of await files.all()) {
+  for (const file of await files.runners(uri)) {
     if (seen.has(file)) continue;
     const parent = await files.analysisOf(file);
-    if (parent === null || !parent.runs.some(rel => importUri(file, rel) === uri)) continue;
+    if (parent === null) continue;
     const d = await findDef(files, file, parent, name, '', seen);
     if (d !== null) return d;
   }
