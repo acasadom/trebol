@@ -127,7 +127,8 @@ app.trb:4:23  requird is not a word of field; did you mean required?
 ```
 
 It ends with an error status when there is a problem, so a script that publishes the app can stop there. In a
-`view compose [...]`, the parens hold values that only running the app gives, and `check` takes them on trust.
+`view compose [...]`, the parens hold values that only running the app gives, and `check` takes them on trust, except one that is a word set to a block at the top of the
+program: `dialogs: [...]` and `view compose [(dialogs)]` check the block as a layout.
 
 ## Putting it on the web
 

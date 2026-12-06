@@ -199,3 +199,48 @@ test('every example checks clean', async () => {
   const { clean, lines } = await checked(files);
   assert.ok(clean, lines.map(l => relative(ROOT, l)).join('\n'));
 });
+
+test('check lays out the block a view compose splices in by a word set at the top of the program', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'trebol-check-'));
+  const file = join(dir, 'app.trb');
+  writeFileSync(file, `Trebol [title: "Spliced"]
+dialogs: [
+    global details: dialog "Details" size large [text "wide"]
+]
+other: 5
+view compose [
+    button "Open" [open details]
+    (dialogs)
+    (other)
+    (unknown)
+    (1 + 2)
+    panel [(dialogs)]
+]
+`);
+  const { clean, lines } = await checked([file]);
+  assert.equal(clean, false);
+  // reported once, at the place of the block, though two parens splice it
+  assert.deepEqual(lines.map(l => l.slice(dir.length + 1)), ['app.trb:3:38  size is not a word of dialog; write the size alone (large) or width large']);
+});
+
+test('a block spliced by a word that is right is no problem', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'trebol-check-'));
+  const file = join(dir, 'app.trb');
+  writeFileSync(file, `Trebol [title: "Spliced"]
+dialogs: [global details: dialog "Details" large [text "wide"]]
+view compose [button "Open" [open details] (dialogs)]
+`);
+  const { clean, lines } = await checked([file]);
+  assert.equal(clean, true);
+  assert.deepEqual(lines, ['No problems.']);
+});
+
+test('size is no word of any face: the problem says how to write a size', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'trebol-check-'));
+  const file = join(dir, 'app.trb');
+  writeFileSync(file, `Trebol [title: "Size"]
+view [button "Go" size large  dialog "D" width large [text "x"]]
+`);
+  const { lines } = await checked([file]);
+  assert.deepEqual(lines.map(l => l.slice(dir.length + 1)), ['app.trb:2:19  size is not a word of button; write the size alone (large) or width large']);
+});

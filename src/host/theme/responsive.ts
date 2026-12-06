@@ -73,6 +73,7 @@ export const RESPONSIVE = String.raw`
   .tb-crumb-middle { display: none !important; }
   .tb-crumb-more { display: inline-flex !important; }
   .tb-dialog { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border-radius: 0; }
+  .tb-dialog.tb-small, .tb-dialog.tb-medium, .tb-dialog.tb-large, .tb-dialog.tb-fill { width: 100vw; }
   .tb-dialog.tb-confirm { width: calc(100vw - 32px); height: fit-content; max-height: calc(100dvh - 32px); margin: auto; border-radius: var(--tb-radius-lg); }
   .tb-dialog.tb-palette { width: 100vw; max-height: 100dvh; margin: 0; }
 }

@@ -435,7 +435,18 @@ presses it. Its block sees the form's `values`.
 ## dialog
 
 A window over the page, hidden until `open` shows it and `close` hides it, with a title when it is given a text.
-On a phone, it takes the whole screen.
+It takes a width, `small`, `medium` or `large` (`width large`, or just `large`), or `fill` for all the window
+but a margin; with none it is medium. It is never wider than the window, and on a phone it takes the whole screen.
+
+```trebol-ui
+view [
+    button "Open" [open details]
+    global details: dialog "Details" large [
+        text "Some wide content"
+        button "Close" [close details]
+    ]
+]
+```
 
 ## split
 

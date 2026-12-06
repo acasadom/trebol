@@ -47,6 +47,24 @@ ui-sketch: function [
     reduce [either error? r [none] [r] found]
 ]
 
+; The blocks of faces that a view compose [...] splices in by a word, (dialogs), when the program sets
+; that word to a block at its top: dialogs: [...]. Any other paren is a value check cannot know.
+spliced: function [b [block!] top [block!] /local w n v found] [
+    found: copy []
+    parse b [any [
+        set w paren! (
+            if all [1 = length? w  word? first w] [
+                v: none
+                parse top [any [n: set-word! if ((to word! first n) = first w) set v block! | skip]]
+                if v [append/only found v]
+            ]
+        )
+        | set v block! (append found spliced v top)
+        | skip
+    ]]
+    found
+]
+
 ; It lays out each block after view or layout (styles of stylize first), and the
 ; faces of each screen and row of rows, which a running app lays out only when shown.
 ui-check: function [
@@ -56,14 +74,17 @@ ui-check: function [
 ] [
     set 'ui-checking copy []
     blocks: copy []
+    program: code
     ; the blocks after view, layout and stylize, in code and in the blocks inside it
     walk: function [code] [
         parse code [any [
             p: ['view | 'layout | 'stylize | path! if (find [view layout] first first p)]
             ; view compose [...]: its parens stand for values check cannot know
-            opt ['compose | path! if ('compose = first first next p)]
+            (compose?: false)
+            opt [['compose | path! if ('compose = first first next p)] (compose?: true)]
             set b block! (
                 append/only blocks reduce [first p b]
+                if compose? [foreach s spliced b program [append/only blocks reduce [first p s]]]
                 ; stylize [view: view [...]] defines a style: its blocks are no layouts
                 unless 'stylize = first p [walk b]
             )
@@ -212,6 +233,7 @@ ui-stray: function [def v] [
     case [
         all [word? :v  e: ui-keyword def v] [rejoin [v " takes " any [select ui-takes v  ui-args-said e]]]
         s: ui-meant-style def :v [rejoin [v " is not a style; did you mean " s "?"]]
+        v = 'size [rejoin [v " is not a word of " def/name "; write the size alone (large) or width large"]]
         word? :v [rejoin [v " is not a word of " def/name ui-suggest v ui-style-words def]]
         true [rejoin [def/name " does not take " ui-shown :v]]
     ]

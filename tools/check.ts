@@ -2,7 +2,8 @@
 //
 // It lays out each block after view or layout, as the app would when it shows it, and the faces of
 // every screen and row of rows, which the app lays out only when they are shown. Code of the app
-// is not run: a block built by code (view compose [...]) is not checked. The imports at the top of a
+// is not run: a block built by code (view compose [...]) is not checked, but a block that
+// a paren splices in by a word set at the top of the file ((dialogs) after dialogs: [...]) is. The imports at the top of a
 // file are, since a module only defines things: the rules of a package are known after them.
 
 import { readFile } from 'node:fs/promises';

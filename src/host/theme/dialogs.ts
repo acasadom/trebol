@@ -45,6 +45,11 @@ export const DIALOGS = String.raw`
   padding: var(--tb-space-4) var(--tb-space-6) var(--tb-space-6);
   overflow: auto;
 }
+/* width small, medium, large, fill: never wider than the window, so a small screen keeps its margin */
+.tb-dialog.tb-small { width: min(400px, calc(100vw - 32px)); }
+.tb-dialog.tb-medium { width: min(560px, calc(100vw - 32px)); }
+.tb-dialog.tb-large { width: min(960px, calc(100vw - 32px)); }
+.tb-dialog.tb-fill { width: calc(100vw - 32px); }
 .tb-dialog.tb-confirm { width: min(420px, calc(100vw - 32px)); }
 .tb-dialog.tb-confirm > .tb-dialog-body { padding-top: var(--tb-space-6); gap: var(--tb-space-6); }
 .tb-confirm-question { margin: 0; font-size: 15px; line-height: 1.5; }
