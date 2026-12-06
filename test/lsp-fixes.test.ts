@@ -256,6 +256,15 @@ describe('rename of a word with many uses', () => {
   });
 });
 
+describe('a segment written other than its value', () => {
+  test('items/01/:key: the place of :key is where it is written, not where the value 1 would put it', async () => {
+    const w = workspace({ 'a.trb': 'Trebol []\nkey: 1\nitems: [[1] [2]]\nprint items/01/:key\nprint items/#"a"/:key\n' });
+    await w.start();
+    await w.open('a.trb');
+    assert.deepEqual(edits(await w.rename('a.trb', 1, 0, 'index')).filter(e => e.startsWith('a.trb:3')), ['a.trb:3:16']);
+  });
+});
+
 describe('documents that are not on disk', () => {
   test('an unsaved document that runs a file can look up a word: nothing is read from a folder it does not have', async () => {
     const w = workspace({ 'helper.trb': 'Trebol []\ntyre: 6\n' });

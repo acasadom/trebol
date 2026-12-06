@@ -189,19 +189,21 @@ export function analyze(src: string, isCall: (name: string) => boolean = () => f
     if (field !== undefined && field.t === K.Word) {
       fields.push({ line: at.line, col: at.col + shift + length + 1, length: spell(field.sym).length, name: spell(field.sym), head: name, owner });
     }
-    // `items/:key`: a get-word in a path is a use of the word, read where the path is
+    // `items/:key`: a get-word in a path is a use of the word, read where the path is. Its place is found in the
+    // text of the path, because a segment is not always written as its value is (`01` is 1).
+    const row = lines[at.line]!.join('');
+    const written = row.slice(at.col + shift, at.col + at.length).split('/');
     const data = (c as BlockCell).s.data;
-    let offset = shift + length;
-    for (let k = 1; k < data.length; k++) {
-      const e = data[k]!;
-      offset += 1;
-      if (e.t === K.GetWord) {
-        const n = spell(e.sym);
-        refs.push({ line: at.line, col: at.col + offset + 1, length: n.length, name: n, owner, code });
-        offset += 1 + n.length;
-      } else if (e.t === K.Word) offset += spell(e.sym).length;
-      else if (e.t === K.Integer) offset += mold(e).length;
-      else break; // what a paren or a string takes up in the text is not known from here
+    if (written.length === data.length) {
+      let offset = shift;
+      for (let k = 0; k < data.length; k++) {
+        const seg = written[k]!;
+        const e = data[k]!;
+        if (k > 0 && e.t === K.GetWord && seg === ':' + spell(e.sym)) {
+          refs.push({ line: at.line, col: at.col + offset + 1, length: seg.length - 1, name: spell(e.sym), owner, code });
+        }
+        offset += seg.length + 1;
+      }
     }
   };
 
