@@ -160,3 +160,20 @@ describe('what an import brings', () => {
     assert.deepEqual(edits(await w.rename('lib.trb', 1, 0, 'shown')), ['lib.trb:0:18', 'lib.trb:1:0']);
   });
 });
+
+describe('file names', () => {
+  test('a file with a space in its name is found, however the import writes it', async () => {
+    const w = workspace({
+      'lib space.trb': 'Trebol [exports: [rate]]\nrate: 3\n',
+      'a.trb': 'Trebol []\nimport %"lib space.trb"\nprint rate\n',
+      'b.trb': 'Trebol []\nimport %lib%20space.trb\nprint rate\n',
+    });
+    await w.start();
+    for (const f of ['lib space.trb', 'a.trb', 'b.trb']) await w.open(f);
+    for (const f of ['a.trb', 'b.trb']) {
+      assert.deepEqual(w.diagnostics(f), []);
+      assert.equal((await w.definition(f, 2, 7)).uri, w.uri('lib space.trb'));
+    }
+    assert.deepEqual(edits(await w.rename('lib space.trb', 1, 0, 'vat')), ['a.trb:2:6', 'b.trb:2:6', 'lib%20space.trb:0:18', 'lib%20space.trb:1:0']);
+  });
+});

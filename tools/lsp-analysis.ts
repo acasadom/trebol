@@ -138,7 +138,7 @@ export function analyze(src: string, isCall: (name: string) => boolean = () => f
             defs.push({ ...p, name, kind: 'function', owner, spec: mold(specAt), ...(doc !== undefined && doc.t === K.String ? { doc: text(doc) } : {}) });
           } else {
             const f = data[i + 2];
-            const module = next !== undefined && next.t === K.Word && spell(next.sym) === 'import' && f !== undefined && f.t === K.File ? mold(f).replace(/^%/, '') : undefined;
+            const module = next !== undefined && next.t === K.Word && spell(next.sym) === 'import' && f !== undefined && f.t === K.File ? text(f) : undefined;
             defs.push({ ...p, name, kind: 'variable', owner, ...(module !== undefined ? { module } : {}) });
           }
         }
@@ -153,11 +153,11 @@ export function analyze(src: string, isCall: (name: string) => boolean = () => f
         if (p !== null) refs.push({ ...p, name: spell(c.sym), owner, code: code && !header && !keyword });
         if (c.t === K.Word && spell(c.sym) === 'import') {
           const f = data[i + 1];
-          if (f !== undefined && f.t === K.File) imports.push(mold(f).replace(/^%/, ''));
+          if (f !== undefined && f.t === K.File) imports.push(text(f));
         }
         if (c.t === K.Word && spell(c.sym) === 'do') {
           const f = data[i + 1];
-          if (f !== undefined && f.t === K.File) runs.push(mold(f).replace(/^%/, ''));
+          if (f !== undefined && f.t === K.File) runs.push(text(f));
         }
       }
       if (isAnyPath(c.t)) pathRefs(c, s, owner, code);
@@ -252,7 +252,7 @@ export function analyze(src: string, isCall: (name: string) => boolean = () => f
     const h = head.s.data;
     const at = h.findIndex(c => c.t === K.SetWord && spell(c.sym) === 'app');
     const v = at >= 0 ? h[at + 1] : undefined;
-    if (v !== undefined && v.t === K.File) app = mold(v).replace(/^%/, '');
+    if (v !== undefined && v.t === K.File) app = text(v);
     else if (v !== undefined && (v.t === K.None || (v.t === K.Word && spell(v.sym) === 'none'))) app = '';
   }
   const exports: string[] = [];
