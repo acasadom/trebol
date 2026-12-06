@@ -331,6 +331,7 @@ export class LspSession implements Files {
   async analysisOf(uri: string): Promise<Analysis | null> {
     const open = this.docs.get(uri);
     if (open !== undefined) return open.a;
+    if (!uri.startsWith('file:')) return null;
     let read = this.disk.get(uri);
     if (read === undefined) {
       read = readFile(fileURLToPath(uri), 'utf8').then(text => this.read(text), () => null);

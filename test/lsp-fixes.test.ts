@@ -232,3 +232,21 @@ describe('the files that run a file', () => {
     assert.ok(reads < 150, `${reads} files read; one pass over the project is about 30`);
   });
 });
+
+describe('documents that are not on disk', () => {
+  test('an unsaved document that runs a file can look up a word: nothing is read from a folder it does not have', async () => {
+    const w = workspace({ 'helper.trb': 'Trebol []\ntyre: 6\n' });
+    await w.start();
+    const untitled = 'untitled:Untitled-1';
+    await w.session.handle({ jsonrpc: '2.0', method: 'textDocument/didOpen', params: { textDocument: { uri: untitled, languageId: 'trebol', version: 1, text: 'Trebol []\ndo %helper.trb\nprint tyre\nimport %helper.trb\n' } } });
+    await w.settled();
+    const d = await w.session.handle({ jsonrpc: '2.0', id: 90, method: 'textDocument/definition', params: { textDocument: { uri: untitled }, position: { line: 2, character: 7 } } });
+    assert.equal(d, false);
+    const r = await w.session.handle({ jsonrpc: '2.0', id: 91, method: 'textDocument/references', params: { textDocument: { uri: untitled }, position: { line: 2, character: 7 } } });
+    assert.equal(r, false);
+    // a saved file that a word is looked up from, with the unsaved one open, still works
+    await w.open('helper.trb');
+    const there = await w.definition('helper.trb', 1, 0);
+    assert.equal(there.uri, w.uri('helper.trb'));
+  });
+});
