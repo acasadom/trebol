@@ -3,7 +3,7 @@
 
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, resolve } from 'node:path';
-import { analyze, wordAt, definitionOf, type Analysis, type Def, type Place } from './lsp-analysis.ts';
+import { analyze, wordAt, definitionOf, sameWord, type Analysis, type Def, type Place } from './lsp-analysis.ts';
 
 export interface Files {
   /** The analysis of a file: the open text, or what is on disk. */
@@ -70,7 +70,7 @@ export async function resolveWord(files: Files, uri: string, a: Analysis, w: { n
   if (holder === null || holder.module === undefined) return null;
   const target = importUri(uri, holder.module);
   const there = await files.analysisOf(target);
-  const d = there === null ? null : there.defs.find(x => x.name === w.name && x.owner === '');
+  const d = there === null ? null : there.defs.find(x => sameWord(x.name, w.name) && x.owner === '');
   return d === undefined || d === null ? null : { uri: target, def: d };
 }
 
@@ -89,7 +89,7 @@ export async function referencesAt(files: Files, uri: string, a: Analysis, line:
     if (b === null) continue;
     const fields = b.fields.map(f => ({ ...f, via: f.head }));
     for (const p of [...b.defs, ...b.refs, ...fields]) {
-      if (p.name !== w.name) continue;
+      if (!sameWord(p.name, w.name)) continue;
       if (!sameDef(await resolveWord(files, file, b, { name: p.name, owner: p.owner, ...('via' in p ? { via: p.via } : {}) }), target)) continue;
       places.set(`${file}:${p.line}:${p.col}`, { uri: file, line: p.line, col: p.col, length: p.length });
     }

@@ -75,3 +75,26 @@ describe('paths', () => {
     assert.deepEqual(edits(await w.rename('lib.trb', 1, 0, 'vat')), ['lib.trb:1:0']);
   });
 });
+
+describe('case', () => {
+  test('Foo and foo are one word: no false warning, and rename edits every spelling', async () => {
+    const w = workspace({ 'a.trb': 'Trebol []\nFoo: 7\nprint foo\nprint FOO\nshow: func [x] [print Foo + x]\n' });
+    await w.start();
+    await w.open('a.trb');
+    assert.deepEqual(w.diagnostics('a.trb'), []);
+    assert.deepEqual(edits(await w.rename('a.trb', 2, 7, 'bar')), ['a.trb:1:0', 'a.trb:2:6', 'a.trb:3:6', 'a.trb:4:22']);
+  });
+
+  test('across files, and a parameter of any spelling', async () => {
+    const w = workspace({
+      'lib.trb': 'Trebol []\nRate: 21\n',
+      'main.trb': 'Trebol []\nimport %lib.trb\nprint rate\nf: func [Item] [print item]\n',
+    });
+    await w.start();
+    await w.open('lib.trb');
+    await w.open('main.trb');
+    assert.deepEqual(w.diagnostics('main.trb'), []);
+    assert.deepEqual(edits(await w.rename('lib.trb', 1, 0, 'vat')), ['lib.trb:1:0', 'main.trb:2:6']);
+    assert.deepEqual(edits(await w.rename('main.trb', 3, 23, 'x')), ['main.trb:3:22', 'main.trb:3:9']);
+  });
+});

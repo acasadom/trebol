@@ -2,7 +2,7 @@
 // used, read from `load` and `loadSpans` without running anything. Positions are 0-based lines and columns
 // in UTF-16 units, as the protocol counts them.
 
-import { K, isAnyPath, load, loadSpans, LoadError, spell, mold, text, type Cell, type BlockCell, type Series } from '../src/core/index.ts';
+import { K, isAnyPath, intern, sameSym, load, loadSpans, LoadError, spell, mold, text, type Cell, type BlockCell, type Series } from '../src/core/index.ts';
 
 export interface Place {
   readonly line: number;
@@ -255,6 +255,9 @@ export function analyze(src: string, isCall: (name: string) => boolean = () => f
   return { error: null, defs, refs, fields, imports, runs, inside, app, program: first !== undefined && first.t === K.Word && spell(first.sym).toLowerCase() === 'trebol' };
 }
 
+/** Words are the same when only their case differs, as the interpreter reads them: `Foo` and `foo`. */
+export const sameWord = (a: string, b: string): boolean => a === b || sameSym(intern(a), intern(b));
+
 /** The word under a position: a definition or a use. For the field of a path, `via` is the head word. */
 export function wordAt(a: Analysis, line: number, col: number): { name: string; owner: string; via?: string } | null {
   const hit = (p: Place): boolean => p.line === line && col >= p.col && col <= p.col + p.length;
@@ -269,8 +272,8 @@ export function wordAt(a: Analysis, line: number, col: number): { name: string; 
 /** Where a word is defined for a use inside `owner`: its parameters and words first, then the file's. */
 export function definitionOf(a: Analysis, name: string, owner: string): Def | null {
   for (let o = owner, hops = 0; o !== '' && hops < 100; o = a.inside[o] ?? '', hops++) {
-    const mine = a.defs.find(d => d.name === name && d.owner === o);
+    const mine = a.defs.find(d => sameWord(d.name, name) && d.owner === o);
     if (mine !== undefined) return mine;
   }
-  return a.defs.find(d => d.name === name && d.owner === '') ?? null;
+  return a.defs.find(d => sameWord(d.name, name) && d.owner === '') ?? null;
 }
