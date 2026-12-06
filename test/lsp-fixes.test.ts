@@ -233,6 +233,15 @@ describe('the files that run a file', () => {
   });
 });
 
+describe('a get-word in a path', () => {
+  test('items/:key reads key: renaming key edits it, and it is found as a use', async () => {
+    const w = workspace({ 'a.trb': 'Trebol []\nkey: 1\nitems: [42]\nprint items/:key\nprint items/2/:key\nprint :items/:key\n' });
+    await w.start();
+    await w.open('a.trb');
+    assert.deepEqual(edits(await w.rename('a.trb', 1, 0, 'index')), ['a.trb:1:0', 'a.trb:3:13', 'a.trb:4:15', 'a.trb:5:14']);
+  });
+});
+
 describe('documents that are not on disk', () => {
   test('an unsaved document that runs a file can look up a word: nothing is read from a folder it does not have', async () => {
     const w = workspace({ 'helper.trb': 'Trebol []\ntyre: 6\n' });
