@@ -6,7 +6,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { join } from 'node:path';
 import { K, ctxFind, intern, spell, mold, text, type Ctx, type Cell, type OpaqueCell, type FuncDef, type NativeDef } from '../src/core/index.ts';
 import { startHost, startUi, runSource, TEST_SOURCE } from '../src/host/index.ts';
-import { analyze, wordAt, type Analysis, type Def } from './lsp-analysis.ts';
+import { analyze, wordAt, sameWord, type Analysis, type Def } from './lsp-analysis.ts';
+import { renameClash } from './lsp-rename.ts';
 import { findDef, resolveWord, referencesAt, isWordName, type Files } from './lsp-refs.ts';
 
 export interface Message {
@@ -251,6 +252,11 @@ export class LspSession implements Files {
     if (!isWordName(newName)) return this.fail(`"${newName}" is not a word.`);
     const r = await referencesAt(this, uri, a, pos.line, pos.character);
     if (r === null || r.target === null) return this.fail('Only a word defined in this project can be renamed.');
+    if (!sameWord(r.name, newName)) {
+      const lib = await this.library();
+      const clash = await renameClash(this, r.name, r.target, r.places, newName, ctxFind(lib, intern(newName)) >= 0);
+      if (clash !== null) return this.fail(clash);
+    }
     const changes: Record<string, object[]> = {};
     for (const w of r.places) (changes[w.uri] ??= []).push({ range: rangeOf(w), newText: newName });
     return { changes };

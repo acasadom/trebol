@@ -98,3 +98,41 @@ describe('case', () => {
     assert.deepEqual(edits(await w.rename('main.trb', 3, 23, 'x')), ['main.trb:3:22', 'main.trb:3:9']);
   });
 });
+
+describe('a name that is taken', () => {
+  const refused = (r: any): string | undefined => r.error?.message;
+
+  test('renaming onto a word of the file, or of a file that sees it, is refused', async () => {
+    const w = workspace({
+      'lib.trb': 'Trebol []\nrate: 21\nvat: 10\n',
+      'main.trb': 'Trebol []\nimport %lib.trb\nbar: 1\nprint rate + bar\n',
+    });
+    await w.start();
+    await w.open('lib.trb');
+    await w.open('main.trb');
+    assert.match(refused(await w.rename('main.trb', 2, 0, 'rate'))!, /already (defined|used)/);
+    // `bar` is only in main.trb, which sees lib.trb: a new `bar` there would merge with it
+    assert.match(refused(await w.rename('lib.trb', 1, 0, 'bar'))!, /already defined in main\.trb/);
+    assert.match(refused(await w.rename('lib.trb', 1, 0, 'vat'))!, /already defined in lib\.trb/);
+    assert.deepEqual(edits(await w.rename('lib.trb', 1, 0, 'free')), ['lib.trb:1:0', 'main.trb:3:6']);
+  });
+
+  test('a parameter of another function with that name is no clash; one of the same function is', async () => {
+    const w = workspace({ 'a.trb': 'Trebol []\ntax: 21\nf: func [item] [print item]\ng: func [tax] [print tax]\nh: func [a b] [print a + b]\n' });
+    await w.start();
+    await w.open('a.trb');
+    assert.equal(refused(await w.rename('a.trb', 1, 0, 'item')), undefined);
+    assert.match(refused(await w.rename('a.trb', 4, 9, 'b'))!, /already defined/);
+    // `g` has its own `tax`: the global one can take any name
+    assert.equal(refused(await w.rename('a.trb', 1, 0, 'a')), undefined);
+    assert.equal(refused(await w.rename('a.trb', 1, 0, 'item')), undefined);
+  });
+
+  test('a word of the library that the file uses is not taken over', async () => {
+    const w = workspace({ 'a.trb': 'Trebol []\nmarkup: 1\nprint markup\nprint form 3\n' });
+    await w.start();
+    await w.open('a.trb');
+    assert.match(refused(await w.rename('a.trb', 1, 0, 'print'))!, /word of the library/);
+    assert.equal(refused(await w.rename('a.trb', 1, 0, 'mold')), undefined);
+  });
+});
