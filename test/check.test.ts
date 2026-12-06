@@ -254,6 +254,8 @@ test('check lays out a spliced block only where compose splices it, and as the w
   assert.deepEqual(await run(`rows: ${bad}\nshow: does [view compose [button "Go" (rows)]]`), ['No problems.']);
   // compose/only puts a block in as one value: a menu list is data, no layout
   assert.deepEqual(await run(`looks: ["Light" light "Dark" dark]\nview compose/only [button "Mode" menu (looks)]`), ['No problems.']);
+  // ... but the faces of a container are one: what a panel is given is laid out
+  assert.equal((await run(`rows: ${bad}\nview compose/only [panel (rows)]`)).length, 1);
 });
 
 test('size is no word of any face: the problem says how to write a size', async () => {
