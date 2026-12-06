@@ -233,6 +233,7 @@ ui-stray: function [def v] [
     case [
         all [word? :v  e: ui-keyword def v] [rejoin [v " takes " any [select ui-takes v  ui-args-said e]]]
         s: ui-meant-style def :v [rejoin [v " is not a style; did you mean " s "?"]]
+        v = 'size [rejoin [v " is not a word of " def/name "; write the size alone (large) or width large"]]
         word? :v [rejoin [v " is not a word of " def/name ui-suggest v ui-style-words def]]
         true [rejoin [def/name " does not take " ui-shown :v]]
     ]
