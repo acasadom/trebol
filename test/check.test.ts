@@ -260,6 +260,8 @@ test('check lays out a spliced block only where compose splices it, and as the w
   assert.match((await run(`rows: ${bad}\nview compose/only [dialog "Details" width large (rows)]`))[0]!, /size/);
   assert.match((await run(`rows: [buton "Oops"]\nview compose/only [dialog "Details" width large (rows)]`))[0]!, /buton/);
   assert.deepEqual(await run(`looks: ["Light" light]\nview compose/only [panel [button "Mode" menu (looks)]]`), ['No problems.']);
+  // ... and the first item of the block is a face of the view
+  assert.match((await run(`rows: ${bad}\nview compose/only [(rows)]`))[0]!, /size/);
 });
 
 test('size is no word of any face: the problem says how to write a size', async () => {

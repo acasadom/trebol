@@ -63,9 +63,12 @@ block-before: function [top [block!] at [integer!] name [word!] /local v n] [
 ; those of the blocks inside it too with compose/deep. Any other paren is a value check cannot know.
 ; compose/only puts the block in as one item: it is a layout only after the word of a container, as the
 ; faces of a panel are; after any other word it is data (a menu list). The word of the container may stand
-; further back, with the words and values it takes between: dialog "Details" width large (rows).
+; further back, with the words and values it takes between: dialog "Details" width large (rows). The first
+; item of the block is a face of the view itself.
 holders: [view column row form panel grid scroll split dialog toolbar desktop device]
 holds-layout?: function [p [block!] /local w] [
+    ; the first item of the block is a face of the view itself: view compose/only [(rows)]
+    if head? p [return true]
     p: back p
     while [not head? p] [
         w: first p
