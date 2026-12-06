@@ -128,7 +128,9 @@ app.trb:4:23  requird is not a word of field; did you mean required?
 
 It ends with an error status when there is a problem, so a script that publishes the app can stop there. In a
 `view compose [...]`, the parens hold values that only running the app gives, and `check` takes them on trust, except one that is a word set to a block at the top of the
-program: `dialogs: [...]` and `view compose [(dialogs)]` check the block as a layout.
+program: `dialogs: [...]` and `view compose [(dialogs)]` check the block as a layout. With `compose/only` the block goes in as one item, so
+it is a layout only where a container leads it (`panel (rows)`, `dialog "Details" width large (rows)`, or first in the view); after
+any other word, such as `menu (looks)`, it is data and is left alone.
 
 ## Putting it on the web
 

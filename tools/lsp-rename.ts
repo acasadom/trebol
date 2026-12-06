@@ -40,7 +40,7 @@ export async function renameClash(files: Files, name: string, target: Found, pla
   const index = new Map<string, { at: Map<string, Analysis['refs'][number]>; owners: Set<string> }>();
   for (const [file, b] of seen) {
     const at = new Map<string, Analysis['refs'][number]>();
-    for (const r of b.refs) at.set(`${r.line}:${r.col}`, r);
+    for (const r of b.refs) if (!at.has(`${r.line}:${r.col}`)) at.set(`${r.line}:${r.col}`, r); // the first of two at one place, as a search finds it
     index.set(file, { at, owners: new Set(b.defs.filter(d => sameWord(d.name, newName)).map(d => d.owner)) });
   }
   for (const w of places) {

@@ -23,7 +23,6 @@ export interface Where extends Place {
   readonly uri: string;
 }
 
-/** The file an `import %file` names, as a uri. */
 /** The file a path names from a file. A document that is not on disk (an unsaved one) has no folder: what it names is
  * a place no file lives at, so nothing is found there. */
 export const importUri = (from: string, rel: string): string =>
