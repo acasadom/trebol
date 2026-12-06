@@ -132,6 +132,15 @@ describe('a name that is taken', () => {
     assert.equal(refused(await w.rename('a.trb', 1, 0, 'item')), undefined);
   });
 
+  test('a parameter of the function that uses the word would take the use over', async () => {
+    const w = workspace({ 'a.trb': 'Trebol []\nfoo: 7\nf: func [bar] [foo]\ng: func [baz] [baz]\nprint f 3\n' });
+    await w.start();
+    await w.open('a.trb');
+    assert.match(refused(await w.rename('a.trb', 1, 0, 'bar'))!, /would read it/);
+    assert.equal(refused(await w.rename('a.trb', 1, 0, 'baz')), undefined, 'g does not use foo');
+    assert.equal(refused(await w.rename('a.trb', 1, 0, 'other')), undefined);
+  });
+
   test('a word of the library that the file uses is not taken over', async () => {
     const w = workspace({ 'a.trb': 'Trebol []\nmarkup: 1\nprint markup\nprint form 3\n' });
     await w.start();
