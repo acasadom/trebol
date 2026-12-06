@@ -245,7 +245,10 @@ test('check lays out a spliced block only where compose splices it, and as the w
   };
   // nested blocks are not spliced by compose, but are by compose/deep
   assert.deepEqual(await run(`rows: ${bad}\nview compose [button "Go" [(rows)]]`), ['No problems.']);
-  assert.match((await run(`rows: ${bad}\nview compose/deep [button "Go" [(rows)]]`))[0]!, /size/);
+  assert.match((await run(`rows: ${bad}\nview compose/deep [panel [(rows)]]`))[0]!, /size/);
+  // ... but the block of a button is its action, whatever the paren holds: [payload 123] is no layout
+  assert.deepEqual(await run(`rows: [payload 123]\nview compose/deep/only [button "Go" [(rows)]]`), ['No problems.']);
+  assert.deepEqual(await run(`rows: ${bad}\nview compose/deep [button "Go" [(rows)]]`), ['No problems.']);
   // the value at the view counts: none before it, or a block that comes after it, is nothing to lay out
   assert.deepEqual(await run(`rows: ${bad}\nrows: none\nview compose [button "Go" (rows)]`), ['No problems.']);
   assert.deepEqual(await run(`rows: none\nview compose [button "Go" (rows)]\nrows: ${bad}`), ['No problems.']);
@@ -260,6 +263,8 @@ test('check lays out a spliced block only where compose splices it, and as the w
   assert.match((await run(`rows: ${bad}\nview compose/only [dialog "Details" width large (rows)]`))[0]!, /size/);
   assert.match((await run(`rows: [buton "Oops"]\nview compose/only [dialog "Details" width large (rows)]`))[0]!, /buton/);
   assert.deepEqual(await run(`looks: ["Light" light]\nview compose/only [panel [button "Mode" menu (looks)]]`), ['No problems.']);
+  // ... also a container the program makes from another
+  assert.match((await run(`rows: [buton "Oops"]\nstylize [my-panel: panel []]\nview compose/only [my-panel (rows)]`))[0]!, /buton/);
   // ... and the first item of the block is a face of the view
   assert.match((await run(`rows: ${bad}\nview compose/only [(rows)]`))[0]!, /size/);
 });
