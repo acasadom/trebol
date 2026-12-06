@@ -6,8 +6,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { join } from 'node:path';
 import { K, ctxFind, intern, spell, mold, text, type Ctx, type Cell, type OpaqueCell, type FuncDef, type NativeDef } from '../src/core/index.ts';
 import { startHost, startUi, runSource, TEST_SOURCE } from '../src/host/index.ts';
-import { analyze, wordAt, type Analysis, type Def } from './lsp-analysis.ts';
-import { findDef, referencesAt, isWordName, type Files } from './lsp-refs.ts';
+import { analyze, wordAt, sameWord, type Analysis, type Def } from './lsp-analysis.ts';
+import { renameClash } from './lsp-rename.ts';
+import { findDef, resolveWord, referencesAt, isWordName, type Files } from './lsp-refs.ts';
 
 export interface Message {
   readonly jsonrpc: '2.0';
@@ -23,6 +24,7 @@ const COMPLETION_FUNCTION = 3;
 const COMPLETION_VARIABLE = 6;
 const SEVERITY_ERROR = 1;
 const SEVERITY_WARNING = 2;
+const DIAGNOSTICS_DELAY_MS = 40;
 const SKIPPED_FOLDERS = new Set(['node_modules', 'dist', '.git', '_build', '_site']);
 
 export class LspSession implements Files {
@@ -30,6 +32,12 @@ export class LspSession implements Files {
   private roots: string[] = [];
   /** Files read from disk during one message: the same file is not read and analysed again for each word. */
   private disk = new Map<string, Promise<Analysis | null>>();
+  /** The `.trb` files on disk under the workspace folders, scanned once per message. */
+  private scanned: Promise<string[]> | null = null;
+  /** The diagnostics of the open files are made after the answer, once the edits stop; a newer edit cancels the run. */
+  private diagTimer: ReturnType<typeof setTimeout> | null = null;
+  private diagRun: Promise<void> = Promise.resolve();
+  private diagGeneration = 0;
   private lib: Promise<Ctx> | null = null;
   private testWords: Promise<Set<string>> | null = null;
   private shut = false;
@@ -78,6 +86,7 @@ export class LspSession implements Files {
     };
     const p = msg.params ?? {};
     this.disk.clear();
+    this.scanned = null;
     try {
       return await this.dispatch(msg, p, reply);
     } catch (e) {
@@ -109,21 +118,22 @@ export class LspSession implements Files {
         reply(null);
         break;
       case 'exit':
+        this.stopDiagnosing();
         return true;
       case 'textDocument/didOpen':
         this.docs.set(p.textDocument.uri, { text: p.textDocument.text, a: await this.read(p.textDocument.text) });
-        await this.diagnoseAll();
+        this.diagnoseSoon();
         break;
       case 'textDocument/didChange': {
         const text = p.contentChanges[p.contentChanges.length - 1].text;
         this.docs.set(p.textDocument.uri, { text, a: await this.read(text) });
-        await this.diagnoseAll();
+        this.diagnoseSoon();
         break;
       }
       case 'textDocument/didClose':
         this.docs.delete(p.textDocument.uri);
         this.send({ jsonrpc: '2.0', method: 'textDocument/publishDiagnostics', params: { uri: p.textDocument.uri, diagnostics: [] } });
-        await this.diagnoseAll();
+        this.diagnoseSoon();
         break;
       case 'textDocument/documentSymbol':
         reply(this.symbols(p.textDocument.uri));
@@ -161,8 +171,32 @@ export class LspSession implements Files {
 
   /** Tells the editor what is wrong in every open file: a file that does not load, and words nothing defines.
    * All of them, because a change in one file can define or remove a word another one uses. */
-  private async diagnoseAll(): Promise<void> {
+  private diagnoseSoon(): void {
+    this.diagGeneration++;
+    if (this.diagTimer !== null) clearTimeout(this.diagTimer);
+    this.diagTimer = setTimeout(() => {
+      this.diagTimer = null;
+      const mine = this.diagGeneration;
+      this.diagRun = this.diagnoseAll(mine).catch(() => {});
+    }, DIAGNOSTICS_DELAY_MS);
+    this.diagTimer.unref();
+  }
+
+  private stopDiagnosing(): void {
+    this.diagGeneration++;
+    if (this.diagTimer !== null) clearTimeout(this.diagTimer);
+    this.diagTimer = null;
+  }
+
+  /** Resolves when the diagnostics asked for so far have been sent (or cancelled by a newer edit). */
+  async settled(): Promise<void> {
+    while (this.diagTimer !== null) await new Promise(r => setTimeout(r, DIAGNOSTICS_DELAY_MS));
+    await this.diagRun;
+  }
+
+  private async diagnoseAll(generation: number): Promise<void> {
     for (const [uri, { a }] of [...this.docs]) {
+      if (generation !== this.diagGeneration) return;
       const diagnostics: object[] = [];
       if (a.error !== null) {
         diagnostics.push({
@@ -173,6 +207,7 @@ export class LspSession implements Files {
         const lib = await this.library();
         const tests = uri.endsWith('.test.trb') ? await this.tests() : new Set<string>();
         for (const r of a.refs) {
+          if (generation !== this.diagGeneration) return;
           if (!r.code || ctxFind(lib, intern(r.name)) >= 0 || tests.has(r.name) || await findDef(this, uri, a, r.name, r.owner) !== null) continue;
           diagnostics.push({ range: rangeOf(r), severity: SEVERITY_WARNING, source: 'trebol', message: `${r.name} has no value here: nothing in the library or this file's imports defines it.` });
         }
@@ -183,8 +218,13 @@ export class LspSession implements Files {
 
   /** The files of the project: the open ones and every `.trb` under the workspace folders. */
   async all(): Promise<string[]> {
-    const found = new Set(this.docs.keys());
-    const scan = async (dir: string): Promise<void> => {
+    this.scanned ??= this.scan();
+    return [...new Set([...this.docs.keys(), ...(await this.scanned)])];
+  }
+
+  private async scan(): Promise<string[]> {
+    const found: string[] = [];
+    const walk = async (dir: string): Promise<void> => {
       let list;
       try {
         list = await readdir(dir, { withFileTypes: true });
@@ -193,14 +233,14 @@ export class LspSession implements Files {
       }
       for (const e of list) {
         if (e.isDirectory()) {
-          if (!SKIPPED_FOLDERS.has(e.name) && !e.name.startsWith('.')) await scan(join(dir, e.name));
+          if (!SKIPPED_FOLDERS.has(e.name) && !e.name.startsWith('.')) await walk(join(dir, e.name));
         } else if (e.name.endsWith('.trb')) {
-          found.add(pathToFileURL(join(dir, e.name)).href);
+          found.push(pathToFileURL(join(dir, e.name)).href);
         }
       }
     };
-    for (const r of this.roots) await scan(fileURLToPath(r));
-    return [...found];
+    for (const r of this.roots) await walk(fileURLToPath(r));
+    return found;
   }
 
   private symbols(uri: string): unknown[] {
@@ -217,7 +257,7 @@ export class LspSession implements Files {
     if (a === undefined) return null;
     const w = wordAt(a, pos.line, pos.character);
     if (w === null) return null;
-    const found = await findDef(this, uri, a, w.name, w.owner);
+    const found = await resolveWord(this, uri, a, w);
     return found === null ? null : { uri: found.uri, range: rangeOf(found.def) };
   }
 
@@ -251,6 +291,11 @@ export class LspSession implements Files {
     if (!isWordName(newName)) return this.fail(`"${newName}" is not a word.`);
     const r = await referencesAt(this, uri, a, pos.line, pos.character);
     if (r === null || r.target === null) return this.fail('Only a word defined in this project can be renamed.');
+    if (!sameWord(r.name, newName)) {
+      const lib = await this.library();
+      const clash = await renameClash(this, r.name, r.target, r.places, newName, ctxFind(lib, intern(newName)) >= 0);
+      if (clash !== null) return this.fail(clash);
+    }
     const changes: Record<string, object[]> = {};
     for (const w of r.places) (changes[w.uri] ??= []).push({ range: rangeOf(w), newText: newName });
     return { changes };
@@ -277,7 +322,7 @@ export class LspSession implements Files {
     if (a === undefined) return null;
     const w = wordAt(a, pos.line, pos.character);
     if (w === null) return null;
-    const own = await findDef(this, uri, a, w.name, w.owner);
+    const own = await resolveWord(this, uri, a, w);
     let md: string | null = own === null ? null : describeDef(own.def);
     if (own === null) {
       const lib = await this.library();

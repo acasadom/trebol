@@ -2,7 +2,7 @@
 // used, read from `load` and `loadSpans` without running anything. Positions are 0-based lines and columns
 // in UTF-16 units, as the protocol counts them.
 
-import { K, load, loadSpans, LoadError, spell, mold, text, type Cell, type BlockCell, type Series } from '../src/core/index.ts';
+import { K, isAnyPath, intern, sameSym, load, loadSpans, LoadError, spell, mold, text, type Cell, type BlockCell, type Series } from '../src/core/index.ts';
 
 export interface Place {
   readonly line: number;
@@ -21,6 +21,8 @@ export interface Def extends Place {
   /** For a function: its spec as written, and the first string of it. */
   readonly spec?: string;
   readonly doc?: string;
+  /** For `m: import %lib.trb`: the file `m` holds, whose words are the fields `m/word`. */
+  readonly module?: string;
 }
 
 export interface Ref extends Place {
@@ -31,15 +33,27 @@ export interface Ref extends Place {
   readonly code: boolean;
 }
 
+/** The word after the head of a path: `rate` of `m/rate`, a field of what `m` holds. */
+export interface Field extends Place {
+  readonly name: string;
+  /** The head of the path: `m`. */
+  readonly head: string;
+  readonly owner: string;
+}
+
 export interface Analysis {
   /** Set when the text does not load; the other lists are then empty. */
   readonly error: { readonly line: number; readonly col: number; readonly message: string } | null;
   readonly defs: Def[];
   readonly refs: Ref[];
+  readonly fields: Field[];
   /** The files named by `import %file`, as written. */
   readonly imports: string[];
   /** For a function defined inside another one: the one it is inside. A word is looked up in each in turn. */
   readonly inside: Readonly<Record<string, string>>;
+  /** The words an `import` of this file brings to the importer: those of `exports:` in the header and those marked with `export`.
+   * The other words of the file stay in it (they are only reachable as fields: `m/word`). */
+  readonly exports: string[];
   /** The files named by `do %file`: they run in this file's words, so each sees the words of the other. */
   readonly runs: string[];
   /** For a screen test: the file of the app it tests (`app: %file` in its header), '' for none, or null when the
@@ -75,7 +89,7 @@ function lineTable(src: string): { starts: number[]; lines: string[][] } {
 /** `isCall` says whether a word is a function of the library: a block right after one is its argument (data),
  * not a branch that runs. Without it every block after a word that is not a control word is data too. */
 export function analyze(src: string, isCall: (name: string) => boolean = () => false): Analysis {
-  const empty = (line: number, col: number, message: string): Analysis => ({ error: { line, col, message }, defs: [], refs: [], imports: [], runs: [], inside: {}, app: null, program: false });
+  const empty = (line: number, col: number, message: string): Analysis => ({ error: { line, col, message }, defs: [], refs: [], fields: [], imports: [], exports: [], runs: [], inside: {}, app: null, program: false });
   let program: BlockCell;
   let spans: BlockCell;
   try {
@@ -88,6 +102,7 @@ export function analyze(src: string, isCall: (name: string) => boolean = () => f
   const { starts, lines } = lineTable(src);
   const defs: Def[] = [];
   const refs: Ref[] = [];
+  const fields: Field[] = [];
   const imports: string[] = [];
   const runs: string[] = [];
   const inside: Record<string, string> = {};
@@ -122,7 +137,9 @@ export function analyze(src: string, isCall: (name: string) => boolean = () => f
             const doc = specAt.s.data.find(v => v.t === K.String);
             defs.push({ ...p, name, kind: 'function', owner, spec: mold(specAt), ...(doc !== undefined && doc.t === K.String ? { doc: text(doc) } : {}) });
           } else {
-            defs.push({ ...p, name, kind: 'variable', owner });
+            const f = data[i + 2];
+            const module = next !== undefined && next.t === K.Word && spell(next.sym) === 'import' && f !== undefined && f.t === K.File ? text(f) : undefined;
+            defs.push({ ...p, name, kind: 'variable', owner, ...(module !== undefined ? { module } : {}) });
           }
         }
       } else if (c.t === K.Word || c.t === K.GetWord) {
@@ -136,13 +153,14 @@ export function analyze(src: string, isCall: (name: string) => boolean = () => f
         if (p !== null) refs.push({ ...p, name: spell(c.sym), owner, code: code && !header && !keyword });
         if (c.t === K.Word && spell(c.sym) === 'import') {
           const f = data[i + 1];
-          if (f !== undefined && f.t === K.File) imports.push(mold(f).replace(/^%/, ''));
+          if (f !== undefined && f.t === K.File) imports.push(text(f));
         }
         if (c.t === K.Word && spell(c.sym) === 'do') {
           const f = data[i + 1];
-          if (f !== undefined && f.t === K.File) runs.push(mold(f).replace(/^%/, ''));
+          if (f !== undefined && f.t === K.File) runs.push(text(f));
         }
       }
+      if (isAnyPath(c.t)) pathRefs(c, s, owner, code);
       if ((c.t === K.Block || c.t === K.Paren) && s !== undefined && s.t === K.Block) {
         const own = defOwner(data, i, owner);
         if (own.params) {
@@ -153,6 +171,23 @@ export function analyze(src: string, isCall: (name: string) => boolean = () => f
         const runs = c.t === K.Paren || own.body || runsAsCode(data, i);
         walk(c.s.data, s.s.data.slice(1), own.name, code && runs);
       }
+    }
+  };
+
+  /** The head of a path is a use of a word; its second word is a field of what the head holds. */
+  const pathRefs = (c: Cell, s: Cell | undefined, owner: string, code: boolean): void => {
+    if (!isAnyPath(c.t) || s === undefined || s.t !== K.Pair) return;
+    const at = placeOf(s);
+    const head = (c as BlockCell).s.data[0];
+    if (at === null || head === undefined || head.t !== K.Word) return;
+    const name = spell(head.sym);
+    // `:m/x` and `'m/x` start one character later
+    const shift = c.t === K.GetPath || c.t === K.LitPath ? 1 : 0;
+    const length = name.length;
+    refs.push({ line: at.line, col: at.col + shift, length, name, owner, code });
+    const field = (c as BlockCell).s.data[1];
+    if (field !== undefined && field.t === K.Word) {
+      fields.push({ line: at.line, col: at.col + shift + length + 1, length: spell(field.sym).length, name: spell(field.sym), head: name, owner });
     }
   };
 
@@ -217,26 +252,44 @@ export function analyze(src: string, isCall: (name: string) => boolean = () => f
     const h = head.s.data;
     const at = h.findIndex(c => c.t === K.SetWord && spell(c.sym) === 'app');
     const v = at >= 0 ? h[at + 1] : undefined;
-    if (v !== undefined && v.t === K.File) app = mold(v).replace(/^%/, '');
+    if (v !== undefined && v.t === K.File) app = text(v);
     else if (v !== undefined && (v.t === K.None || (v.t === K.Word && spell(v.sym) === 'none'))) app = '';
   }
-  return { error: null, defs, refs, imports, runs, inside, app, program: first !== undefined && first.t === K.Word && spell(first.sym).toLowerCase() === 'trebol' };
+  const exports: string[] = [];
+  if (head !== undefined && head.t === K.Block) {
+    const at = head.s.data.findIndex(c => c.t === K.SetWord && spell(c.sym).toLowerCase() === 'exports');
+    const list = at >= 0 ? head.s.data[at + 1] : undefined;
+    if (list !== undefined && list.t === K.Block) for (const w of list.s.data) if (w.t === K.Word) exports.push(spell(w.sym));
+  }
+  const top = program.s.data;
+  top.forEach((c, i) => {
+    if (c.t !== K.Word || spell(c.sym).toLowerCase() !== 'export') return;
+    const next = top[i + 1];
+    if (next !== undefined && next.t === K.SetWord) exports.push(spell(next.sym));
+    else if (next !== undefined && next.t === K.Block) for (const w of next.s.data) if (w.t === K.Word) exports.push(spell(w.sym));
+  });
+  return { error: null, defs, refs, fields, imports, exports, runs, inside, app, program: first !== undefined && first.t === K.Word && spell(first.sym).toLowerCase() === 'trebol' };
 }
 
-/** The word under a position: a definition or a use. */
-export function wordAt(a: Analysis, line: number, col: number): { name: string; owner: string } | null {
+/** Words are the same when only their case differs, as the interpreter reads them: `Foo` and `foo`. */
+export const sameWord = (a: string, b: string): boolean => a === b || sameSym(intern(a), intern(b));
+
+/** The word under a position: a definition or a use. For the field of a path, `via` is the head word. */
+export function wordAt(a: Analysis, line: number, col: number): { name: string; owner: string; via?: string } | null {
   const hit = (p: Place): boolean => p.line === line && col >= p.col && col <= p.col + p.length;
   const d = a.defs.find(hit);
   if (d !== undefined) return { name: d.name, owner: d.owner };
   const r = a.refs.find(hit);
-  return r === undefined ? null : { name: r.name, owner: r.owner };
+  if (r !== undefined) return { name: r.name, owner: r.owner };
+  const f = a.fields.find(hit);
+  return f === undefined ? null : { name: f.name, owner: f.owner, via: f.head };
 }
 
 /** Where a word is defined for a use inside `owner`: its parameters and words first, then the file's. */
 export function definitionOf(a: Analysis, name: string, owner: string): Def | null {
   for (let o = owner, hops = 0; o !== '' && hops < 100; o = a.inside[o] ?? '', hops++) {
-    const mine = a.defs.find(d => d.name === name && d.owner === o);
+    const mine = a.defs.find(d => sameWord(d.name, name) && d.owner === o);
     if (mine !== undefined) return mine;
   }
-  return a.defs.find(d => d.name === name && d.owner === '') ?? null;
+  return a.defs.find(d => sameWord(d.name, name) && d.owner === '') ?? null;
 }

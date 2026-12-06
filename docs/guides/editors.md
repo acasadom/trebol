@@ -39,14 +39,18 @@ print total-of [$12.50 $8.00]
   *Go to Symbol* (Ctrl+Shift+O).
 - **Go to definition.** On `total-of` in the last line, F12 jumps to the line that defines it. On `sum`
   inside the function it jumps to where the function declares `sum`. A word the file does not define
-  is looked up in the files it names with `import %file.trb`, next to it on disk.
+  is looked up in the files it names with `import %file.trb`, next to it on disk, among the words that file
+  exports (`exports:` in its header, or `export` before a word), as `import` itself brings only those. Names
+  are read as the interpreter reads them: `Total` and `total` are one word. After `m: import %lib.trb`, the
+  `rate` of `m/rate` is a use of the `rate` of `lib.trb`, and `m` is a use of `m`.
 - **Find all references.** Shift+F12 on a word lists every place that means it: where it is defined and
   every use, in this file, in the files that import it and in every `.trb` file of the folder you opened.
   Two words of the same name that mean different things (a parameter `sum` of one function and another's)
   are told apart.
 - **Rename.** F2 on a word defined in your project renames it everywhere the references above find it,
   in all the files at once. The words of the language (`print`, `foreach`) cannot be renamed, and the new
-  name has to be a word.
+  name has to be a word. A name the project already uses is refused, with the file that uses it, because the
+  two words would become one; a parameter of another function with that name is no problem.
 - **Hover.** Over `total-of` you see its spec and the first string in it, `Adds the prices.`. Over a
   word of the language, such as `print` or `foreach`, you see its spec and its description.
 - **Completion.** Typing offers the words of the language and the words the file defines.

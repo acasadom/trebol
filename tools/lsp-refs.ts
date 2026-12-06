@@ -3,7 +3,7 @@
 
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, resolve } from 'node:path';
-import { analyze, wordAt, definitionOf, type Analysis, type Def, type Place } from './lsp-analysis.ts';
+import { analyze, wordAt, definitionOf, sameWord, type Analysis, type Def, type Place } from './lsp-analysis.ts';
 
 export interface Files {
   /** The analysis of a file: the open text, or what is on disk. */
@@ -26,15 +26,16 @@ export const importUri = (from: string, rel: string): string => pathToFileURL(re
 
 /** The definition a word means in a file: its own, or one in the files it imports (and theirs). A file that
  * runs another with `do` shares its words with it, so the words of each are the other's too. */
-export async function findDef(files: Files, uri: string, a: Analysis, name: string, owner: string, seen = new Set<string>()): Promise<Found | null> {
+export async function findDef(files: Files, uri: string, a: Analysis, name: string, owner: string, seen = new Set<string>(), imported = false): Promise<Found | null> {
   const own = definitionOf(a, name, owner);
-  if (own !== null) return { uri, def: own };
+  // what an import brings is what the file exports; the rest of its words stay in it
+  if (own !== null && (!imported || (own.owner === '' && a.exports.some(e => sameWord(e, name))))) return { uri, def: own };
   seen.add(uri);
   for (const rel of a.imports) {
     const target = importUri(uri, rel);
     if (seen.has(target)) continue;
     const there = await files.analysisOf(target);
-    const d = there === null ? null : await findDef(files, target, there, name, '', seen);
+    const d = there === null ? null : await findDef(files, target, there, name, '', seen, true);
     if (d !== null) return d;
   }
   for (const rel of a.runs) {
@@ -62,6 +63,18 @@ export async function findDef(files: Files, uri: string, a: Analysis, name: stri
   return null;
 }
 
+/** What a word of a file means: for the field of a path (`rate` of `m/rate`) the top-level word of the file that `m`
+ * holds, when `m: import %file`; otherwise the definition the word names where it stands. */
+export async function resolveWord(files: Files, uri: string, a: Analysis, w: { name: string; owner: string; via?: string }): Promise<Found | null> {
+  if (w.via === undefined) return findDef(files, uri, a, w.name, w.owner);
+  const holder = definitionOf(a, w.via, w.owner);
+  if (holder === null || holder.module === undefined) return null;
+  const target = importUri(uri, holder.module);
+  const there = await files.analysisOf(target);
+  const d = there === null ? null : there.defs.find(x => sameWord(x.name, w.name) && x.owner === '');
+  return d === undefined || d === null ? null : { uri: target, def: d };
+}
+
 const sameDef = (x: Found | null, y: Found | null): boolean =>
   x === null || y === null ? x === y : x.uri === y.uri && x.def.line === y.def.line && x.def.col === y.def.col;
 
@@ -70,14 +83,15 @@ const sameDef = (x: Found | null, y: Found | null): boolean =>
 export async function referencesAt(files: Files, uri: string, a: Analysis, line: number, col: number): Promise<{ name: string; target: Found | null; places: Where[] } | null> {
   const w = wordAt(a, line, col);
   if (w === null) return null;
-  const target = await findDef(files, uri, a, w.name, w.owner);
+  const target = await resolveWord(files, uri, a, w);
   const places = new Map<string, Where>();
   for (const file of new Set([uri, ...(await files.all())])) {
     const b = file === uri ? a : await files.analysisOf(file);
     if (b === null) continue;
-    for (const p of [...b.defs, ...b.refs]) {
-      if (p.name !== w.name) continue;
-      if (!sameDef(await findDef(files, file, b, p.name, p.owner), target)) continue;
+    const fields = b.fields.map(f => ({ ...f, via: f.head }));
+    for (const p of [...b.defs, ...b.refs, ...fields]) {
+      if (!sameWord(p.name, w.name)) continue;
+      if (!sameDef(await resolveWord(files, file, b, { name: p.name, owner: p.owner, ...('via' in p ? { via: p.via } : {}) }), target)) continue;
       places.set(`${file}:${p.line}:${p.col}`, { uri: file, line: p.line, col: p.col, length: p.length });
     }
   }
