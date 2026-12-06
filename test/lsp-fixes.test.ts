@@ -267,6 +267,12 @@ describe('documents that are not on disk', () => {
     assert.equal(d, false);
     const r = await w.session.handle({ jsonrpc: '2.0', id: 91, method: 'textDocument/references', params: { textDocument: { uri: untitled }, position: { line: 2, character: 7 } } });
     assert.equal(r, false);
+    // a name that is taken, said of a document that is not on disk
+    await w.session.handle({ jsonrpc: '2.0', method: 'textDocument/didOpen', params: { textDocument: { uri: 'untitled:Untitled-2', languageId: 'trebol', version: 1, text: 'Trebol []\nfoo: 7\nbar: 3\nprint foo\n' } } });
+    await w.settled();
+    const clash = await w.session.handle({ jsonrpc: '2.0', id: 92, method: 'textDocument/rename', params: { textDocument: { uri: 'untitled:Untitled-2' }, position: { line: 1, character: 0 }, newName: 'bar' } });
+    assert.equal(clash, false);
+    assert.match(w.sent.find(m => m.id === 92).error.message, /already defined in untitled:Untitled-2/);
     // a saved file that a word is looked up from, with the unsaved one open, still works
     await w.open('helper.trb');
     const there = await w.definition('helper.trb', 1, 0);

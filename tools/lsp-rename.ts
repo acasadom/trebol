@@ -14,7 +14,7 @@ const chainOf = (a: Analysis, owner: string): string[] => {
   return chain;
 };
 
-const named = (uri: string): string => basename(fileURLToPath(uri));
+const named = (uri: string): string => (uri.startsWith('file:') ? basename(fileURLToPath(uri)) : uri);
 
 /** Why `newName` cannot replace the name of `target` at `places`, or null when it can. Another function's
  * parameter of that name is no clash; a use of a word of the library of that name is, because the renamed
