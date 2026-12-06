@@ -123,7 +123,7 @@ function client() {
 
 describe('the language server', () => {
   const dir = mkdtempSync(join(tmpdir(), 'trebol-lsp-'));
-  writeFileSync(join(dir, 'parts.trb'), 'Trebol []\nmarkup: 1.3\n');
+  writeFileSync(join(dir, 'parts.trb'), 'Trebol [exports: [markup]]\nmarkup: 1.3\n');
   const uri = pathToFileURL(join(dir, 'main.trb')).href;
 
   test('open, diagnose, symbols, definition (also in an import), hover, completion, shutdown', async t => {
@@ -200,7 +200,7 @@ describe('the language server', () => {
     const c = client();
     t.after(() => c.kill());
     const root = mkdtempSync(join(tmpdir(), 'trebol-lsp-ws-'));
-    writeFileSync(join(root, 'parts.trb'), 'Trebol []\nmarkup: 1.3\nvat: func [x] [x * markup]\n');
+    writeFileSync(join(root, 'parts.trb'), 'Trebol [exports: [markup]]\nmarkup: 1.3\nvat: func [x] [x * markup]\n');
     writeFileSync(join(root, 'other.trb'), 'Trebol []\nimport %parts.trb\nprint markup + 1\n');
     writeFileSync(join(root, 'alone.trb'), 'Trebol []\nmarkup: 5\nprint markup\n');
     const mainText = 'Trebol []\nimport %parts.trb\nprint markup\nget-it: func [x] [print x :markup]\nloop-it: function [x] [foreach markup [1] [print markup]]\n';
@@ -214,9 +214,9 @@ describe('the language server', () => {
     const where = (r: any[]) => r.map(x => `${x.uri.split('/').pop()}:${x.range.start.line}:${x.range.start.character}`).sort();
 
     const refs = await c.request('textDocument/references', { ...at(2, 8), context: { includeDeclaration: true } });
-    assert.deepEqual(where(refs), ['main.trb:2:6', `main.trb:3:${col(3)}`, 'other.trb:2:6', 'parts.trb:1:0', 'parts.trb:2:19']);
+    assert.deepEqual(where(refs), ['main.trb:2:6', `main.trb:3:${col(3)}`, 'other.trb:2:6', 'parts.trb:0:18', 'parts.trb:1:0', 'parts.trb:2:19']);
     const uses = await c.request('textDocument/references', { ...at(2, 8), context: { includeDeclaration: false } });
-    assert.equal(uses.length, 4);
+    assert.equal(uses.length, 5);
 
     // a word the loop defines is its own: not the one of parts.trb
     const loopRefs = await c.request('textDocument/references', { ...at(4, col(4) + 2), context: { includeDeclaration: true } });
@@ -229,7 +229,7 @@ describe('the language server', () => {
     const files = Object.keys(edit.changes).map(u => u.split('/').pop()).sort();
     assert.deepEqual(files, ['main.trb', 'other.trb', 'parts.trb']);
     assert.ok(Object.values(edit.changes).flat().every((e: any) => e.newText === 'rate'));
-    assert.equal((Object.values(edit.changes).flat() as any[]).length, 5);
+    assert.equal((Object.values(edit.changes).flat() as any[]).length, 6);
     assert.equal(await c.request('textDocument/rename', { ...at(2, 2), newName: 'rate' }), undefined);
     assert.equal(await c.request('textDocument/rename', { ...at(2, 8), newName: 'not a word' }), undefined);
   });

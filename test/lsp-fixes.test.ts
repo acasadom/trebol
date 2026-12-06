@@ -87,14 +87,14 @@ describe('case', () => {
 
   test('across files, and a parameter of any spelling', async () => {
     const w = workspace({
-      'lib.trb': 'Trebol []\nRate: 21\n',
+      'lib.trb': 'Trebol [exports: [rate]]\nRate: 21\n',
       'main.trb': 'Trebol []\nimport %lib.trb\nprint rate\nf: func [Item] [print item]\n',
     });
     await w.start();
     await w.open('lib.trb');
     await w.open('main.trb');
     assert.deepEqual(w.diagnostics('main.trb'), []);
-    assert.deepEqual(edits(await w.rename('lib.trb', 1, 0, 'vat')), ['lib.trb:1:0', 'main.trb:2:6']);
+    assert.deepEqual(edits(await w.rename('lib.trb', 1, 0, 'vat')), ['lib.trb:0:18', 'lib.trb:1:0', 'main.trb:2:6']);
     assert.deepEqual(edits(await w.rename('main.trb', 3, 23, 'x')), ['main.trb:3:22', 'main.trb:3:9']);
   });
 });
@@ -104,7 +104,7 @@ describe('a name that is taken', () => {
 
   test('renaming onto a word of the file, or of a file that sees it, is refused', async () => {
     const w = workspace({
-      'lib.trb': 'Trebol []\nrate: 21\nvat: 10\n',
+      'lib.trb': 'Trebol [exports: [rate vat]]\nrate: 21\nvat: 10\n',
       'main.trb': 'Trebol []\nimport %lib.trb\nbar: 1\nprint rate + bar\n',
     });
     await w.start();
@@ -114,7 +114,7 @@ describe('a name that is taken', () => {
     // `bar` is only in main.trb, which sees lib.trb: a new `bar` there would merge with it
     assert.match(refused(await w.rename('lib.trb', 1, 0, 'bar'))!, /already defined in main\.trb/);
     assert.match(refused(await w.rename('lib.trb', 1, 0, 'vat'))!, /already defined in lib\.trb/);
-    assert.deepEqual(edits(await w.rename('lib.trb', 1, 0, 'free')), ['lib.trb:1:0', 'main.trb:3:6']);
+    assert.deepEqual(edits(await w.rename('lib.trb', 1, 0, 'free')), ['lib.trb:0:18', 'lib.trb:1:0', 'main.trb:3:6']);
   });
 
   test('a parameter of another function with that name is no clash; one of the same function is', async () => {
@@ -134,5 +134,29 @@ describe('a name that is taken', () => {
     await w.open('a.trb');
     assert.match(refused(await w.rename('a.trb', 1, 0, 'print'))!, /word of the library/);
     assert.equal(refused(await w.rename('a.trb', 1, 0, 'mold')), undefined);
+  });
+});
+
+describe('what an import brings', () => {
+  const lib = 'Trebol [exports: [pub]]\npub: 1\nsecret: 2\nexport marked: 3\nexport [a-b]\na-b: 4\n';
+
+  test('only the exports are words of the importer; the rest are fields', async () => {
+    const w = workspace({ 'lib.trb': lib, 'main.trb': 'Trebol []\nimport %lib.trb\nprint pub + marked + a-b\nprint secret\nprint m: import %lib.trb\n' });
+    await w.start();
+    await w.open('lib.trb');
+    await w.open('main.trb');
+    const d = w.diagnostics('main.trb');
+    assert.equal(d.length, 1);
+    assert.match(d[0].message, /^secret has no value/);
+    assert.equal(d[0].range.start.line, 3);
+  });
+
+  test('renaming a word that is not exported leaves the importer alone', async () => {
+    const w = workspace({ 'lib.trb': lib, 'main.trb': 'Trebol []\nimport %lib.trb\nsecret: 9\nprint secret\n' });
+    await w.start();
+    await w.open('lib.trb');
+    await w.open('main.trb');
+    assert.deepEqual(edits(await w.rename('lib.trb', 2, 0, 'hidden')), ['lib.trb:2:0']);
+    assert.deepEqual(edits(await w.rename('lib.trb', 1, 0, 'shown')), ['lib.trb:0:18', 'lib.trb:1:0']);
   });
 });

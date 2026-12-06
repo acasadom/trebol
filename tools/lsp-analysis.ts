@@ -51,6 +51,9 @@ export interface Analysis {
   readonly imports: string[];
   /** For a function defined inside another one: the one it is inside. A word is looked up in each in turn. */
   readonly inside: Readonly<Record<string, string>>;
+  /** The words an `import` of this file brings to the importer: those of `exports:` in the header and those marked with `export`.
+   * The other words of the file stay in it (they are only reachable as fields: `m/word`). */
+  readonly exports: string[];
   /** The files named by `do %file`: they run in this file's words, so each sees the words of the other. */
   readonly runs: string[];
   /** For a screen test: the file of the app it tests (`app: %file` in its header), '' for none, or null when the
@@ -86,7 +89,7 @@ function lineTable(src: string): { starts: number[]; lines: string[][] } {
 /** `isCall` says whether a word is a function of the library: a block right after one is its argument (data),
  * not a branch that runs. Without it every block after a word that is not a control word is data too. */
 export function analyze(src: string, isCall: (name: string) => boolean = () => false): Analysis {
-  const empty = (line: number, col: number, message: string): Analysis => ({ error: { line, col, message }, defs: [], refs: [], fields: [], imports: [], runs: [], inside: {}, app: null, program: false });
+  const empty = (line: number, col: number, message: string): Analysis => ({ error: { line, col, message }, defs: [], refs: [], fields: [], imports: [], exports: [], runs: [], inside: {}, app: null, program: false });
   let program: BlockCell;
   let spans: BlockCell;
   try {
@@ -252,7 +255,20 @@ export function analyze(src: string, isCall: (name: string) => boolean = () => f
     if (v !== undefined && v.t === K.File) app = mold(v).replace(/^%/, '');
     else if (v !== undefined && (v.t === K.None || (v.t === K.Word && spell(v.sym) === 'none'))) app = '';
   }
-  return { error: null, defs, refs, fields, imports, runs, inside, app, program: first !== undefined && first.t === K.Word && spell(first.sym).toLowerCase() === 'trebol' };
+  const exports: string[] = [];
+  if (head !== undefined && head.t === K.Block) {
+    const at = head.s.data.findIndex(c => c.t === K.SetWord && spell(c.sym).toLowerCase() === 'exports');
+    const list = at >= 0 ? head.s.data[at + 1] : undefined;
+    if (list !== undefined && list.t === K.Block) for (const w of list.s.data) if (w.t === K.Word) exports.push(spell(w.sym));
+  }
+  const top = program.s.data;
+  top.forEach((c, i) => {
+    if (c.t !== K.Word || spell(c.sym).toLowerCase() !== 'export') return;
+    const next = top[i + 1];
+    if (next !== undefined && next.t === K.SetWord) exports.push(spell(next.sym));
+    else if (next !== undefined && next.t === K.Block) for (const w of next.s.data) if (w.t === K.Word) exports.push(spell(w.sym));
+  });
+  return { error: null, defs, refs, fields, imports, exports, runs, inside, app, program: first !== undefined && first.t === K.Word && spell(first.sym).toLowerCase() === 'trebol' };
 }
 
 /** Words are the same when only their case differs, as the interpreter reads them: `Foo` and `foo`. */
