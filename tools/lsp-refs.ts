@@ -62,6 +62,18 @@ export async function findDef(files: Files, uri: string, a: Analysis, name: stri
   return null;
 }
 
+/** What a word of a file means: for the field of a path (`rate` of `m/rate`) the top-level word of the file that `m`
+ * holds, when `m: import %file`; otherwise the definition the word names where it stands. */
+export async function resolveWord(files: Files, uri: string, a: Analysis, w: { name: string; owner: string; via?: string }): Promise<Found | null> {
+  if (w.via === undefined) return findDef(files, uri, a, w.name, w.owner);
+  const holder = definitionOf(a, w.via, w.owner);
+  if (holder === null || holder.module === undefined) return null;
+  const target = importUri(uri, holder.module);
+  const there = await files.analysisOf(target);
+  const d = there === null ? null : there.defs.find(x => x.name === w.name && x.owner === '');
+  return d === undefined || d === null ? null : { uri: target, def: d };
+}
+
 const sameDef = (x: Found | null, y: Found | null): boolean =>
   x === null || y === null ? x === y : x.uri === y.uri && x.def.line === y.def.line && x.def.col === y.def.col;
 
@@ -70,14 +82,15 @@ const sameDef = (x: Found | null, y: Found | null): boolean =>
 export async function referencesAt(files: Files, uri: string, a: Analysis, line: number, col: number): Promise<{ name: string; target: Found | null; places: Where[] } | null> {
   const w = wordAt(a, line, col);
   if (w === null) return null;
-  const target = await findDef(files, uri, a, w.name, w.owner);
+  const target = await resolveWord(files, uri, a, w);
   const places = new Map<string, Where>();
   for (const file of new Set([uri, ...(await files.all())])) {
     const b = file === uri ? a : await files.analysisOf(file);
     if (b === null) continue;
-    for (const p of [...b.defs, ...b.refs]) {
+    const fields = b.fields.map(f => ({ ...f, via: f.head }));
+    for (const p of [...b.defs, ...b.refs, ...fields]) {
       if (p.name !== w.name) continue;
-      if (!sameDef(await findDef(files, file, b, p.name, p.owner), target)) continue;
+      if (!sameDef(await resolveWord(files, file, b, { name: p.name, owner: p.owner, ...('via' in p ? { via: p.via } : {}) }), target)) continue;
       places.set(`${file}:${p.line}:${p.col}`, { uri: file, line: p.line, col: p.col, length: p.length });
     }
   }

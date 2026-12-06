@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { K, ctxFind, intern, spell, mold, text, type Ctx, type Cell, type OpaqueCell, type FuncDef, type NativeDef } from '../src/core/index.ts';
 import { startHost, startUi, runSource, TEST_SOURCE } from '../src/host/index.ts';
 import { analyze, wordAt, type Analysis, type Def } from './lsp-analysis.ts';
-import { findDef, referencesAt, isWordName, type Files } from './lsp-refs.ts';
+import { findDef, resolveWord, referencesAt, isWordName, type Files } from './lsp-refs.ts';
 
 export interface Message {
   readonly jsonrpc: '2.0';
@@ -217,7 +217,7 @@ export class LspSession implements Files {
     if (a === undefined) return null;
     const w = wordAt(a, pos.line, pos.character);
     if (w === null) return null;
-    const found = await findDef(this, uri, a, w.name, w.owner);
+    const found = await resolveWord(this, uri, a, w);
     return found === null ? null : { uri: found.uri, range: rangeOf(found.def) };
   }
 
@@ -277,7 +277,7 @@ export class LspSession implements Files {
     if (a === undefined) return null;
     const w = wordAt(a, pos.line, pos.character);
     if (w === null) return null;
-    const own = await findDef(this, uri, a, w.name, w.owner);
+    const own = await resolveWord(this, uri, a, w);
     let md: string | null = own === null ? null : describeDef(own.def);
     if (own === null) {
       const lib = await this.library();
