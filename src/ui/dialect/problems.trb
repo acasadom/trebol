@@ -62,13 +62,28 @@ block-before: function [top [block!] at [integer!] name [word!] /local v n] [
 ; that word to a block before the view: dialogs: [...]. Only the parens of the block compose reads are spliced,
 ; those of the blocks inside it too with compose/deep. Any other paren is a value check cannot know.
 ; compose/only puts the block in as one item: it is a layout only after the word of a container, as the
-; faces of a panel are; after any other word it is data (a menu list).
+; faces of a panel are; after any other word it is data (a menu list). The word of the container may stand
+; further back, with the words and values it takes between: dialog "Details" width large (rows).
 holders: [view column row form panel grid scroll split dialog toolbar desktop device]
+holds-layout?: function [p [block!] /local w] [
+    p: back p
+    while [not head? p] [
+        w: first p
+        if any [block? w  paren? w  set-word? w] [return false]
+        if word? w [
+            if find holders w [return true]
+            if select styles w [return false]
+        ]
+        p: back p
+    ]
+    if all [head? p  word? first p  find holders first p] [return true]
+    false
+]
 spliced: function [b [block!] top [block!] at [integer!] deep? [logic!] only? [logic!] /local p w v found] [
     found: copy []
     parse b [any [
         p: set w paren! (
-            if all [1 = length? w  word? first w  any [not only?  all [(index? p) > 1  word? pick head p (index? p) - 1  find holders pick head p (index? p) - 1]]] [
+            if all [1 = length? w  word? first w  any [not only?  holds-layout? p]] [
                 v: block-before top at first w
                 if v [append/only found v]
             ]

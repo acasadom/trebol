@@ -245,17 +245,21 @@ test('check lays out a spliced block only where compose splices it, and as the w
   };
   // nested blocks are not spliced by compose, but are by compose/deep
   assert.deepEqual(await run(`rows: ${bad}\nview compose [button "Go" [(rows)]]`), ['No problems.']);
-  assert.equal((await run(`rows: ${bad}\nview compose/deep [button "Go" [(rows)]]`)).length, 1);
+  assert.match((await run(`rows: ${bad}\nview compose/deep [button "Go" [(rows)]]`))[0]!, /size/);
   // the value at the view counts: none before it, or a block that comes after it, is nothing to lay out
   assert.deepEqual(await run(`rows: ${bad}\nrows: none\nview compose [button "Go" (rows)]`), ['No problems.']);
   assert.deepEqual(await run(`rows: none\nview compose [button "Go" (rows)]\nrows: ${bad}`), ['No problems.']);
-  assert.equal((await run(`rows: [button "x"]\nrows: ${bad}\nview compose [button "Go" (rows)]`)).length, 1);
+  assert.match((await run(`rows: [button "x"]\nrows: ${bad}\nview compose [button "Go" (rows)]`))[0]!, /size/);
   // a view inside a function may run after any assignment: check does not guess
   assert.deepEqual(await run(`rows: ${bad}\nshow: does [view compose [button "Go" (rows)]]`), ['No problems.']);
   // compose/only puts a block in as one value: a menu list is data, no layout
   assert.deepEqual(await run(`looks: ["Light" light "Dark" dark]\nview compose/only [button "Mode" menu (looks)]`), ['No problems.']);
   // ... but the faces of a container are one: what a panel is given is laid out
-  assert.equal((await run(`rows: ${bad}\nview compose/only [panel (rows)]`)).length, 1);
+  assert.match((await run(`rows: ${bad}\nview compose/only [panel (rows)]`))[0]!, /size/);
+  // ... also when the container takes words and values before the paren
+  assert.match((await run(`rows: ${bad}\nview compose/only [dialog "Details" width large (rows)]`))[0]!, /size/);
+  assert.match((await run(`rows: [buton "Oops"]\nview compose/only [dialog "Details" width large (rows)]`))[0]!, /buton/);
+  assert.deepEqual(await run(`looks: ["Light" light]\nview compose/only [panel [button "Mode" menu (looks)]]`), ['No problems.']);
 });
 
 test('size is no word of any face: the problem says how to write a size', async () => {
