@@ -14,7 +14,7 @@ const chainOf = (a: Analysis, owner: string): string[] => {
   return chain;
 };
 
-const named = (uri: string): string => basename(fileURLToPath(uri));
+const named = (uri: string): string => (uri.startsWith('file:') ? basename(fileURLToPath(uri)) : uri);
 
 /** Why `newName` cannot replace the name of `target` at `places`, or null when it can. Another function's
  * parameter of that name is no clash; a use of a word of the library of that name is, because the renamed
@@ -36,13 +36,20 @@ export async function renameClash(files: Files, name: string, target: Found, pla
     }
   }
   // a use of the old word inside a function that has its own word of the new name would read that one
+  // (each file is indexed once: a use is found by its place, a word of the new name by its function)
+  const index = new Map<string, { at: Map<string, Analysis['refs'][number]>; owners: Set<string> }>();
+  for (const [file, b] of seen) {
+    const at = new Map<string, Analysis['refs'][number]>();
+    for (const r of b.refs) if (!at.has(`${r.line}:${r.col}`)) at.set(`${r.line}:${r.col}`, r); // the first of two at one place, as a search finds it
+    index.set(file, { at, owners: new Set(b.defs.filter(d => sameWord(d.name, newName)).map(d => d.owner)) });
+  }
   for (const w of places) {
     const b = seen.get(w.uri);
-    const use = b?.refs.find(r => r.line === w.line && r.col === w.col);
+    const use = index.get(w.uri)?.at.get(`${w.line}:${w.col}`);
     if (b === undefined || use === undefined) continue;
     for (const o of chainOf(b, use.owner)) {
       if (o === scope) break;
-      if (b.defs.some(d => sameWord(d.name, newName) && d.owner === o)) return `"${newName}" is a word of a function that uses "${name}" in ${named(w.uri)}, so the use would read it.`;
+      if (index.get(w.uri)!.owners.has(o)) return `"${newName}" is a word of a function that uses "${name}" in ${named(w.uri)}, so the use would read it.`;
     }
   }
   for (const [file, b] of seen) {

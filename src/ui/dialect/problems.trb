@@ -58,22 +58,44 @@ block-before: function [top [block!] at [integer!] name [word!] /local v n] [
     v
 ]
 
-; The blocks of faces that a view compose [...] splices in by a word, (dialogs), when the program sets
-; that word to a block before the view: dialogs: [...]. Only the parens of the block compose reads are spliced,
-; those of the blocks inside it too with compose/deep. Any other paren is a value check cannot know.
-spliced: function [b [block!] top [block!] at [integer!] deep? [logic!] /local w v found] [
-    found: copy []
-    parse b [any [
-        set w paren! (
-            if all [1 = length? w  word? first w] [
-                v: block-before top at first w
-                if v [append/only found v]
+; What compose makes of a block, as far as check can tell: a paren that stands for a word the program sets to a
+; block before the view (dialogs: [...], then (dialogs)) is put in as compose puts it in, the items of the block, or
+; the block itself with /only, and then layout reads the result as it reads any block. Parens of the blocks
+; inside are read too with /deep. Any other paren is a value check cannot know, and stays a paren it takes on trust.
+; A paren of a known word that compose does not read (a block inside, with no /deep) stays in the layout, where
+; running it is an error: it is marked (dialogs #compose-leftover), so layout says so.
+; A block as compose puts it in: its items without the places they were written at, since it is the view that
+; has them, not the lines where the block was set. The blocks inside it too.
+plain-block: function [b [block!] /local out] [
+    out: copy []
+    foreach x b [append/only out either block? :x [plain-block x] [:x]]
+    out
+]
+
+composed: function [b [block!] top [block!] at [integer!] deep? [logic!] only? [logic!] /local known walk] [
+    known: function [w] [
+        all [paren? :w  1 = length? w  word? first w  block-before top at first w]
+    ]
+    ; in place, on a copy: what is not changed keeps the place it was written at
+    walk: function [blk [block!] read? [logic!] /local x v] [
+        while [not tail? blk] [
+            x: first blk
+            case [
+                all [paren? :x  v: known x] [
+                    case [
+                        not read? [append x #compose-leftover  blk: next blk]
+                        only? [change/only blk plain-block v  blk: next blk]
+                        true [change/part blk plain-block v 1  blk: skip blk length? v]
+                    ]
+                ]
+                block? :x [walk x deep?  blk: next blk]
+                true [blk: next blk]
             ]
-        )
-        | set v block! (if deep? [append found spliced v top at deep?])
-        | skip
-    ]]
-    found
+        ]
+    ]
+    b: copy/deep b
+    walk b true
+    b
 ]
 
 ; It lays out each block after view or layout (styles of stylize first), and the
@@ -91,12 +113,12 @@ ui-check: function [
         parse code [any [
             p: ['view | 'layout | 'stylize | path! if (find [view layout] first first p)]
             ; view compose [...]: its parens stand for values check cannot know
-            (compose?: false  deep?: false)
-            opt [['compose | path! if ('compose = first first next p)] (compose?: true  deep?: to logic! all [path? first next p  find first next p 'deep])]
+            (compose?: false  deep?: false  only?: false)
+            opt [['compose | path! if ('compose = first first next p)] (compose?: true  only?: to logic! all [path? first next p  find first next p 'only]  deep?: to logic! all [path? first next p  find first next p 'deep])]
             set b block! (
                 append/only blocks reduce [first p b]
                 ; only a view of the top level: one inside a function may run after any assignment
-                if all [compose? same? code program] [foreach s spliced b program (index? p) - 1 deep? [append/only blocks reduce [first p s]]]
+                if all [compose? same? code program] [append/only blocks reduce [first p composed b program (index? p) - 1 deep? only? p]]
                 ; stylize [view: view [...]] defines a style: its blocks are no layouts
                 unless 'stylize = first p [walk b]
             )
@@ -151,7 +173,19 @@ ui-check: function [
     foreach p blocks [
         unless find [stylize machine rule fragment] first p [
             ; the faces of screens and of a row of rows are read with the view, as the app shows them later
+            n: length? ui-checking
             attempt-at next p [layout second p]
+            ; what compose put in was made at run time: a problem there is said at the nearest item before it that
+            ; was written, or else at the view
+            if 3 = length? p [
+                i: n + 1
+                while [i < length? ui-checking] [
+                    q: pick ui-checking i
+                    while [all [not head? q  not loaded-at q]] [q: back q]
+                    poke ui-checking i either loaded-at q [q] [third p]
+                    i: i + 2
+                ]
+            ]
         ]
     ]
     ; a screen or rows laid out twice (rows with min) gives its problems twice

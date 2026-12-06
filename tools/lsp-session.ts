@@ -209,9 +209,20 @@ export class LspSession implements Files {
       } else if (a.program) {
         const lib = await this.library();
         const tests = uri.endsWith('.test.trb') ? await this.tests() : new Set<string>();
+        // a word is looked up once for each function it stands in, however many times it is written there
+        const found = new Map<string, boolean>();
+        const defined = async (name: string, owner: string): Promise<boolean> => {
+          const key = `${owner}\0${name}`;
+          let f = found.get(key);
+          if (f === undefined) {
+            f = await findDef(this, uri, a, name, owner) !== null;
+            found.set(key, f);
+          }
+          return f;
+        };
         for (const r of a.refs) {
           if (generation !== this.diagGeneration) return;
-          if (!r.code || ctxFind(lib, intern(r.name)) >= 0 || tests.has(r.name) || await findDef(this, uri, a, r.name, r.owner) !== null) continue;
+          if (!r.code || ctxFind(lib, intern(r.name)) >= 0 || tests.has(r.name) || await defined(r.name, r.owner)) continue;
           diagnostics.push({ range: rangeOf(r), severity: SEVERITY_WARNING, source: 'trebol', message: `${r.name} has no value here: nothing in the library or this file's imports defines it.` });
         }
       }
@@ -331,6 +342,7 @@ export class LspSession implements Files {
   async analysisOf(uri: string): Promise<Analysis | null> {
     const open = this.docs.get(uri);
     if (open !== undefined) return open.a;
+    if (!uri.startsWith('file:')) return null;
     let read = this.disk.get(uri);
     if (read === undefined) {
       read = readFile(fileURLToPath(uri), 'utf8').then(text => this.read(text), () => null);

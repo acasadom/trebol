@@ -71,7 +71,7 @@ const CONTROL = new Set(['if', 'unless', 'either', 'while', 'until', 'loop', 're
 const LOOPS = new Set(['foreach', 'remove-each', 'map-each', 'repeat', 'for', 'forskip']);
 
 /** Splits the text into lines of code points, to turn the lexer's 1-based indexes into line and column. */
-function lineTable(src: string): { starts: number[]; lines: string[][] } {
+function lineTable(src: string): { points: string[]; starts: number[]; lines: string[][] } {
   const points = [...src];
   const starts = [0];
   const lines: string[][] = [[]];
@@ -83,7 +83,51 @@ function lineTable(src: string): { starts: number[]; lines: string[][] } {
       lines[lines.length - 1]!.push(c);
     }
   });
-  return { starts, lines };
+  return { points, starts, lines };
+}
+
+/** Splits the text of a path at its slashes, but not at those inside a string, a paren or a block: `items/(length? "a/b")/:key`. */
+function pathSegments(text: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let quote: '"' | '}' | null = null;
+  let braces = 0;
+  let from = 0;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]!;
+    if (quote === '"') {
+      if (ch === '^') i++;
+      else if (ch === '"') quote = null;
+    } else if (quote === '}') {
+      if (ch === '^') i++;
+      else if (ch === '{') braces++;
+      else if (ch === '}' && --braces === 0) quote = null;
+    } else if (ch === '"') quote = '"';
+    else if (ch === '<' && /[A-Za-z/!?]/.test(text[i + 1] ?? '')) {
+      // a tag, as the lexer reads one: to the > that is not inside a quote of its own
+      let q: string | null = null;
+      for (i++; i < text.length; i++) {
+        const c = text[i]!;
+        if (q !== null) {
+          if (c === q) q = null;
+        } else if (c === '"' || c === "'") q = c;
+        else if (c === '>') break;
+      }
+    } else if (ch === ';') {
+      // a comment runs to the end of the line, whatever it holds
+      while (i + 1 < text.length && text[i + 1] !== '\n') i++;
+    } else if (ch === '{') {
+      quote = '}';
+      braces = 1;
+    } else if (ch === '(' || ch === '[') depth++;
+    else if (ch === ')' || ch === ']') depth--;
+    else if (ch === '/' && depth === 0) {
+      out.push(text.slice(from, i));
+      from = i + 1;
+    }
+  }
+  out.push(text.slice(from));
+  return out;
 }
 
 /** `isCall` says whether a word is a function of the library: a block right after one is its argument (data),
@@ -99,7 +143,7 @@ export function analyze(src: string, isCall: (name: string) => boolean = () => f
     if (e instanceof LoadError) return empty(e.line - 1, Math.max(0, e.col - 1), e.message.replace(/^\d+:\d+: /, ''));
     throw e;
   }
-  const { starts, lines } = lineTable(src);
+  const { points, starts, lines } = lineTable(src);
   const defs: Def[] = [];
   const refs: Ref[] = [];
   const fields: Field[] = [];
@@ -107,15 +151,37 @@ export function analyze(src: string, isCall: (name: string) => boolean = () => f
   const runs: string[] = [];
   const inside: Record<string, string> = {};
 
+  const rowText: string[] = [];
+  const textOf = (line: number): string => (rowText[line] ??= lines[line]!.join(''));
   const placeOf = (span: Cell | undefined): Place | null => {
     if (span === undefined || span.t !== K.Pair) return null;
-    const at = span.x - 1;
-    let line = starts.length - 1;
-    while (starts[line]! > at) line--;
+    return placeAt(span.x - 1, span.y);
+  };
+  /** The place of `length` code points that start at the code point `at` of the text. */
+  const utf16Of: number[][] = [];
+  const placeAt = (at: number, length: number): Place => {
+    // the last line that starts at or before the place
+    let lo = 0;
+    let hi = starts.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (starts[mid]! <= at) lo = mid;
+      else hi = mid - 1;
+    }
+    const line = lo;
     const col = at - starts[line]!;
     const row = lines[line]!;
-    const utf16 = (from: number, to: number): number => row.slice(from, to).join('').length;
-    return { line, col: utf16(0, col), length: utf16(col, col + span.y) };
+    // a line without a code point of two UTF-16 units counts the same in both: no need to measure it for each word
+    if (textOf(line).length === row.length) return { line, col, length };
+    // a line with such a point is measured once: the UTF-16 index of each of its code points
+    let up = utf16Of[line];
+    if (up === undefined) {
+      up = [0];
+      for (const c of row) up.push(up[up.length - 1]! + c.length);
+      utf16Of[line] = up;
+    }
+    const to = Math.min(col + length, row.length);
+    return { line, col: up[col]!, length: up[to]! - up[col]! };
   };
 
   /** The spans of a series: for a block value the first is its own and the rest are its values'. */
@@ -188,6 +254,27 @@ export function analyze(src: string, isCall: (name: string) => boolean = () => f
     const field = (c as BlockCell).s.data[1];
     if (field !== undefined && field.t === K.Word) {
       fields.push({ line: at.line, col: at.col + shift + length + 1, length: spell(field.sym).length, name: spell(field.sym), head: name, owner });
+    }
+    // `items/:key`: a get-word in a path is a use of the word, read where the path is. Its place is found in the
+    // text of the path, because a segment is not always written as its value is (`01` is 1).
+    const data = (c as BlockCell).s.data;
+    // only a path with a get-word needs its text, so the line is put together for those and once
+    if (!data.some((e, k) => k > 0 && e.t === K.GetWord)) return;
+    // the text of the path as written, which may run over several lines (a paren with a line break in it)
+    const from = s.x - 1 + shift;
+    const text = points.slice(from, s.x - 1 + s.y).join('');
+    const written = pathSegments(text);
+    if (written.length === data.length) {
+      let offset = 0;
+      for (let k = 0; k < data.length; k++) {
+        const seg = written[k]!;
+        const e = data[k]!;
+        if (k > 0 && e.t === K.GetWord && seg === ':' + spell(e.sym)) {
+          const place = placeAt(from + [...text.slice(0, offset)].length + 1, [...seg].length - 1);
+          refs.push({ ...place, name: spell(e.sym), owner, code });
+        }
+        offset += seg.length + 1;
+      }
     }
   };
 

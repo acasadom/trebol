@@ -23,8 +23,10 @@ export interface Where extends Place {
   readonly uri: string;
 }
 
-/** The file an `import %file` names, as a uri. */
-export const importUri = (from: string, rel: string): string => pathToFileURL(resolve(dirname(fileURLToPath(from)), rel)).href;
+/** The file a path names from a file. A document that is not on disk (an unsaved one) has no folder: what it names is
+ * a place no file lives at, so nothing is found there. */
+export const importUri = (from: string, rel: string): string =>
+  from.startsWith('file:') ? pathToFileURL(resolve(dirname(fileURLToPath(from)), rel)).href : `${from}#${rel}`;
 
 /** The definition a word means in a file: its own, or one in the files it imports (and theirs). A file that
  * runs another with `do` shares its words with it, so the words of each are the other's too. */

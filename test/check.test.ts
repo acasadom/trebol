@@ -57,13 +57,13 @@ test('a face compose puts in ends at the next style, and what follows it is read
 x: [text "a"]
 show-it: does [b/pane: layout/only compose/deep [form [(x) submit "Ok" [print 1]]]]
 view [global b: column [] button "x" [show-it]]
-view compose [column [(x) [print 1] button "Ok" [print 1]]]
-view compose [column [(x) red submitt "Ok"]]
+view compose/deep [column [(made) [print 1] button "Ok" [print 1]]]
+view compose/deep [column [(made) red submitt "Ok"]]
 `);
   const { clean, lines } = await checked([file]);
   assert.equal(clean, false);
   assert.deepEqual(lines.map(l => l.slice(dir.length + 1)), [
-    'app.trb:6:31  submitt is not a style; did you mean submit?',
+    'app.trb:6:39  submitt is not a style; did you mean submit?',
   ]);
 });
 
@@ -219,8 +219,12 @@ view compose [
 `);
   const { clean, lines } = await checked([file]);
   assert.equal(clean, false);
-  // reported once; the paren in panel [...] is no splice without compose/deep
-  assert.deepEqual(lines.map(l => l.slice(dir.length + 1)), ['app.trb:3:38  size is not a word of dialog; write the size alone (large) or width large']);
+  // reported at the view, where compose puts the block in; the paren in panel [...] is no splice without
+  // compose/deep, it stays in the layout, and running it is an error
+  assert.deepEqual(lines.map(l => l.slice(dir.length + 1)), [
+    'app.trb:7:19   size is not a word of dialog; write the size alone (large) or width large',
+    'app.trb:12:12  compose does not read (dialogs) inside a block without /deep',
+  ]);
 });
 
 test('a block spliced by a word that is right is no problem', async () => {
@@ -245,13 +249,30 @@ test('check lays out a spliced block only where compose splices it, and as the w
   };
   // nested blocks are not spliced by compose, but are by compose/deep
   assert.deepEqual(await run(`rows: ${bad}\nview compose [button "Go" [(rows)]]`), ['No problems.']);
-  assert.equal((await run(`rows: ${bad}\nview compose/deep [button "Go" [(rows)]]`)).length, 1);
+  assert.match((await run(`rows: ${bad}\nview compose/deep [panel [(rows)]]`))[0]!, /size/);
+  // ... but the block of a button is its action, whatever the paren holds: [payload 123] is no layout
+  assert.deepEqual(await run(`rows: [payload 123]\nview compose/deep/only [button "Go" [(rows)]]`), ['No problems.']);
+  assert.deepEqual(await run(`rows: ${bad}\nview compose/deep [button "Go" [(rows)]]`), ['No problems.']);
   // the value at the view counts: none before it, or a block that comes after it, is nothing to lay out
   assert.deepEqual(await run(`rows: ${bad}\nrows: none\nview compose [button "Go" (rows)]`), ['No problems.']);
   assert.deepEqual(await run(`rows: none\nview compose [button "Go" (rows)]\nrows: ${bad}`), ['No problems.']);
-  assert.equal((await run(`rows: [button "x"]\nrows: ${bad}\nview compose [button "Go" (rows)]`)).length, 1);
+  assert.match((await run(`rows: [button "x"]\nrows: ${bad}\nview compose [button "Go" (rows)]`))[0]!, /size/);
   // a view inside a function may run after any assignment: check does not guess
   assert.deepEqual(await run(`rows: ${bad}\nshow: does [view compose [button "Go" (rows)]]`), ['No problems.']);
+  // compose/only puts a block in as one value: a menu list is data, no layout
+  assert.deepEqual(await run(`looks: ["Light" light "Dark" dark]\nview compose/only [button "Mode" menu (looks)]`), ['No problems.']);
+  // ... but the faces of a container are one: what a panel is given is laid out
+  assert.match((await run(`rows: ${bad}\nview compose/only [panel (rows)]`))[0]!, /size/);
+  // ... also when the container takes words and values before the paren
+  assert.match((await run(`rows: ${bad}\nview compose/only [dialog "Details" width large (rows)]`))[0]!, /size/);
+  assert.match((await run(`rows: [buton "Oops"]\nview compose/only [dialog "Details" width large (rows)]`))[0]!, /buton/);
+  assert.deepEqual(await run(`looks: ["Light" light]\nview compose/deep/only [panel [button "Mode" menu (looks)]]`), ['No problems.']);
+  // without /deep the paren stays in the panel, and running it is an error
+  assert.match((await run(`looks: ["Light" light]\nview compose/only [panel [button "Mode" menu (looks)]]`))[0]!, /menu takes a block/);
+  // ... also a container the program makes from another
+  assert.match((await run(`rows: [buton "Oops"]\nstylize [my-panel: panel []]\nview compose/only [my-panel (rows)]`))[0]!, /buton/);
+  // ... and the first item of the block is a face of the view
+  assert.match((await run(`rows: ${bad}\nview compose/only [(rows)]`))[0]!, /size/);
 });
 
 test('size is no word of any face: the problem says how to write a size', async () => {
