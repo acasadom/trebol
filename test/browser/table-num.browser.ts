@@ -67,3 +67,19 @@ for (const [n, what] of [[0, 'sorts'], [1, 'does not sort']] as const) {
     assert.deepEqual(errors, []);
   });
 }
+
+test('a value of a row changed in place to text puts the header of its column back on the left', async () => {
+  await page.getByRole('button', { name: 'Break' }).click();
+  await page.waitForFunction(() => {
+    const all: Element[] = [];
+    const walk = (r: Document | ShadowRoot): void => {
+      r.querySelectorAll('table.tb-table').forEach(t => all.push(t));
+      r.querySelectorAll('*').forEach(e => { if (e.shadowRoot) walk(e.shadowRoot); });
+    };
+    walk(document);
+    return all.every(t => !t.querySelectorAll('thead th')[1]!.classList.contains('tb-num'));
+  }, null, { timeout: 3000 });
+  const [bike, hours, estimate] = await heads(0);
+  assert.deepEqual([bike!.num, hours!.num, estimate!.num], [false, false, true]);
+  assert.deepEqual(errors, []);
+});

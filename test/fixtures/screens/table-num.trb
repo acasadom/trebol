@@ -10,4 +10,6 @@ rows: [
 view [
     table sorting [bike "Bike" hours "Hours" estimate "Estimate"] is [rows] sortable
     table plain [bike "Bike" hours "Hours" estimate "Estimate"] is [rows]
+    ; a value changed in a row where it is, to text: the header of its column goes back to the left
+    button "Break" [poke rows/3 'hours "many"]
 ]
