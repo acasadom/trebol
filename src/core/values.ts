@@ -76,6 +76,11 @@ export interface MapIndex {
 
 let clock = 0;
 
+/** The next version, for a context written to (`Ctx.ver`): the same clock as the series', so versions never repeat. */
+export function nextVersion(): number {
+  return ++clock;
+}
+
 /** Marks a series changed: gives it the next version. Call it on every edit of what a series holds. */
 export function touch(s: Series<unknown>): void {
   s.ver = ++clock;
@@ -110,6 +115,8 @@ export interface Ctx {
   idx?: Map<Sym, number>;
   /** How many keys `idx` has seen. */
   idxN?: number;
+  /** Version: set by `ctxSet` and `ctxAdd` on every write, from the clock series use. Undefined for one never written. */
+  ver?: number;
   /** Set on object contexts: the word `self` bound here means the object. */
   self?: boolean;
   /**

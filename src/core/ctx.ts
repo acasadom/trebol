@@ -14,7 +14,7 @@
 
 import { K, isAnyBlock } from './kinds.ts';
 import { canon, intern, type Sym } from './symbols.ts';
-import { UNSET, type Cell, type Ctx, type Series, type BlockCell, type WordCell } from './values.ts';
+import { UNSET, nextVersion, type Cell, type Ctx, type Series, type BlockCell, type WordCell } from './values.ts';
 
 /** Below this many keys a linear scan beats building a hash index. */
 const SCAN_LIMIT = 8;
@@ -46,6 +46,7 @@ export function ctxFind(ctx: Ctx, sym: Sym): number {
 export function ctxAdd(ctx: Ctx, sym: Sym, v: Cell = UNSET): number {
   ctx.keys.push(sym);
   ctx.vals.push(v);
+  ctx.ver = nextVersion();
   return ctx.keys.length - 1;
 }
 
@@ -104,6 +105,7 @@ function blocksIn(s: Series<Cell>, seen: Set<Series<Cell>>): Cell[][] {
 /** Sets the value at `i`, marking a watched context dirty and a heard one heard. */
 export function ctxSet(ctx: Ctx, i: number, v: Cell): void {
   ctx.vals[i] = v;
+  ctx.ver = nextVersion();
   if (ctx.watch !== undefined && ctx.dirty !== true) {
     ctx.dirty = true;
     ctx.watch.push(ctx);

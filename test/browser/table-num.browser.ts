@@ -69,7 +69,7 @@ for (const [n, what] of [[0, 'sorts'], [1, 'does not sort']] as const) {
 }
 
 test('a value of a row changed in place to text puts the header of its column back on the left', async () => {
-  await page.getByRole('button', { name: 'Break' }).click();
+  await page.getByRole('button', { name: 'Break', exact: true }).click();
   await page.waitForFunction(() => {
     const all: Element[] = [];
     const walk = (r: Document | ShadowRoot): void => {
@@ -77,9 +77,27 @@ test('a value of a row changed in place to text puts the header of its column ba
       r.querySelectorAll('*').forEach(e => { if (e.shadowRoot) walk(e.shadowRoot); });
     };
     walk(document);
-    return all.every(t => !t.querySelectorAll('thead th')[1]!.classList.contains('tb-num'));
+    return all.slice(0, 2).every(t => !t.querySelectorAll('thead th')[1]!.classList.contains('tb-num'));
   }, null, { timeout: 3000 });
   const [bike, hours, estimate] = await heads(0);
+  assert.deepEqual([bike!.num, hours!.num, estimate!.num], [false, false, true]);
+  assert.deepEqual(errors, []);
+});
+
+test('an object row changed in place puts the header of its column back on the left, and not before', async () => {
+  const [, hoursBefore] = await heads(2);
+  assert.equal(hoursBefore!.num, true);
+  await page.getByRole('button', { name: 'Break object', exact: true }).click();
+  await page.waitForFunction(() => {
+    const all: Element[] = [];
+    const walk = (r: Document | ShadowRoot): void => {
+      r.querySelectorAll('table.tb-table').forEach(t => all.push(t));
+      r.querySelectorAll('*').forEach(e => { if (e.shadowRoot) walk(e.shadowRoot); });
+    };
+    walk(document);
+    return !all[2]!.querySelectorAll('thead th')[1]!.classList.contains('tb-num');
+  }, null, { timeout: 3000 });
+  const [bike, hours, estimate] = await heads(2);
   assert.deepEqual([bike!.num, hours!.num, estimate!.num], [false, false, true]);
   assert.deepEqual(errors, []);
 });

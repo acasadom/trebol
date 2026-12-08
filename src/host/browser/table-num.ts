@@ -8,15 +8,15 @@ import { NUMERIC, type Column } from './tables.ts';
 interface Worked { syms: unknown[]; stamp: unknown[]; flags: boolean[] }
 const worked = new WeakMap<HTMLTableElement, Worked>();
 
-const verOf = (c: Cell): number => (isSeries(c.t) || c.t === K.Map ? ((c as { s: Series<unknown> }).s.ver ?? 0) : 0);
+const verOf = (c: Cell): number => {
+  if (c.t === K.Object) return (c as { ctx: { ver?: number } }).ctx.ver ?? 0;
+  return isSeries(c.t) || c.t === K.Map ? ((c as { s: Series<unknown> }).s.ver ?? 0) : 0;
+};
 
-/** Each row with its version, which maps and blocks change with any field; null when a row is an object, which has none. */
-function stampOf(items: { row: Cell }[]): unknown[] | null {
+/** Each row with its version, which maps, blocks and objects change with any field. */
+function stampOf(items: { row: Cell }[]): unknown[] {
   const out: unknown[] = [];
-  for (const { row } of items) {
-    if (row.t === K.Object) return null;
-    out.push(row, verOf(row));
-  }
+  for (const { row } of items) out.push(row, verOf(row));
   return out;
 }
 
@@ -32,8 +32,7 @@ const sameStamp = (items: { row: Cell }[], stamp: unknown[]): boolean => {
 /**
  * A header sits on the right, as its numbers do, when every value of its column that is not none is a
  * number, money or a percent (and there is at least one). Read from every row, drawn or not, so a long table
- * does not move its headers as it scrolls. The rows are read again only when one changed (or is an object,
- * which shows no change): a sync that repaints the same rows costs one pass over them, not one per column.
+ * does not move its headers as it scrolls. The rows are read again only when one changed: a sync that repaints the same rows costs one pass over them, not one per column.
  */
 export function numericHeads(table: HTMLTableElement, cols: Column[], items: { row: Cell }[]): void {
   const ths = table.tHead!.rows[0]!.cells;
@@ -44,9 +43,7 @@ export function numericHeads(table: HTMLTableElement, cols: Column[], items: { r
     flags = prev.flags;
   } else {
     flags = cols.map(c => numericColumn(c, items));
-    const stamp = stampOf(items);
-    if (stamp === null) worked.delete(table);
-    else worked.set(table, { syms, stamp, flags });
+    worked.set(table, { syms, stamp: stampOf(items), flags });
   }
   cols.forEach((_, i) => ths[i]?.classList.toggle('tb-num', flags[i]!));
 }
