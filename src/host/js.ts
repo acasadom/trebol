@@ -17,11 +17,20 @@
 //
 // No Trebol value holds the JavaScript function: each is a native built on one
 // hidden native, carrying the function's index in a table here as its data.
+//
+// A Trebol function (function! or native!) given as an argument arrives as a
+// JavaScript async function. Calling it starts a Trebol task that runs the
+// function with the arguments as JSON, and gives a promise of its result; an
+// error in it rejects the promise, and is reported as any task's error when
+// nothing handles the rejection. Only arguments themselves cross this way: a
+// function inside a block or a map is left out, as JSON leaves it out.
 
 import {
   K, NONE, registerNative, load, parseSpec, parseJson, toJson, context, ctxAdd, intern, makeError, value, throwError,
-  type Cell, type BlockCell, type ObjectCell, type NativeDef, type Step,
+  series, form, errorField,
+  type Cell, type BlockCell, type ObjectCell, type NativeDef, type FuncDef, type Step, type Task,
 } from '../core/index.ts';
+import { schedulerOf, spawn, taskResult, type Scheduler, type HostTask } from './scheduler.ts';
 
 type JsFunction = (...args: unknown[]) => unknown;
 
@@ -30,13 +39,13 @@ const functions: JsFunction[] = [];
 const call = registerNative({
   name: 'js-function', hidden: true, spec: parseSpec(load('[]').s.data[0] as BlockCell) as NativeDef['spec'],
   specBlock: load('[]').s.data[0] as BlockCell,
-}, (_t, f, v): Step => {
+}, (t, f, v): Step => {
   if (f.phase === 1) return value(v!);
   const fn = functions[f.def.data!]!;
   const name = f.def.name;
   let result: unknown;
   try {
-    result = fn(...f.args.map(a => JSON.parse(toJson(a)) as unknown));
+    result = fn(...f.args.map(a => (isCallable(a) ? callback(t, a) : JSON.parse(toJson(a)) as unknown)));
   } catch (e) {
     return throwError('script', 'js-error', `${name}: ${(e as Error)?.message ?? String(e)}`);
   }
@@ -53,6 +62,68 @@ const call = registerNative({
     }),
   };
 }).p as NativeDef;
+
+const isCallable = (c: Cell): boolean => c.t === K.Function || c.t === K.Native;
+
+/** Why a callback's promise was rejected, while the rejection may still go unhandled. */
+const failures = new WeakMap<object, { sch: Scheduler; error: ObjectCell; task: HostTask }>();
+
+/** A Trebol function as a JavaScript async function: each call runs it as a new task. */
+function callback(t: Task, fn: Cell): (...xs: unknown[]) => Promise<unknown> {
+  const sch = schedulerOf(t);
+  watchRejections();
+  const arity = ((fn as { p: FuncDef | NativeDef }).p).spec.base.length;
+  return (...xs: unknown[]) => {
+    const args: Cell[] = [];
+    // JavaScript gives undefined for a missing argument and ignores extra ones; so does this
+    for (let i = 0; i < arity; i++) {
+      let json: string | undefined;
+      try {
+        json = xs[i] === undefined ? 'null' : JSON.stringify(xs[i]);
+      } catch {
+        json = undefined;
+      }
+      const arg = json === undefined ? 'not JSON' : parseJson(json);
+      if (typeof arg === 'string') return Promise.reject(new TypeError(`argument ${i + 1} is not JSON`));
+      args.push(arg);
+    }
+    const task = spawn(sch, series([fn, ...args]));
+    return taskResult(task).then(r => (r.t === K.Unset ? undefined : JSON.parse(toJson(r)) as unknown), (e: unknown) => {
+      const error = e as ObjectCell;
+      const reason = new Error(form(errorField(error, 'message')));
+      failures.set(reason, { sch, error, task });
+      throw reason;
+    });
+  };
+}
+
+let watching = false;
+
+/** A callback's error nobody handles in JavaScript goes where any task's unwatched error goes. */
+function watchRejections(): void {
+  if (watching) return;
+  watching = true;
+  const g = globalThis as {
+    addEventListener?: (type: string, fn: (ev: { reason: unknown; preventDefault(): void }) => void) => void;
+    process?: { on(type: string, fn: (reason: unknown) => void): void };
+  };
+  const ours = (reason: unknown): boolean => {
+    const f = typeof reason === 'object' && reason !== null ? failures.get(reason) : undefined;
+    if (f === undefined) return false;
+    f.sch.onError(f.error, f.task);
+    return true;
+  };
+  if (typeof g.addEventListener === 'function') {
+    g.addEventListener('unhandledrejection', ev => {
+      if (ours(ev.reason)) ev.preventDefault();
+    });
+  } else if (typeof g.process?.on === 'function') {
+    // a listener replaces Node's default, so a rejection that is not ours is thrown as Node would
+    g.process.on('unhandledRejection', reason => {
+      if (!ours(reason)) throw reason;
+    });
+  }
+}
 
 function toTrebol(r: unknown, name: string): Step {
   if (r === undefined) return value(NONE);
