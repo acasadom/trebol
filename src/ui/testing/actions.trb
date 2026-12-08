@@ -20,7 +20,7 @@ click: function [
                 ]
             ]
             ui-toast-undo none last undos
-            return true
+            return test-acted
         ]
     ]
     if string? what [
@@ -31,7 +31,7 @@ click: function [
                     if t = what [
                         if any [f/disabled  f/inert] [do make error! rejoin ["click: " mold what " cannot be used now"]]
                         ui-orbit f id back
-                        return true
+                        return test-acted
                     ]
                 ]
             ]
@@ -43,7 +43,7 @@ click: function [
                     if find test-cells f row what [
                         if any [f/disabled  f/inert] [do make error! rejoin ["click: " mold what " cannot be used now"]]
                         ui-select f row
-                        return true
+                        return test-acted
                     ]
                 ]
             ]
@@ -51,6 +51,7 @@ click: function [
     ]
     found: test-face 'click [button link tile check toggle tab step] what
     test-activate first found second found
+    test-acted
 ]
 
 ; Does what a click on a face does; parent is the face it is in.
@@ -83,7 +84,7 @@ type: function [
     text: case [string? :text [text]  block? :text [mold/only :text]  true [form :text]]
     ui-input f either empty? text [none] [text]
     ui-blur f
-    true
+    test-acted
 ]
 
 choose: function [
@@ -99,7 +100,7 @@ choose: function [
             if option = test-text o/text [
                 ui-lookup-pick f o
                 ui-blur f
-                return true
+                return test-acted
             ]
         ]
         do make error! rejoin ["choose: " mold what " finds no " mold option]
@@ -118,7 +119,7 @@ choose: function [
         if option = either map? o [test-text o/text] [form o] [
             ui-input f form either map? o [o/value] [o]
             ui-blur f
-            return true
+            return test-acted
         ]
     ]
     do make error! rejoin ["choose: " mold what " has no option " mold option]
@@ -159,7 +160,7 @@ pick-menu: function [
         ]
     ]
     ui-menu f found row
-    true
+    test-acted
 ]
 
 ; [face row index ...] of the rows of the tables and lists on show that show a text (drag moves them by index).
@@ -209,7 +210,7 @@ drag: function [
         foreach [f row i up] test-tree-rows onto [
             if all [same? f from  same? up parent] [
                 ui-reorder from index i parent
-                return true
+                return test-acted
             ]
         ]
         ; a tree that takes drops: before a row of another level
@@ -217,7 +218,7 @@ drag: function [
             foreach [f row i up] test-tree-rows onto [
                 if same? f from [
                     ui-drop from payload from i up
-                    return true
+                    return test-acted
                 ]
             ]
         ]
@@ -247,7 +248,7 @@ drag: function [
         ]
         if place [
             ui-reorder within index place none
-            return true
+            return test-acted
         ]
     ]
     ; dropped on a face, or before a row of one
@@ -263,7 +264,7 @@ drag: function [
         at: 1 + length? either find [table list tree] zone/style [any [zone/data []]] [any [zone/pane []]]
     ]
     ui-drop zone :payload from at none
-    true
+    test-acted
 ]
 
 ; Does an upload or photo whose accept is list take a file? As the browser's picker: "pdf" and ".pdf"
@@ -300,7 +301,7 @@ attach: function [
     ; one file unless it takes more
     unless f/multiple [taken: copy/part taken 4]
     ui-files f taken refused
-    true
+    test-acted
 ]
 
 ; The face a face is in, among the faces on show.
@@ -369,7 +370,8 @@ press: function [
             any [none? dialog  test-inside? f dialog shown]
         ] [
             if any [f/disabled  f/inert] [do make error! rejoin ["press: " mold key " cannot be used now"]]
-            return test-activate f p
+            test-activate f p
+            return test-acted
         ]
     ]
     at: none
@@ -406,7 +408,7 @@ press: function [
         ; Escape closes the dialog on show
         all [k = #"^["  dialog] [ui-close dialog]
     ]
-    true
+    test-acted
 ]
 
 dismiss: function [
@@ -417,7 +419,7 @@ dismiss: function [
     foreach [id t back done] ui-toasts-on [
         if find t text [
             ui-toast-gone none id
-            return true
+            return test-acted
         ]
     ]
     do make error! rejoin ["dismiss: no notice waiting to go shows " mold text]

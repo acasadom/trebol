@@ -1,0 +1,9 @@
+Trebol [title: "Reactions that ran before a test reads a face by its name"]
+
+length: make object! [minutes: 15]
+
+view [
+    global b15: button "15 min" react [face/role: either length/minutes = 15 ['primary] ['secondary]] [length/minutes: 15]
+    global b30: button "30 min" react [face/role: either length/minutes = 30 ['primary] ['secondary]] [length/minutes: 30]
+    global note: field "Note" react [face/hint: rejoin [length/minutes " minutes"]]
+]

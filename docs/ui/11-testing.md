@@ -130,10 +130,26 @@ its code goes on using.
 | `see "Booked in."` | checks that the text is on the screen: in a face, a field, a row, a message, a notice or a question asked |
 | `see/not "Booked in."` | checks that it is not |
 | `see-mark "Records" #list` | checks the mark of the tile that shows that text; `none`, that it has none |
+| `face-of "Book in"` | gives the face on show, of any style, that shows that text (its label, hint or text): to check its facets |
 
 Each of them gives `true`, so a test whose last step is one of them passes when every step does. A test can
 end in any other check instead, as long as it gives `true`: after `click "Ana Ruiz"`,
 `board/selected/id = 1`.
+
+The reactions run when the app starts and after each of these steps, as a browser runs them when a round
+ends, so a face read by its name shows what the person sees: after `click "Ana Ruiz"`, a button whose
+`react` follows the selection already has its new role. The app asks the server what its first screen
+needs as soon as it starts, so what the server has then goes before the first group, next to `serve`; a
+change to it in a test is seen once the app asks again. `face-of` finds a face without a name by what it
+shows, and fails when none or more than one does:
+
+```text
+[
+    click "30 min"
+    b: face-of "30 min"
+    b/role = 'primary
+]
+```
 
 Only what is on show counts, as for a person: a dialog until it opens, the faces of a tab until it is chosen,
 the fields of a step until *Next* reaches it (a step done is chosen again with `click` and its title), a

@@ -287,6 +287,8 @@ async function runOne(file: string, source: string, start: number, prelude: numb
     const s = code.s;
     await taskResult(spawn(host.sch, { data: s.data.slice(start, prelude), pos: s.pos?.slice(start, prelude), file }, 0));
     if (app !== null) await runSource(host, await readFile(app, 'utf8'), relative(process.cwd(), app) || app);
+    // the reactions of the first screen run before the test looks at it, as in a browser
+    await taskResult(spawn(host.sch, { data: [word(host, 'test-settle')] }, 0));
     const test = s.data[at] as BlockCell;
     const got = await taskResult(spawn(host.sch, test.s, test.i));
     // a notice still waiting goes when the test ends: what waits for it runs, and its requests need answers too

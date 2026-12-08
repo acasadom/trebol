@@ -96,6 +96,11 @@ test('on-leave keeps the screen when the user goes back or follows a link', asyn
   assert.ok(passed, lines.join('\n'));
 });
 
+test('the reactions run when the app starts and after each thing the user does: a face read by its name is as the user sees it', async () => {
+  const { passed, lines } = await ran(['test/fixtures/screens/settle.test.trb']);
+  assert.ok(passed, lines.join('\n'));
+});
+
 test('react, is and calc follow what they read, between the steps of a test', async () => {
   const { passed, lines } = await ran(['test/fixtures/screens/react.test.trb']);
   assert.ok(passed, lines.join('\n'));
