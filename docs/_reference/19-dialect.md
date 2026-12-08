@@ -342,7 +342,7 @@ it reads changes; `face` is the face it follows. `react later [...]` runs only o
 What a block reads is found by reading it, not by running it: every path in it, also inside its inner blocks,
 that starts with a face's label (`total/text`), with `face` (`face/value`) or with `values` (`values/qty`, the
 value of the field of that name). A word alone, or a function that reads for it, is not followed: a `react`
-that reads nothing by a path runs only when shown, and the console says where it is. It runs at the end of the round in which that changed, before the screen is
+that reads nothing by a path runs only when shown (a `react later`, never), and the console says where it is. It runs at the end of the round in which that changed, before the screen is
 drawn again, once per change however many of the things it reads changed. A reaction that sets what another
 reads runs first, whatever the order of the faces. Changing a series in place is a change too: `append
 name/text "x"`, or `append first values/items 4` to a block inside the block read (see `version-of`), and the change alone runs it, with no field set. Two reactions that set what the other reads would never

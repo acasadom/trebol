@@ -10,4 +10,6 @@ view [
     global shown: text react [face/text: form length/minutes]
     ; is with a plain word gives a value once, and is not said
     text is [minutes]
+    ; later runs on a change only, and there is nothing to change it
+    text react later [face/text: form minutes]
 ]

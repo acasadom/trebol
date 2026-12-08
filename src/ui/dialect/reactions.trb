@@ -197,11 +197,14 @@ ui-react: function [
         r/sources: copy []
         r/targets: copy []
         react-scan f r/body r/sources r/targets
-        ; a react is there to follow something; with nothing to follow it runs once, when shown
+        ; a react is there to follow something; with nothing to follow it runs once, when shown (never, if later)
         ; (what it reads through a plain word or a function is not seen)
         if all [r/kind = 'react  empty? r/sources] [
             where: loaded-at r/body
-            append cut rejoin [either where [rejoin [where " "]] [""] "react: reads no face, value or object by a path, so it runs only once"]
+            append cut rejoin [
+                either where [rejoin [where " "]] [""]
+                either r/later ["react later: reads no face, value or object by a path, so it never runs"] ["react: reads no face, value or object by a path, so it runs only once"]
+            ]
         ]
         if r/kind <> 'react [append r/targets reduce [f either r/kind = 'calc ['value] [main-facet f]]]
         ; none is never a list of values: due, so it runs when shown

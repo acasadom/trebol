@@ -153,6 +153,8 @@ test('a react that reads no face, value or object by a path runs once, and the c
   assert.ok(r.passed, r.lines.join('\n'));
   // said once, of the button only: not of the react that reads a path, nor of is
   assert.equal(r.out.split('runs only once').length - 1, 1, r.out);
+  // a react later with nothing to follow never runs, and is said so
+  assert.ok(r.out.includes('react-once.trb:14:23 react later: reads no face, value or object by a path, so it never runs'), r.out);
   assert.ok(r.out.includes('react-once.trb:8:40 react: reads no face, value or object by a path, so it runs only once'), r.out);
 });
 
