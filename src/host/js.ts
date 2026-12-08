@@ -105,7 +105,7 @@ function watchRejections(): void {
   watching = true;
   const g = globalThis as {
     addEventListener?: (type: string, fn: (ev: { reason: unknown; preventDefault(): void }) => void) => void;
-    process?: { on(type: string, fn: (reason: unknown) => void): void };
+    process?: { on(type: string, fn: (reason: unknown) => void): void; listenerCount(type: string): number };
   };
   const ours = (reason: unknown): boolean => {
     const f = typeof reason === 'object' && reason !== null ? failures.get(reason) : undefined;
@@ -118,9 +118,11 @@ function watchRejections(): void {
       if (ours(ev.reason)) ev.preventDefault();
     });
   } else if (typeof g.process?.on === 'function') {
-    // a listener replaces Node's default, so a rejection that is not ours is thrown as Node would
-    g.process.on('unhandledRejection', reason => {
-      if (!ours(reason)) throw reason;
+    // a listener replaces Node's default, so a rejection that is not ours is thrown as Node would, unless
+    // the program has a handler of its own for it: that one is left to decide
+    const proc = g.process;
+    proc.on('unhandledRejection', reason => {
+      if (!ours(reason) && proc.listenerCount('unhandledRejection') === 1) throw reason;
     });
   }
 }

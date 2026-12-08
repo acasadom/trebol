@@ -73,6 +73,25 @@ import { promisify } from 'node:util';
     assert.equal(stdout, 'reported: attempt to divide by zero\nstill running\n');
   });
 
+  test('a rejection that is not a callback\'s is left to the handler of the program', async () => {
+    const script = `
+      import { startHost, runSource } from ${JSON.stringify(pathToFileURL(join(import.meta.dirname, '../src/host/index.ts')).href)};
+      import { readFile } from 'node:fs/promises';
+      import { fileURLToPath } from 'node:url';
+      process.on('unhandledRejection', r => console.log('program handler:', r.message));
+      const host = startHost({
+        onError: () => {},
+        loader: { base: ${JSON.stringify(pathToFileURL(fixtures + '/').href)}, read: h => readFile(fileURLToPath(h), 'utf8') },
+      });
+      await runSource(host, 'cb: import %callbacks.js cb/later func [x] [x] 1', 'x.trb');
+      Promise.reject(new Error('foreign'));
+      await new Promise(r => setTimeout(r, 50));
+      console.log('alive');
+    `;
+    const { stdout } = await exec(process.execPath, ['--input-type=module', '-e', script]);
+    assert.equal(stdout, 'program handler: foreign\nalive\n');
+  });
+
   test('a function inside a block crosses as JSON does, as null', async () => {
     assert.equal(await run('cb/kind [1]'), '"object"');
     await assert.rejects(runSource(fsHost(), 'cb: import %callbacks.js cb/twice reduce [:negate] 1', 'x.trb'),
