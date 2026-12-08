@@ -131,7 +131,7 @@ It ends with an error status when there is a problem, so a script that publishes
 that is a word set to a block at the top of the program. For that one `check` does what `compose` does, with the block the
 word holds (`dialogs: [...]` and `view compose [(dialogs)]`), and reads the result as it reads any layout: the items of the
 block, or with `compose/only` the block itself, so `menu (looks)` is a menu list and `panel (rows)` is the faces of a panel.
-A paren that `compose` does not read (one inside a block, with no `compose/deep`) stays in the layout, and `check` says so.
+A paren that `compose` does not read stays in the layout, and `check` says so: one inside a block with no `compose/deep`, or one inside a block that `compose` put in (it does not read again what it brought).
 A problem in what a paren brings is said at the line of the view, as that is where it is put in.
 
 ## Putting it on the web

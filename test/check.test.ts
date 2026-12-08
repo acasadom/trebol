@@ -223,7 +223,7 @@ view compose [
   // compose/deep, it stays in the layout, and running it is an error
   assert.deepEqual(lines.map(l => l.slice(dir.length + 1)), [
     'app.trb:7:19   size is not a word of dialog; write the size alone (large) or width large',
-    'app.trb:12:12  compose does not read (dialogs) inside a block without /deep',
+    'app.trb:12:12  compose does not read (dialogs) inside a block without /deep, or in what it put in',
   ]);
 });
 
@@ -283,4 +283,31 @@ view [button "Go" size large  dialog "D" width large [text "x"]]
 `);
   const { lines } = await checked([file]);
   assert.deepEqual(lines.map(l => l.slice(dir.length + 1)), ['app.trb:2:19  size is not a word of button; write the size alone (large) or width large']);
+});
+
+/** The lines `check` gives for one program, without the directory. */
+async function problemsOf(source: string): Promise<string[]> {
+  const dir = mkdtempSync(join(tmpdir(), 'trebol-check-'));
+  const file = join(dir, 'app.trb');
+  writeFileSync(file, source);
+  const { lines } = await checked([file]);
+  return lines.map(l => (l.startsWith(dir) ? l.slice(dir.length + 1) : l));
+}
+
+test('a paren that stands for no value in a view compose is no stray value after it', async () => {
+  assert.deepEqual(await problemsOf('Trebol []\nx: []\np: layout compose [panel pad (x) 2 [text "OK"]]\n'), ['No problems.']);
+});
+
+test('a block the program changed before the view is not read as it was set', async () => {
+  assert.deepEqual(await problemsOf('Trebol []\nrows: [buton "Unused"]\nclear rows\np: layout compose [text "OK" (rows)]\n'), ['No problems.']);
+  assert.deepEqual(await problemsOf('Trebol []\nrows: [buton "Unused"]\nrows/1: \'text\np: layout compose [(rows)]\n'), ['No problems.']);
+  // one that is not changed is still read
+  const bad = await problemsOf('Trebol []\nrows: [buton "Unused"]\np: layout compose [text "OK" (rows)]\n');
+  assert.ok(bad[0]!.includes('buton is not a style'), bad.join('\n'));
+});
+
+test('a paren inside what compose/deep puts in stays in the layout, and check says so', async () => {
+  const lines = await problemsOf('Trebol []\nchildren: [text "OK"]\nrows: [panel [(children)]]\np: layout compose/deep [(rows)]\n');
+  assert.equal(lines.length, 1);
+  assert.ok(lines[0]!.includes('compose does not read (children)'), lines.join('\n'));
 });

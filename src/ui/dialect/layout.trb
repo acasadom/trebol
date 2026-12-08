@@ -137,7 +137,7 @@ build-faces: function [
         |   pos: skip (
                 w: first pos
                 ui-problem pos case [
-                    all [paren? :w  ui-leftover? w] [rejoin ["compose does not read (" first w ") inside a block without /deep"]]
+                    all [paren? :w  ui-leftover? w] [rejoin ["compose does not read (" first w ") inside a block without /deep, or in what it put in"]]
                     not word? :w [rejoin ["a face starts with a style, not " ui-shown :w]]
                     find ui-dialect-words w [rejoin [w " is not a style; it goes after one"]]
                     true [rejoin [w " is not a style" ui-suggest w words-of styles]]

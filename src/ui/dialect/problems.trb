@@ -49,12 +49,34 @@ ui-sketch: function [
 
 ; What the program has set a word to by a point of its top level, assignments before it only: a block, or none
 ; for anything else (a later assignment, or a value check cannot know, is no block it can lay out).
+; The words that change the series they are given, where it is.
+changers: [clear remove take append insert change poke trim reverse sort swap replace move alter]
+
+; Whether the code, or a block inside it, changes the block that name holds, where it is: a changer given it,
+; or a set-path of it. What check read of it at its assignment is then not what compose will find.
+changed?: function [code [block! paren!] name [word!] /local x a] [
+    while [not tail? code] [
+        x: first code
+        case [
+            all [word? :x  find changers x  not tail? next code] [
+                a: second code
+                if name = case [word? :a [a]  path? :a [first a]  get-word? :a [to word! a]  true [none]] [return true]
+            ]
+            all [set-path? :x  name = first x] [return true]
+            any [block? :x  paren? :x] [if changed? x name [return true]]
+        ]
+        code: next code
+    ]
+    false
+]
+
 block-before: function [top [block!] at [integer!] name [word!] /local v n] [
     v: none
     parse copy/part top at [any [
         n: set-word! if ((to word! first n) = name) (v: either block? second n [second n] [none])
         | skip
     ]]
+    if all [v  changed? copy/part top at name] [return none]
     v
 ]
 
@@ -65,10 +87,17 @@ block-before: function [top [block!] at [integer!] name [word!] /local v n] [
 ; A paren of a known word that compose does not read (a block inside, with no /deep) stays in the layout, where
 ; running it is an error: it is marked (dialogs #compose-leftover), so layout says so.
 ; A block as compose puts it in: its items without the places they were written at, since it is the view that
-; has them, not the lines where the block was set. The blocks inside it too.
+; has them, not the lines where the block was set. The blocks inside it too. A paren inside is one compose does
+; not read again (what it put in is not composed), so it reaches layout as it is: marked, so layout says so.
 plain-block: function [b [block!] /local out] [
     out: copy []
-    foreach x b [append/only out either block? :x [plain-block x] [:x]]
+    foreach x b [
+        append/only out case [
+            block? :x [plain-block x]
+            all [paren? :x  not ui-leftover? x] [append copy x #compose-leftover]
+            true [:x]
+        ]
+    ]
     out
 ]
 
@@ -116,9 +145,12 @@ ui-check: function [
             (compose?: false  deep?: false  only?: false)
             opt [['compose | path! if ('compose = first first next p)] (compose?: true  only?: to logic! all [path? first next p  find first next p 'only]  deep?: to logic! all [path? first next p  find first next p 'deep])]
             set b block! (
-                append/only blocks reduce [first p b]
-                ; only a view of the top level: one inside a function may run after any assignment
-                if all [compose? same? code program] [append/only blocks reduce [first p composed b program (index? p) - 1 deep? only? p]]
+                ; only a view of the top level: one inside a function may run after any assignment. Then the layout
+                ; read is the composed one: the block as written takes each paren for one value, and a paren that
+                ; stands for none or for several (pad (x) 2 with x empty) would show problems the program does not have.
+                either all [compose? same? code program] [
+                    append/only blocks reduce [first p composed b program (index? p) - 1 deep? only? p]
+                ] [append/only blocks reduce [first p b]]
                 ; stylize [view: view [...]] defines a style: its blocks are no layouts
                 unless 'stylize = first p [walk b]
             )
