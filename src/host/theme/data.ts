@@ -45,6 +45,7 @@ export const DATA = String.raw`
   cursor: pointer;
   border-radius: 0;
 }
+.tb-table th.tb-num > .tb-sort { justify-content: flex-end; }
 .tb-sort:hover, th[aria-sort] > .tb-sort { color: var(--tb-text); }
 .tb-sort:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--tb-focus); }
 .tb-sort svg { width: 14px; height: 14px; flex: none; }

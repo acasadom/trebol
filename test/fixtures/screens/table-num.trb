@@ -1,0 +1,13 @@
+Trebol [title: "Headers of columns of numbers sit on the right, as their numbers do"]
+
+; estimate is money, hours an integer missing in one row, bike text; the first table sorts, the second does not
+rows: [
+    #(bike: "Road" hours: 3 estimate: $45.50)
+    #(bike: "City" estimate: $28.60)
+    #(bike: "Mountain" hours: 12 estimate: $112.00)
+]
+
+view [
+    table sorting [bike "Bike" hours "Hours" estimate "Estimate"] is [rows] sortable
+    table plain [bike "Bike" hours "Hours" estimate "Estimate"] is [rows]
+]

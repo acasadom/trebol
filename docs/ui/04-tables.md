@@ -30,8 +30,10 @@ the last line, which gives the table its rows through its `data`. The string is 
 has no rows at all.
 
 Every cell shows its value the way its type should look. The dates and amounts above were not formatted by
-hand: they follow the app's language, which a later page changes. A row's other keys stay in the row
-without a column; a phone number, say, can travel with a booking and never be shown.
+hand: they follow the app's language, which a later page changes. Numbers, amounts and percents sit on the
+right of their cells, and so does the header of a column that holds only them, so it lines up with them. A
+row's other keys stay in the row without a column; a phone number, say, can travel with a booking and never
+be shown.
 
 On a phone a table turns each row into a card, with the headers as labels. Open the example on its own and
 make the window narrow to see it.
