@@ -19,3 +19,8 @@ export function fire(x) { return saved(x); }
 export function later(f, x) { setTimeout(() => f(x), 0); }
 
 export function kind(x) { return typeof x; }
+
+export function laterThen(f, x) { setTimeout(() => { f(x).then(v => v); }, 0); }
+export function laterThenCatch(f, x) { setTimeout(() => { f(x).then(v => v, () => {}); }, 0); }
+export function laterCatch(f, x) { setTimeout(() => { f(x).catch(() => {}); }, 0); }
+export function laterThenOkCatch(f, x) { setTimeout(() => { f(x).then(v => v).catch(() => {}); }, 0); }
