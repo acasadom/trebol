@@ -1,0 +1,24 @@
+Trebol [title: "Headers of columns of numbers sit on the right, as their numbers do"]
+
+; estimate is money, hours an integer missing in one row, bike text; the first table sorts, the second does not
+rows: [
+    #(bike: "Road" hours: 3 estimate: $45.50)
+    #(bike: "City" estimate: $28.60)
+    #(bike: "Mountain" hours: 12 estimate: $112.00)
+]
+
+; the same rows as objects, which carry no version of their own but a context's
+orows: reduce [
+    make object! [bike: "Road" hours: 3 estimate: $45.50]
+    make object! [bike: "City" hours: 5 estimate: $28.60]
+    make object! [bike: "Mountain" hours: 12 estimate: $112.00]
+]
+
+view [
+    table sorting [bike "Bike" hours "Hours" estimate "Estimate"] is [rows] sortable
+    table plain [bike "Bike" hours "Hours" estimate "Estimate"] is [rows]
+    table objects [bike "Bike" hours "Hours" estimate "Estimate"] is [orows]
+    ; a value changed in a row where it is, to text: the header of its column goes back to the left
+    button "Break" [poke rows/3 'hours "many"]
+    button "Break object" [orows/3/hours: "many"]
+]

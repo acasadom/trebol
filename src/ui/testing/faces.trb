@@ -6,6 +6,15 @@
 ; the reactions run, as the browser runs them at the end of each round
 test-shown: function [] [
     out: copy []
+    test-settle
+    if v: shown-view [test-walk v none out]
+    out
+]
+
+; The reactions run, as the browser runs them at the end of each round: when the app
+; starts and after each thing the user does, so a test that reads a face, by its name
+; or with see, finds it as the user sees it
+test-settle: function [] [
     if v: shown-view [
         ; answers that cached asks for behind come before the user looks; one that
         ; came while the reactions ran starts another round, as in a browser
@@ -27,10 +36,11 @@ test-shown: function [] [
                 break
             ]
         ]
-        test-walk v none out
     ]
-    out
 ]
+
+; What each word of what the user does gives: true, once the reactions it set off ran
+test-acted: does [test-settle true]
 
 test-walk: function [f parent out] [
     ; on a wide screen, as the tests see it
@@ -163,6 +173,18 @@ test-called?: function [f what] [
     either word? what [f/name = what] [
         any [what = test-text f/text  what = test-text f/hint]
     ]
+]
+
+face-of: function [
+    "The one face on show, of any style, that shows a text, as its label, hint or text, or has a name: to check its facets."
+    what [string! word!] "What it shows, or its name"
+    /local f p
+] [
+    found: copy []
+    foreach [f p] test-shown [if test-called? f what [append found f]]
+    if empty? found [do make error! rejoin ["face-of: nothing on the screen is " mold what]]
+    if 1 < length? found [do make error! rejoin ["face-of: " length? found " faces on the screen are " mold what]]
+    first found
 ]
 
 ; The one face on show of some styles called what; an error naming the action if there is none or more than one.

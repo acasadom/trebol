@@ -223,7 +223,7 @@ view compose [
   // compose/deep, it stays in the layout, and running it is an error
   assert.deepEqual(lines.map(l => l.slice(dir.length + 1)), [
     'app.trb:7:19   size is not a word of dialog; write the size alone (large) or width large',
-    'app.trb:12:12  compose does not read (dialogs) inside a block without /deep',
+    'app.trb:12:12  compose does not read (dialogs) inside a block without /deep, or in what it put in',
   ]);
 });
 
@@ -283,4 +283,151 @@ view [button "Go" size large  dialog "D" width large [text "x"]]
 `);
   const { lines } = await checked([file]);
   assert.deepEqual(lines.map(l => l.slice(dir.length + 1)), ['app.trb:2:19  size is not a word of button; write the size alone (large) or width large']);
+});
+
+/** The lines `check` gives for one program, without the directory. */
+async function problemsOf(source: string): Promise<string[]> {
+  const dir = mkdtempSync(join(tmpdir(), 'trebol-check-'));
+  const file = join(dir, 'app.trb');
+  writeFileSync(file, source);
+  const { lines } = await checked([file]);
+  return lines.map(l => (l.startsWith(dir) ? l.slice(dir.length + 1) : l));
+}
+
+test('a paren that stands for no value in a view compose is no stray value after it', async () => {
+  assert.deepEqual(await problemsOf('Trebol []\nx: []\np: layout compose [panel pad (x) 2 [text "OK"]]\n'), ['No problems.']);
+});
+
+test('a block the program changed before the view is not read as it was set', async () => {
+  assert.deepEqual(await problemsOf('Trebol []\nrows: [buton "Unused"]\nclear rows\np: layout compose [text "OK" (rows)]\n'), ['No problems.']);
+  assert.deepEqual(await problemsOf('Trebol []\nrows: [buton "Unused"]\nrows/1: \'text\np: layout compose [(rows)]\n').then(r => r.map(l => l.slice(l.indexOf('warning')))), ['warning: not verified: (rows) held a block that the program then changed in a way check cannot follow, so what it puts in the layout was not checked']);
+  // one that is not changed is still read
+  const bad = await problemsOf('Trebol []\nrows: [buton "Unused"]\np: layout compose [text "OK" (rows)]\n');
+  assert.ok(bad[0]!.includes('buton is not a style'), bad.join('\n'));
+});
+
+test('a paren inside what compose/deep puts in stays in the layout, and check says so', async () => {
+  const lines = await problemsOf('Trebol []\nchildren: [text "OK"]\nrows: [panel [(children)]]\np: layout compose/deep [(rows)]\n');
+  assert.equal(lines.length, 1);
+  assert.ok(lines[0]!.includes('compose does not read (children)'), lines.join('\n'));
+});
+
+const L = 'p: layout compose [text "OK" (rows)]\n';
+const reads = async (src: string): Promise<boolean> => (await problemsOf(`Trebol []\n${src}`)).some(l => l.includes('buton is not a style'));
+
+test('a block is read as the last assignment left it, after what was done to it before', async () => {
+  assert.ok(await reads(`rows: [text "Unused"]\nclear rows\nrows: [buton "Oops"]\n${L}`));
+  assert.ok(!(await reads(`rows: [buton "Oops"]\nclear rows\n${L}`)));
+  // a function that is declared and never called changes nothing; called, it does
+  assert.ok(await reads(`rows: [buton "Oops"]\nreset-rows: does [clear rows]\n${L}`));
+  assert.ok(await reads(`reset-rows: function [] [clear rows]\nrows: [buton "Oops"]\n${L}`));
+  assert.ok(!(await reads(`rows: [buton "Oops"]\nreset-rows: does [clear rows]\nreset-rows\n${L}`)));
+  assert.ok(!(await reads(`rows: [buton "Oops"]\nif true [rows: [text "a"]]\n${L}`)));
+});
+
+test('a changer with refinements is done on the block it is given when its operands are literals', async () => {
+  assert.ok(!(await reads(`rows: [buton "Unused"]\nremove/part rows 2\n${L}`)));
+  assert.ok(await reads(`rows: [text "a" buton "Unused"]\nremove/part rows 2\n${L}`));
+  assert.ok(!(await reads(`rows: [text "a"]\nappend/only rows [buton "x"]\nremove/part rows 1\n${L}`)));
+  assert.ok(await reads(`rows: [text "a"]\nappend rows [buton "Oops"]\n${L}`));
+  // operands the program computes are not known: the block is not read
+  assert.ok(!(await reads(`rows: [buton "Unused"]\nn: 2\nremove/part rows n\n${L}`)));
+});
+
+test('an operand that goes on as an expression is not the operand: remove/part rows 4 - 2 is not remove/part rows 4', async () => {
+  // it takes two items off: read as 1 buton would stay and be reported, a problem the program does not have
+  assert.ok(!(await reads(`rows: [text "a" buton "Oops"]\nremove/part rows 1 + 1\n${L}`)));
+  // check does not follow it, so it does not call the layout clean
+  assert.ok((await problemsOf(`Trebol []\nrows: [text "a" buton "Oops"]\nremove/part rows 1 + 1\n${L}`)).every(l => l.includes('warning: not verified')));
+});
+
+test('check reads each program once: its time grows with the size of the program, not with its square', async () => {
+  const program = (n: number) => 'Trebol []\nrows: [text "a"]\nappend rows [text "b"]\n'
+    + Array.from({ length: n }, (_, i) => `p${i}: layout compose [text "OK" (rows)]\n`).join('');
+  const time = async (n: number) => {
+    const dir = mkdtempSync(join(tmpdir(), 'trebol-check-'));
+    const file = join(dir, 'app.trb');
+    writeFileSync(file, program(n));
+    const t = performance.now();
+    await checked([file]);
+    return performance.now() - t;
+  };
+  await time(10);
+  const small = await time(100);
+  const big = await time(800);
+  // linear is 8 times; quadratic 64
+  assert.ok(big < small * 24, `100 layouts took ${small.toFixed(0)} ms, 800 took ${big.toFixed(0)} ms`);
+});
+
+test('a layout check could not verify is said so, not reported as clean', async () => {
+  const warned = (lines: string[]) => lines.some(l => l.includes('warning: not verified: (rows)'));
+  // proven to be fine: nothing is said
+  assert.deepEqual(await problemsOf(`Trebol []\nrows: [text "a"]\n${L}`), ['No problems.']);
+  // proven wrong: a problem
+  assert.ok((await problemsOf(`Trebol []\nrows: [buton "Oops"]\n${L}`)).some(l => l.includes('buton is not a style')));
+  // a block the program changed in a way check cannot follow: the layout it makes was not checked
+  for (const step of ['remove/part rows 4 - 2', 'n: 2\nremove/part rows n', 'if true [clear rows]']) {
+    const lines = await problemsOf(`Trebol []\nrows: [text "a" buton "Oops"]\n${step}\n${L}`);
+    assert.ok(warned(lines), `${step}: ${lines.join('\n')}`);
+    assert.ok(!lines.includes('No problems.'));
+  }
+  // the same through an alias of the block
+  const aliased = await problemsOf(`Trebol []\nrows: [text "a"]\nr: rows\nappend r [buton "Oops"]\n${L}`);
+  assert.ok(warned(aliased), aliased.join('\n'));
+});
+
+test('a block check lost track of stays unverified until the program sets it to something known', async () => {
+  const warned = (lines: string[]) => lines.some(l => l.includes('warning: not verified: (rows)'));
+  // a branch check does not run does not make the block known again
+  const branch = await problemsOf(`Trebol []\nrows: [text "Ignored" buton "Oops"]\nremove/part rows 4 - 2\nif false [clear rows]\n${L}`);
+  assert.ok(warned(branch), branch.join('\n'));
+  // a later assignment of a block it can read makes it known: the problem is proven
+  const known = await problemsOf(`Trebol []\nrows: [text "a"]\nremove/part rows 4 - 2\nrows: [buton "Oops"]\n${L}`);
+  assert.ok(known.some(l => l.includes('buton is not a style')) && !warned(known), known.join('\n'));
+  // a block a function of the program gives is not known
+  const given = await problemsOf(`Trebol []\nmake-rows: does [reduce ['text "a" 'buton "Oops"]]\nrows: make-rows\n${L}`);
+  assert.ok(warned(given), given.join('\n'));
+});
+
+test('what check cannot prove is a block it knows is not verified, never taken as no block', async () => {
+  const warned = (lines: string[]) => lines.some(l => l.includes('warning: not verified: (rows)'));
+  // copy of a literal block is a block, as written: the problem is proven
+  const copied = await problemsOf(`Trebol []\nrows: copy [buton "Oops"]\n${L}`);
+  assert.ok(copied.some(l => l.includes('buton is not a style')), copied.join('\n'));
+  // a value check cannot tell (the result of a native that may give a block, a path, a program function)
+  for (const set of ['rows: copy words-of system', 'rows: reduce [\'buton "Oops"]', 'rows: opts/rows', 'rows: first [[buton "Oops"]]']) {
+    const lines = await problemsOf(`Trebol []\nopts: #(rows: 1)\n${set}\n${L}`);
+    assert.ok(warned(lines), `${set}: ${lines.join('\n')}`);
+  }
+  // set where check does not know it runs
+  for (const step of ['if true [rows: reduce [\'buton "Oops"]]', 'foreach n [1] [rows: reduce [\'buton "Oops"]]']) {
+    const lines = await problemsOf(`Trebol []\n${step}\n${L}`);
+    assert.ok(warned(lines), `${step}: ${lines.join('\n')}`);
+  }
+  // a value that is no block, proven: nothing is said
+  for (const set of ['rows: 5', 'rows: "x"', 'rows: none', 'rows: join "a" "b"', 'rows: length? "abc"']) {
+    assert.deepEqual(await problemsOf(`Trebol []\n${set}\n${L}`), ['No problems.'], set);
+  }
+  // an alias through a get-word: the block it changes is not the one that was set, so no problem is claimed
+  const alias = await problemsOf(`Trebol []\nrows: [text "a" buton "Oops"]\nalias: :rows\nclear alias\n${L}`);
+  assert.ok(warned(alias) && !alias.some(l => l.includes('buton is not a style')), alias.join('\n'));
+});
+
+test('a block check knows only in part, or that a function sets by name, is not taken as proven', async () => {
+  const warned = (lines: string[]) => lines.some(l => l.includes('warning: not verified: (rows)'));
+  // copy/part is the start of the block, not all of it: no problem is claimed from the part that is left out
+  const part = await problemsOf(`Trebol []\nrows: copy/part [text "OK" buton "Unused"] 2\n${L}`);
+  assert.ok(warned(part) && !part.some(l => l.includes('buton is not a style')), part.join('\n'));
+  // set by name, in a function the program calls, or at the top level
+  for (const body of ['insert-rows: does [set \'rows [buton "Oops"]]\ninsert-rows', 'set \'rows [buton "Oops"]', 'name: \'rows\nset name [buton "Oops"]']) {
+    const lines = await problemsOf(`Trebol []\nrows: [text "a"]\n${body}\n${L}`);
+    assert.ok(warned(lines), `${body}: ${lines.join('\n')}`);
+  }
+  // a function that calls the one that sets, and a computed name that makes the word for the first time
+  for (const body of ['insert-rows: does [set \'rows [buton "Oops"]]\ninit: does [insert-rows]\ninit', 'insert-rows: does [set \'rows [buton "Oops"]]\nif true [insert-rows]', 'name: \'rows\nset name [buton "Oops"]']) {
+    const lines = await problemsOf(`Trebol []\n${body}\n${L}`);
+    assert.ok(warned(lines), `${body}: ${lines.join('\n')}`);
+  }
+  // a function that sets a number is no reason to doubt a word that holds one
+  assert.deepEqual(await problemsOf(`Trebol []\nrows: 0\nbump: does [rows: rows + 1]\nbump\n${L}`), ['No problems.']);
 });

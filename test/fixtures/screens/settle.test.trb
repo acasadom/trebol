@@ -1,0 +1,32 @@
+Trebol [title: "Screen tests read faces as the user sees them, with no see before"]
+
+"the reactions ran"
+[
+    ; when the app starts
+    all [b15/role = 'primary  b30/role = 'secondary  note/hint = "15 minutes"]
+]
+[
+    ; after a click
+    click "30 min"
+    all [b15/role = 'secondary  b30/role = 'primary]
+]
+[
+    ; after typing, and after a key
+    type "Note" "short"
+    click "15 min"
+    press/on "Enter" "Note"
+    all [b15/role = 'primary  note/hint = "15 minutes"  note/value = "short"]
+]
+
+"a face by what it shows"
+[
+    click "30 min"
+    b: face-of "30 min"
+    n: face-of "Note"
+    all [
+        b/role = 'primary
+        n/hint = "30 minutes"
+        same? b b30
+        error? try [face-of "45 min"]
+    ]
+]

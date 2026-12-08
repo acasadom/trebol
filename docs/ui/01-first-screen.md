@@ -131,8 +131,11 @@ It ends with an error status when there is a problem, so a script that publishes
 that is a word set to a block at the top of the program. For that one `check` does what `compose` does, with the block the
 word holds (`dialogs: [...]` and `view compose [(dialogs)]`), and reads the result as it reads any layout: the items of the
 block, or with `compose/only` the block itself, so `menu (looks)` is a menu list and `panel (rows)` is the faces of a panel.
-A paren that `compose` does not read (one inside a block, with no `compose/deep`) stays in the layout, and `check` says so.
+A paren that `compose` does not read stays in the layout, and `check` says so: one inside a block with no `compose/deep`, or one inside a block that `compose` put in (it does not read again what it brought).
 A problem in what a paren brings is said at the line of the view, as that is where it is put in.
+`check` takes a word as holding no block only when it can tell: a literal that is no block, or the result of a word that never gives one (`join`, `length?`). A word set to anything else it cannot read (`copy words-of x`, a path, a function of the program) or set inside an `if` or a loop holds a value `check` does not know, and a paren of it is not verified in the same way. `copy [...]` is a block as written, and is checked.
+
+If the program changes that block in a way `check` cannot follow (it takes off a number of items it computes, or changes the block inside an `if` or a function it cannot read, or through another word that holds it, or a function that calls the one that does), or sets a word by a name it computes (`set name [...]`, which may make any word a block, even one the program never set), `check` does not call the layout clean: it says `warning: not verified: (rows) ...` at the paren, and the file is not reported as having no problems. The warning does not fail the check.
 
 ## Putting it on the web
 

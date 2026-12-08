@@ -78,3 +78,40 @@ test('check says there is a problem exactly when running the layout is an error'
   // the cases are not all fine, nor all wrong: both sides of the measure are used
   assert.ok(errors > 100 && errors < cases.length - 30, `${errors} of ${cases.length} cases are errors`);
 });
+
+test('check reads a block the program changed as the interpreter does', async () => {
+  const starts = ['[buton "Unused"]', '[text "a" buton "Unused"]', '[text "a"]', '[]'];
+  const steps = [
+    '', 'clear rows', 'remove rows', 'remove/part rows 2', 'remove/part rows 1', 'take rows', 'take/part rows 2',
+    'append rows [buton "Oops"]', 'append/only rows [buton "Oops"]', 'insert rows [buton "x"]', 'insert/only rows [buton "x"]',
+    'clear rows\nrows: [buton "Oops"]', 'rows: [text "ok"]\nremove/part rows 1', 'reverse rows', 'append rows \'text',
+    'wipe: does [clear rows]', 'wipe: does [clear rows]\nwipe', 'if true [clear rows]', 'n: 2\nremove/part rows n',
+    'append rows [text "a"]\nremove/part rows 2', 'remove/part rows 4 - 2', 'remove/part rows 1 + 1', 'remove/part rows 2 * 1',
+  ];
+  const dir = mkdtempSync(join(tmpdir(), 'trebol-agrees-'));
+  const programs = starts.flatMap(start => steps.map(step => `Trebol []\nrows: ${start}\n${step}\np: layout compose [text "OK" (rows)]\n`));
+  const flagged: boolean[] = [];
+  const unverified: boolean[] = [];
+  for (let i = 0; i < programs.length; i++) {
+    const file = join(dir, `p${i}.trb`);
+    writeFileSync(file, programs[i]!);
+    const lines: string[] = [];
+    await check([file], l => lines.push(l));
+    flagged.push(lines.some(l => !l.includes('No problems') && !l.includes('warning: not verified')));
+    unverified.push(lines.some(l => l.includes('warning: not verified')));
+  }
+  const host = startHost({ onError: () => {}, loader: { base: 'file:///', read: href => readFile(fileURLToPath(href), 'utf8') } });
+  await startUi(host);
+  const differences: string[] = [];
+  for (let i = 0; i < programs.length; i++) {
+    let errored = false;
+    try { await runSource(host, programs[i]!.replace('Trebol []\n', '')); } catch { errored = true; }
+    // a program check cannot follow is left unflagged: only a problem check reports that the program does not have is a difference
+    if (flagged[i] && !errored) differences.push(`${JSON.stringify(programs[i])}  check: problem, runs: fine`);
+    // and a plain case it can follow must be reported
+    if (!flagged[i] && errored && !/n: 2|if true|wipe|[-+*] \d/.test(programs[i]!)) differences.push(`${JSON.stringify(programs[i])}  check: none, runs: error`);
+    // a program check cannot follow and that is an error when run is never presented as clean: check says it did not verify
+    if (!flagged[i] && errored && !unverified[i]) differences.push(`${JSON.stringify(programs[i])}  check: clean, runs: error, and no warning that it was not verified`);
+  }
+  assert.deepEqual(differences, []);
+});

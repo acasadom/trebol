@@ -96,6 +96,11 @@ test('on-leave keeps the screen when the user goes back or follows a link', asyn
   assert.ok(passed, lines.join('\n'));
 });
 
+test('the reactions run when the app starts and after each thing the user does: a face read by its name is as the user sees it', async () => {
+  const { passed, lines } = await ran(['test/fixtures/screens/settle.test.trb']);
+  assert.ok(passed, lines.join('\n'));
+});
+
 test('react, is and calc follow what they read, between the steps of a test', async () => {
   const { passed, lines } = await ran(['test/fixtures/screens/react.test.trb']);
   assert.ok(passed, lines.join('\n'));
@@ -141,6 +146,16 @@ test('an answer of cached that comes to a reaction whose cycle is cut is still s
   assert.ok(r.passed, r.lines.join('\n'));
   // the cycle is still cut, and said
   assert.ok(r.out.includes('cached-cycle.trb:5:17 is: left out'), r.out);
+});
+
+test('a react that reads no face, value or object by a path runs once, and the console says where it is', async () => {
+  const r = await ranPrinting(['test/fixtures/screens/react-once.test.trb']);
+  assert.ok(r.passed, r.lines.join('\n'));
+  // said once, of the button only: not of the react that reads a path, nor of is
+  assert.equal(r.out.split('runs only once').length - 1, 1, r.out);
+  // a react later with nothing to follow never runs, and is said so
+  assert.ok(r.out.includes('react-once.trb:14:23 react later: reads no face, value or object by a path, so it never runs'), r.out);
+  assert.ok(r.out.includes('react-once.trb:8:40 react: reads no face, value or object by a path, so it runs only once'), r.out);
 });
 
 test('the set-words of a serve block are local to its answer, and those of a test file are the file\'s own', async () => {

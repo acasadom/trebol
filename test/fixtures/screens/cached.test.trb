@@ -1,6 +1,7 @@
 Trebol [title: "Screen tests of cached and refresh"]
 
-bikes: []
+; what the server has when the app starts and asks for it
+bikes: [#(name: "Road")]
 asked: 0
 serve [
     GET "/api/bikes" [set 'asked asked + 1  copy/deep bikes]
@@ -9,23 +10,20 @@ serve [
 
 "cached"
 [
-    clear bikes  append bikes #(name: "Road")
     see "Road"  see "1 bikes"
 ]
 ; a post to the same path asks again, and what reads it follows
 [
-    clear bikes  append bikes #(name: "Road")
     see "1 bikes"
     type "Name" "City"  click "Add"
     see "City"  see "2 bikes"
 ]
+; what changes on the server is not seen until the app asks again
 [
-    clear bikes  asked: 0
-    see "0 bikes"
     append bikes #(name: "Gravel")
     see/not "Gravel"
     click "Again"
-    see "Gravel"  see "1 bikes"
+    see "Gravel"  see "2 bikes"
     asked = 2
 ]
 "an answer with no body"

@@ -9,6 +9,7 @@ import { get, str, own, display, flag, icon } from './faces.ts';
 import { type Mounted, host, rowOf, fire, el } from './mount.ts';
 import { handlerFor } from './events.ts';
 import { roleField, roleOf, paintRole } from './row-roles.ts';
+import { numericHeads } from './table-num.ts';
 
 /**
  * A column; `image` when it shows each row's picture, `round` when cut to a circle; `roleBy`, the field
@@ -143,6 +144,7 @@ export function syncRows(m: Mounted): void {
   const key = keyWord.t === K.Word || keyWord.t === K.LitWord ? (keyWord as WordCell).sym : ID;
   m.order = rowOrder(m.order, data, order, activeLanguage(host.rt), key, cellText);
   m.items = m.order.items;
+  if (m.box!.tagName === 'TBODY') numericHeads(m.box!.parentElement as HTMLTableElement, columns(f), m.items);
   drawRows(m);
   m.empty!.textContent = str(f, 'text') ?? own('empty');
   m.empty!.hidden = m.items.length > 0;

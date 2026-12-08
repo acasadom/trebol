@@ -1,6 +1,6 @@
 Trebol [
     title: "Screen tests: what a user does, without a browser"
-    exports: [serve reply click type choose attach pick-menu drag press say see see-mark dismiss test-answer test-route]
+    exports: [serve reply click type choose attach pick-menu drag press say see see-mark face-of dismiss test-answer test-route test-settle]
     parts: [%testing/server.trb %testing/faces.trb %testing/actions.trb]
 ]
 

@@ -30,7 +30,7 @@ import {
   series, form, errorField,
   type Cell, type BlockCell, type ObjectCell, type NativeDef, type FuncDef, type Step, type Task,
 } from '../core/index.ts';
-import { schedulerOf, spawn, taskResult, type Scheduler, type HostTask } from './scheduler.ts';
+import { schedulerOf, spawn, taskResult } from './scheduler.ts';
 
 type JsFunction = (...args: unknown[]) => unknown;
 
@@ -65,13 +65,9 @@ const call = registerNative({
 
 const isCallable = (c: Cell): boolean => c.t === K.Function || c.t === K.Native;
 
-/** Why a callback's promise was rejected, while the rejection may still go unhandled. */
-const failures = new WeakMap<object, { sch: Scheduler; error: ObjectCell; task: HostTask }>();
-
 /** A Trebol function as a JavaScript async function: each call runs it as a new task. */
 function callback(t: Task, fn: Cell): (...xs: unknown[]) => Promise<unknown> {
   const sch = schedulerOf(t);
-  watchRejections();
   const arity = ((fn as { p: FuncDef | NativeDef }).p).spec.base.length;
   return (...xs: unknown[]) => {
     const args: Cell[] = [];
@@ -88,41 +84,31 @@ function callback(t: Task, fn: Cell): (...xs: unknown[]) => Promise<unknown> {
       args.push(arg);
     }
     const task = spawn(sch, series([fn, ...args]));
-    return taskResult(task).then(r => (r.t === K.Unset ? undefined : JSON.parse(toJson(r)) as unknown), (e: unknown) => {
-      const error = e as ObjectCell;
-      const reason = new Error(form(errorField(error, 'message')));
-      failures.set(reason, { sch, error, task });
-      throw reason;
+    // Policy: a callback is a Trebol task, and a task that fails is reported (onError) whatever JavaScript does with
+    // the promise it got. The promise is an ordinary one that rejects; it is marked handled on this side so that
+    // the failure is not also left to the process as an unhandled rejection of its own.
+    const out = new Promise<unknown>((resolve, reject) => {
+      taskResult(task).then(r => {
+        try {
+          resolve(r.t === K.Unset ? undefined : JSON.parse(toJson(r)) as unknown);
+        } catch (e) {
+          reject(e);
+        }
+      }, (e: unknown) => {
+        const error = e as ObjectCell;
+        // JavaScript gets its answer first: the reporter is the host's, and when it fails that is its own failure,
+        // said on the console, never a reason for the promise to stay pending
+        reject(new Error(form(errorField(error, 'message'))));
+        try {
+          sch.onError(error, task);
+        } catch (reporterFailure) {
+          console.error('Trebol: the error reporter failed:', reporterFailure);
+        }
+      });
     });
+    out.catch(() => {});
+    return out;
   };
-}
-
-let watching = false;
-
-/** A callback's error nobody handles in JavaScript goes where any task's unwatched error goes. */
-function watchRejections(): void {
-  if (watching) return;
-  watching = true;
-  const g = globalThis as {
-    addEventListener?: (type: string, fn: (ev: { reason: unknown; preventDefault(): void }) => void) => void;
-    process?: { on(type: string, fn: (reason: unknown) => void): void };
-  };
-  const ours = (reason: unknown): boolean => {
-    const f = typeof reason === 'object' && reason !== null ? failures.get(reason) : undefined;
-    if (f === undefined) return false;
-    f.sch.onError(f.error, f.task);
-    return true;
-  };
-  if (typeof g.addEventListener === 'function') {
-    g.addEventListener('unhandledrejection', ev => {
-      if (ours(ev.reason)) ev.preventDefault();
-    });
-  } else if (typeof g.process?.on === 'function') {
-    // a listener replaces Node's default, so a rejection that is not ours is thrown as Node would
-    g.process.on('unhandledRejection', reason => {
-      if (!ours(reason)) throw reason;
-    });
-  }
 }
 
 function toTrebol(r: unknown, name: string): Step {
