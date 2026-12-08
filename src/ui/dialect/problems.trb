@@ -47,36 +47,212 @@ ui-sketch: function [
     reduce [either error? r [none] [r] found]
 ]
 
-; What the program has set a word to by a point of its top level, assignments before it only: a block, or none
-; for anything else (a later assignment, or a value check cannot know, is no block it can lay out).
+; What the program has set each word to by a point of its top level, found in one pass over the program and kept
+; for the next question (check asks one per paren of a compose, in order). A word holds a block, or none for
+; anything else (a value check cannot know is no block it can lay out, and its paren is taken on trust), or #lost: a
+; word that held a block and then was changed or aliased in a way check cannot follow (its paren is not verified, and
+; check says so). The code before the point is followed in order, as it runs: the
+; last assignment is the value, and what changes the block after it is carried out on a copy when that can be
+; known without running anything the program wrote (literal operands, and nothing after them that continues the
+; expression); anything else makes it unknown (#lost for a block).
 ; The words that change the series they are given, where it is.
-changers: [clear remove take append insert change poke trim reverse sort swap replace move alter]
+; A word that holds a block, or was lost, becomes lost: its block is not known any more.
+lose: function [s [object!] w [word!] /local v] [
+    v: select s/vals w
+    if any [block? :v  #lost = :v] [put s/vals w #lost]
+]
 
-; Whether the code, or a block inside it, changes the block that name holds, where it is: a changer given it,
-; or a set-path of it. What check read of it at its assignment is then not what compose will find.
-changed?: function [code [block! paren!] name [word!] /local x a] [
+; Every word that holds a block, or was lost, becomes lost: a word set by a name that is computed may be any.
+; The scan notes it: a word that was never set, or set to no block, may be set to a block by that write too.
+lose-all: function [s [object!]] [
+    s/unknown: true
+    foreach w keys-of s/vals [lose s w]
+]
+
+changers: [clear remove take append insert change poke trim reverse sort swap replace move alter]
+; The words that make a function, which only declares its body: the body runs when the function is called.
+function-makers: [does func function has]
+
+; The place of the scan: the program it reads, how far it has gone, the words it has seen set, and the words each
+; function of the program changes when called.
+scan-cache: none
+
+; Whether x is a word that is an infix operator (+ - and so on): the expression goes on after what is before it.
+infix?: function [x] [to logic! all [word? :x  value? x  op? get x]]
+
+; Whether a set-word given a, with b after it, is set to a value that is no block: a literal that is not one, or
+; the result of an operator (n + 1).
+plain-value?: function [a b] [
+    to logic! any [
+        none? :a
+        not any [word? :a  get-word? :a  path? :a  get-path? :a  paren? :a  block? :a]
+        all [word? :a  find [none true false on off yes no] :a]
+        all [word? :a  infix? :b]
+    ]
+]
+
+; Whether x is set, or one of its refinements: it sets the word it is given, which may be any.
+setter?: function [x] [to logic! any [all [word? :x  x = 'set]  all [path? :x  'set = first x]]]
+
+; Every word the code changes, or sets, however deep: a changer given it (a plain word or a path with refinements,
+; remove/part), a set-word or a set-path of it.
+changes-of: function [code [block! paren!] out [block!] fns [map!] seen [block!] /local x a body] [
     while [not tail? code] [
         x: first code
         case [
-            all [word? :x  find changers x  not tail? next code] [
-                a: second code
-                if name = case [word? :a [a]  path? :a [first a]  get-word? :a [to word! a]  true [none]] [return true]
+            any [all [word? :x  find changers x]  all [path? :x  find changers first x]] [
+                a: pick code 2
+                if word? :a [append out a]
             ]
-            all [set-path? :x  name = first x] [return true]
-            any [block? :x  paren? :x] [if changed? x name [return true]]
+            set-word? :x [unless plain-value? pick code 2 pick code 3 [append out to word! x]]
+            set-path? :x [append out first x]
+            setter? :x [append out either lit-word? pick code 2 [to word! pick code 2] ['*]]
+            any [block? :x  paren? :x] [changes-of x out fns seen]
+            all [word? :x  body: select fns x  not find seen x] [append seen x  changes-of body out fns seen]
         ]
         code: next code
     ]
-    false
+    out
 ]
 
-block-before: function [top [block!] at [integer!] name [word!] /local v n] [
-    v: none
-    parse copy/part top at [any [
-        n: set-word! if ((to word! first n) = name) (v: either block? second n [second n] [none])
-        | skip
-    ]]
-    if all [v  changed? copy/part top at name] [return none]
+; How many operands a changer takes after the series, with the refinements the path gives it.
+operands: function [op [word! path!] /local refs on? n] [
+    refs: either path? op [to block! next op] [copy []]
+    n: 0
+    on?: true
+    foreach w next words-of get either path? op [first op] [op] [
+        either refinement? w [on?: to logic! find refs to word! w] [if on? [n: n + 1]]
+    ]
+    n
+]
+
+; The block a changer leaves, when its operands are all literals (data, not code) and the expression ends with
+; them (remove/part rows 4 - 2 is not remove/part rows 4): the operation is done on a copy of the block. None
+; when it is not known.
+changed-block: function [op [word! path!] blk [block!] after [block!] /local n args c r] [
+    n: operands op
+    args: copy/part after n
+    if n > length? args [return none]
+    foreach a args [unless find [integer! decimal! string! block! lit-word! char!] type?/word :a [return none]]
+    repeat i n + 1 [if infix? pick after i [return none]]
+    c: copy/deep blk
+    code: copy []
+    append code op
+    append/only code c
+    append code args
+    if error? try [do code] [return none]
+    c
+]
+
+; Every word the code sets, however deep.
+sets-of: function [code [block! paren!] out [block!] fns [map!] seen [block!] /local x body] [
+    while [not tail? code] [
+        x: first code
+        case [
+            set-word? :x [unless plain-value? pick code 2 pick code 3 [append out to word! x]]
+            setter? :x [append out either lit-word? pick code 2 [to word! pick code 2] ['*]]
+            any [block? :x  paren? :x] [sets-of x out fns seen]
+            all [word? :x  body: select fns x  not find seen x] [append seen x  sets-of body out fns seen]
+        ]
+        code: next code
+    ]
+    out
+]
+
+; The words that give a value that is no block: what they are given can tell it, and a word that is not one of
+; these (a function of the program, a native that may give a block) gives a value check cannot know.
+plain-givers: [join form mold rejoin to-string to-integer to-decimal to-word to-logic now length? uppercase lowercase add subtract multiply divide random ask]
+
+; Whether x is copy, or copy/deep: what follows it is copied whole (copy/part is the start of it only).
+copier?: function [x] [to logic! any [all [word? :x  x = 'copy]  all [path? :x  'copy = first x  2 = length? x  'deep = second x]]]
+
+; What a word holds after a set-word gives it the value that starts with nxt: none for a value that is no block,
+; #lost for one check cannot tell (the call of a function, a path, an alias of a block: either may change the block
+; from now on, so the word aliased is lost too).
+value-given: function [s [object!] nxt /local src v] [
+    if find [none true false on off yes no] :nxt [return none]
+    src: case [word? :nxt [nxt]  get-word? :nxt [to word! nxt]  true [none]]
+    if all [none? src  not any [path? :nxt  get-path? :nxt  paren? :nxt]] [return none]
+    if none? src [return #lost]
+    v: select s/vals src
+    case [
+        any [block? :v  #lost = :v] [lose s src  #lost]
+        select s/fns src [#lost]
+        find s/vals src [none]
+        find plain-givers src [none]
+        all [word? :nxt  #"?" = last form nxt] [none]
+        true [#lost]
+    ]
+]
+
+; Moves the scan of top on to the tokens before at.
+scan-to: function [top [block!] at [integer!] /local s code x nxt body size ws] [
+    s: scan-cache
+    unless all [s  same? s/top top  s/at <= at] [
+        s: make object! [top: none  at: 0  vals: none  fns: none  unknown: false]
+        s/top: top
+        s/vals: make map! []
+        s/fns: make map! []
+        set 'scan-cache s
+    ]
+    code: skip top s/at
+    while [(index? code) <= at] [
+        x: first code
+        nxt: either (index? code) < at [pick code 2] [none]
+        case [
+            all [set-word? :x  word? :nxt  find function-makers nxt] [
+                size: either 'does = nxt [3] [4]
+                body: pick code size
+                ; a function of the program that changes a word is changed by calling it, not by declaring it
+                if block? :body [put s/fns to word! x body]
+                put s/vals to word! x none
+                code: skip code size
+            ]
+            set-word? :x [
+                w: to word! x
+                case [
+                    block? :nxt [put s/vals w nxt  code: skip code 2]
+                    ; copy [...] is a block of its own, as written
+                    all [copier? :nxt  block? pick code 3] [put s/vals w pick code 3  code: skip code 3]
+                    true [
+                        put s/vals w value-given s :nxt
+                        code: next code
+                    ]
+                ]
+            ]
+            all [word? :x  ws: select s/fns x] [
+                foreach w changes-of ws copy [] s/fns copy [] [either w = '* [lose-all s] [lose s w]]
+                foreach w sets-of ws copy [] s/fns copy [] [either w = '* [lose-all s] [put s/vals w #lost]]
+                code: next code
+            ]
+            setter? :x [either lit-word? :nxt [put s/vals to word! nxt #lost] [lose-all s]  code: next code]
+            all [any [all [word? :x  find changers x]  all [path? :x  find changers first x]]  word? :nxt] [
+                v: select s/vals nxt
+                if #lost = :v [v: none  put s/vals nxt #lost]
+                if block? :v [put s/vals nxt any [changed-block x v skip code 2  #lost]]
+                code: skip code 2
+            ]
+            set-path? :x [lose s first x  code: next code]
+            any [block? :x  paren? :x] [
+                foreach w changes-of x copy [] s/fns copy [] [either w = '* [lose-all s] [either any [block? select s/vals w  #lost = select s/vals w] [lose s w] [put s/vals w none]]]
+                ; a word set inside may or may not be set, to what check cannot tell
+                foreach w sets-of x copy [] s/fns copy [] [either w = '* [lose-all s] [put s/vals w #lost]]
+                code: next code
+            ]
+            true [code: next code]
+        ]
+    ]
+    ; a statement that goes on past the point is not kept: the next question reads it whole
+    either (index? code) - 1 > at [set 'scan-cache none] [s/at: (index? code) - 1]
+    s
+]
+
+; What the program has set the word to before the token at, in the program top: a block, lost, or none.
+block-before: function [top [block!] at [integer!] name [word!] /local s v] [
+    s: scan-to top at
+    v: select s/vals name
+    ; a write by a name check cannot tell may have made any word a block
+    if all [s/unknown  not block? :v] [return #lost]
     v
 ]
 
@@ -101,9 +277,13 @@ plain-block: function [b [block!] /local out] [
     out
 ]
 
-composed: function [b [block!] top [block!] at [integer!] deep? [logic!] only? [logic!] /local known walk] [
-    known: function [w] [
-        all [paren? :w  1 = length? w  word? first w  block-before top at first w]
+composed: function [b [block!] top [block!] at [integer!] deep? [logic!] only? [logic!] /local known unverified walk] [
+    known: function [w /local v] [
+        all [paren? :w  1 = length? w  word? first w  v: block-before top at first w  block? :v  v]
+    ]
+    ; a paren of a word that held a block check lost track of: what it puts in the layout is not checked
+    unverified: function [w] [
+        all [paren? :w  1 = length? w  word? first w  #lost = block-before top at first w]
     ]
     ; in place, on a copy: what is not changed keeps the place it was written at
     walk: function [blk [block!] read? [logic!] /local x v] [
@@ -118,6 +298,10 @@ composed: function [b [block!] top [block!] at [integer!] deep? [logic!] only? [
                     ]
                 ]
                 block? :x [walk x deep?  blk: next blk]
+                unverified x [
+                    append ui-checking reduce [x rejoin ["warning: not verified: (" first x ") held a block that the program then changed in a way check cannot follow, so what it puts in the layout was not checked"]]
+                    blk: next blk
+                ]
                 true [blk: next blk]
             ]
         ]
@@ -135,6 +319,7 @@ ui-check: function [
     /local b p n m rest old
 ] [
     set 'ui-checking copy []
+    set 'scan-cache none
     blocks: copy []
     program: code
     ; the blocks after view, layout and stylize, in code and in the blocks inside it
