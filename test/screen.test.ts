@@ -148,6 +148,14 @@ test('an answer of cached that comes to a reaction whose cycle is cut is still s
   assert.ok(r.out.includes('cached-cycle.trb:5:17 is: left out'), r.out);
 });
 
+test('a react that reads no face, value or object by a path runs once, and the console says where it is', async () => {
+  const r = await ranPrinting(['test/fixtures/screens/react-once.test.trb']);
+  assert.ok(r.passed, r.lines.join('\n'));
+  // said once, of the button only: not of the react that reads a path, nor of is
+  assert.equal(r.out.split('runs only once').length - 1, 1, r.out);
+  assert.ok(r.out.includes('react-once.trb:8:40 react: reads no face, value or object by a path, so it runs only once'), r.out);
+});
+
 test('the set-words of a serve block are local to its answer, and those of a test file are the file\'s own', async () => {
   const { passed, lines } = await ran(['test/fixtures/screens/local.test.trb']);
   assert.ok(passed, lines.join('\n'));

@@ -1,0 +1,13 @@
+Trebol [title: "A react that reads nothing it can follow runs once, and the console says so"]
+
+length: make object! [minutes: 15]
+minutes: does [length/minutes]
+
+view [
+    ; read through a function: nothing to follow
+    global b30: button "30 min" react [face/role: either minutes = 30 ['primary] ['secondary]] [length/minutes: 30]
+    ; read by a path: followed
+    global shown: text react [face/text: form length/minutes]
+    ; is with a plain word gives a value once, and is not said
+    text is [minutes]
+]

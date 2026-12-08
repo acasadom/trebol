@@ -1,0 +1,7 @@
+Trebol [title: "A react that reads nothing it can follow"]
+
+"runs once"
+[
+    click "30 min"
+    all [b30/role = 'secondary  shown/text = "30"]
+]
