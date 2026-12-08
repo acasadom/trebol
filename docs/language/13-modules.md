@@ -268,6 +268,37 @@ checks its arguments:
 inchesToCm.spec = '["A wheel size in centimetres." inches [number!]]';
 ```
 
+Some JavaScript asks for a function to call back: on each line, when something happens. Give it a Trebol
+function and JavaScript gets one it can call:
+
+```js
+// file: shop/report.js
+// Writes a stock report one line at a time, with whatever writer it is given.
+
+export async function eachLine(lines, write) {
+  for (const line of lines) await write(line);
+  return lines.length;
+}
+```
+
+```trebol-console
+>> report: import %shop/report.js
+== make object! [
+    each-line: #[native!]
+]
+>> report/each-line ["Wheels: 12" "Chains: 30"] func [line] [print ["-" line]]
+- Wheels: 12
+- Chains: 30
+== 2
+```
+
+Each call from JavaScript runs the function as a new task (page 12) and gives a promise of its result, so
+JavaScript waits for it with `await`. Arguments and the result cross as JSON, as above; an argument JavaScript
+leaves out is `none`, and extra ones are left out. An error in the function rejects the promise; when the
+JavaScript does not catch it, it is reported as the error of any task nobody waits for. JavaScript can keep the
+function and call it later, as often as it likes. Only a function given as an argument crosses this way: one
+inside a block or a map is left out, as JSON leaves it out.
+
 ## A package
 
 Modules other people wrote come as packages, installed with npm as JavaScript ones are:
