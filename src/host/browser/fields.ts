@@ -5,7 +5,7 @@
 import { K, NONE, TRUE, FALSE, string, form, spell, type Cell, type ObjectCell, type WordCell } from '../../core/index.ts';
 import { translate, activeLanguage, editLocal, readLocal, readDate, readRange, readTime, amountOf } from '../index.ts';
 import { inDevtools } from '../devtools.ts';
-import { get, str, optionValue, optionText, entriesOf, isGroup, fillSelect, display, flag, word, iconName, icon, hasRule } from './faces.ts';
+import { get, str, optionValue, optionText, entriesOf, isGroup, fillSelect, display, flag, word, iconName, icon, hasRule, own } from './faces.ts';
 import { type Mounted, host, newId, fire, el } from './mount.ts';
 import { calendar, openCalendar, closeCalendar } from './calendar.ts';
 import { times, openTimes, closeTimes } from './times.ts';
@@ -72,6 +72,26 @@ export function buildInput(face: ObjectCell, style: string, m: Mounted): HTMLEle
     if (style === 'time') pick.addEventListener('click', () => (times?.opener === pick ? closeTimes() : openTimes(face, pick)));
     else pick.addEventListener('click', () => (calendar?.opener === pick ? closeCalendar() : openCalendar(face, pick)));
     box.append(input, pick);
+    control.append(box, error);
+  } else if (style === 'password') {
+    // an eye shows what was typed and hides it again; the field keeps its own lock icon, if it has one
+    const box = el('div', svg !== null ? 'tb-date tb-input-icon' : 'tb-date');
+    const eye = el('button', 'tb-date-button tb-reveal');
+    eye.type = 'button';
+    eye.setAttribute('aria-pressed', 'false');
+    eye.setAttribute('aria-label', own('show-password'));
+    const shown = icon('eye');
+    if (shown !== null) eye.append(shown);
+    eye.addEventListener('click', () => {
+      const field = input as HTMLInputElement;
+      const on = field.type === 'password';
+      field.type = on ? 'text' : 'password';
+      eye.setAttribute('aria-pressed', on ? 'true' : 'false');
+      eye.setAttribute('aria-label', own(on ? 'hide-password' : 'show-password'));
+      eye.replaceChildren(...[icon(on ? 'eye-off' : 'eye')].filter(x => x !== null));
+    });
+    if (svg !== null) box.append(svg);
+    box.append(input, eye);
     control.append(box, error);
   } else if (svg !== null) {
     const box = el('div', 'tb-input-icon');

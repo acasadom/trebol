@@ -164,6 +164,11 @@ function draw(m: Mounted): void {
       const what = style === 'date' ? 'choose-date' : style === 'time' ? 'choose-time' : 'choose-dates';
       pick.setAttribute('aria-label', t !== null ? own(`${what}-of`, t) : own(what));
     }
+    if (style === 'password') {
+      const eye = m.input.nextElementSibling as HTMLButtonElement;
+      eye.disabled = m.input.disabled;
+      eye.setAttribute('aria-label', own(eye.getAttribute('aria-pressed') === 'true' ? 'hide-password' : 'show-password'));
+    }
     m.input.setAttribute('aria-required', required(f) ? 'true' : 'false');
     m.input.setAttribute('aria-invalid', err !== null ? 'true' : 'false');
     if (m.error !== null) m.error.textContent = err ?? '';

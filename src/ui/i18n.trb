@@ -57,6 +57,8 @@ i18n: make object! [
         orbit-more #(en: "+#1 more" es: "+#1 más")
         orbit-first #(en: "Back to the first" es: "Volver a los primeros")
         orbit-back-to #(en: "Back to #1" es: "Volver a #1")
+        show-password #(en: "Show password" es: "Mostrar contraseña")
+        hide-password #(en: "Hide password" es: "Ocultar contraseña")
         choose-date #(en: "Choose date" es: "Elegir fecha")
         choose-date-of #(en: "#1: choose date" es: "#1: elegir fecha")
         choose-time #(en: "Choose time" es: "Elegir hora")
