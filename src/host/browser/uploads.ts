@@ -8,6 +8,7 @@ import { fileHandle } from '../net.ts';
 import { get, str, own, flag, word, icon } from './faces.ts';
 import { type Mounted, host, newId, fire, el } from './mount.ts';
 import { int } from './drag.ts';
+import { setAsset, assetOf } from './assets.ts';
 import { fraction, required } from './fields.ts';
 
 export function buildUpload(face: ObjectCell, m: Mounted): HTMLElement {
@@ -126,7 +127,7 @@ export function syncMedia(m: Mounted): void {
   const f = m.face;
   const media = m.el as HTMLMediaElement;
   const src = str(f, 'value') ?? '';
-  if (media.getAttribute('src') !== src) media.src = src;
+  setAsset(media, 'src', src);
   const t = str(f, 'text');
   if (t !== null) media.setAttribute('aria-label', t);
   else media.removeAttribute('aria-label');
@@ -137,17 +138,17 @@ export function syncMedia(m: Mounted): void {
   media.autoplay = auto;
   if (!(media instanceof HTMLVideoElement)) return;
   const poster = str(f, 'poster') ?? '';
-  if (media.getAttribute('poster') !== poster) media.poster = poster;
+  setAsset(media, 'poster', poster);
   const lang = activeLanguage(host.rt);
   const tracks = captionTracks(f);
   const names = new Intl.DisplayNames([lang], { type: 'language' });
   const now = Array.from(media.querySelectorAll('track'));
-  if (now.map(x => `${x.srclang} ${x.getAttribute('src')}`).join('|') !== tracks.map(([l, s]) => `${l} ${s}`).join('|')) {
+  if (now.map(x => `${x.srclang} ${assetOf(x, 'src')}`).join('|') !== tracks.map(([l, s]) => `${l} ${s}`).join('|')) {
     media.replaceChildren(...tracks.map(([l, s]) => {
       const track = el('track') as HTMLTrackElement;
       track.kind = 'captions';
       track.srclang = l;
-      track.src = s;
+      setAsset(track, 'src', s);
       return track;
     }));
   }
@@ -254,7 +255,7 @@ export function syncPhoto(m: Mounted, err: string | null): void {
       img = el('img') as HTMLImageElement;
       frame.replaceChildren(img);
     }
-    if (img.getAttribute('src') !== src) img.src = src;
+    setAsset(img, 'src', src);
     img.alt = t;
   }
   (choose.lastChild as HTMLElement).textContent = own(src === null ? 'choose-photo' : 'change-photo');
@@ -336,7 +337,7 @@ export function syncUpload(m: Mounted, err: string | null): void {
     }
     if (href !== null && (str(file, 'type') ?? '').startsWith('image/')) {
       const thumb = el('img', 'tb-upload-thumb');
-      thumb.src = href;
+      setAsset(thumb, 'src', href);
       thumb.alt = '';
       li.append(thumb);
     }

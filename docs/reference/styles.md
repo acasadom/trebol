@@ -273,7 +273,7 @@ It takes what [`input`](#style-input) takes, and:
 - [`length`](#word-length) and two integers: the fewest and most letters it takes: length 8 64
 - [`pattern`](#word-pattern) and a block: a parse rule its text must match
 
-A field whose text is hidden.
+A field whose text is hidden. An eye button in the field shows the text while it is pressed on and hides it again.
 
 (style-number)=
 ## number
@@ -689,7 +689,7 @@ is written `button "Go" #search`.
 The icons, for `icon`, an icon before a face's text, a tile's `mark` and a menu's items; another name is a
 problem of the layout (`#hart is not an icon; did you mean #heart?`), and `ui-icons` is the list:
 
-`#search` `#plus` `#minus` `#close` `#check` `#chevron-left` `#chevron-right` `#chevron-up` `#chevron-down` `#chevrons-left` `#chevrons-right` `#arrow-left` `#arrow-right` `#arrow-up` `#arrow-down` `#edit` `#trash` `#user` `#mail` `#phone` `#info` `#warning` `#menu` `#home` `#folder` `#door` `#building` `#landmark` `#shield` `#fireworks` `#coins` `#book` `#scale` `#people` `#tree` `#truck` `#box` `#file` `#invoice` `#template` `#stack` `#image` `#settings` `#filter` `#refresh` `#undo` `#redo` `#download` `#upload` `#external` `#eye` `#lock` `#calendar` `#clock` `#star` `#heart` `#type` `#lines` `#rows` `#bold` `#italic` `#heading` `#list` `#list-ordered` `#link` `#hash` `#globe` `#banknote` `#check-square` `#toggle` `#radio` `#dropdown` `#panel` `#columns` `#grid` `#tabs` `#pointer`
+`#search` `#plus` `#minus` `#close` `#check` `#chevron-left` `#chevron-right` `#chevron-up` `#chevron-down` `#chevrons-left` `#chevrons-right` `#arrow-left` `#arrow-right` `#arrow-up` `#arrow-down` `#edit` `#trash` `#user` `#mail` `#phone` `#info` `#warning` `#menu` `#home` `#folder` `#door` `#building` `#landmark` `#shield` `#fireworks` `#coins` `#book` `#scale` `#people` `#tree` `#truck` `#box` `#file` `#invoice` `#template` `#stack` `#image` `#settings` `#filter` `#refresh` `#undo` `#redo` `#download` `#upload` `#external` `#eye` `#eye-off` `#lock` `#calendar` `#clock` `#star` `#heart` `#type` `#lines` `#rows` `#bold` `#italic` `#heading` `#list` `#list-ordered` `#link` `#hash` `#globe` `#banknote` `#check-square` `#toggle` `#radio` `#dropdown` `#panel` `#columns` `#grid` `#tabs` `#pointer`
 
 (style-button)=
 ## button

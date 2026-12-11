@@ -1,6 +1,7 @@
 // --- syncing -----------------------------------------------------------------------
 
 import { syncDevice } from './device.ts';
+import { setAsset, setBackdrop } from './assets.ts';
 import { syncResize, placeResize } from './resize.ts';
 import { K, form, intern, text, blockOf, type Cell, type ObjectCell, type BlockCell, type StringCell } from '../../core/index.ts';
 import { translate } from '../index.ts';
@@ -163,6 +164,11 @@ function draw(m: Mounted): void {
       const what = style === 'date' ? 'choose-date' : style === 'time' ? 'choose-time' : 'choose-dates';
       pick.setAttribute('aria-label', t !== null ? own(`${what}-of`, t) : own(what));
     }
+    if (style === 'password') {
+      const eye = m.input.nextElementSibling as HTMLButtonElement;
+      eye.disabled = m.input.disabled;
+      eye.setAttribute('aria-label', own(eye.getAttribute('aria-pressed') === 'true' ? 'hide-password' : 'show-password'));
+    }
     m.input.setAttribute('aria-required', required(f) ? 'true' : 'false');
     m.input.setAttribute('aria-invalid', err !== null ? 'true' : 'false');
     if (m.error !== null) m.error.textContent = err ?? '';
@@ -221,7 +227,7 @@ function draw(m: Mounted): void {
     case 'image': {
       const img = m.el as HTMLImageElement;
       const src = str(f, 'value') ?? '';
-      if (img.getAttribute('src') !== src) img.src = src;
+      setAsset(img, 'src', src);
       img.alt = t ?? '';
       img.classList.toggle('tb-round', flag(f, 'round'));
       // a size, as in Red: the image fills it, cut to fit
@@ -241,7 +247,7 @@ function draw(m: Mounted): void {
     }
     case 'desktop': case 'backdrop': {
       const src = str(f, 'value');
-      m.el.style.backgroundImage = src !== null ? `url(${JSON.stringify(src)})` : '';
+      setBackdrop(m.el, src);
       break;
     }
     case 'dialog': syncDialog(m); break;

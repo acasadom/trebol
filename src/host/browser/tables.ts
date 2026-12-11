@@ -10,6 +10,7 @@ import { type Mounted, host, rowOf, fire, el } from './mount.ts';
 import { handlerFor } from './events.ts';
 import { roleField, roleOf, paintRole } from './row-roles.ts';
 import { numericHeads } from './table-num.ts';
+import { setAsset } from './assets.ts';
 
 /**
  * A column; `image` when it shows each row's picture, `round` when cut to a circle; `roleBy`, the field
@@ -49,7 +50,7 @@ export function thumb(box: Element, v: Cell, round: boolean): void {
     if (old !== null) old.replaceWith(pic);
     else box.prepend(pic);
   }
-  if (src !== '' && pic!.getAttribute('src') !== src) (pic as HTMLImageElement).src = src;
+  if (src !== '') setAsset(pic!, 'src', src);
   pic!.classList.toggle('tb-round', round);
 }
 
