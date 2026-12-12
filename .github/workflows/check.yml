@@ -8,6 +8,7 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       matrix:
         node: [22, 24]
@@ -18,7 +19,9 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci
-      - run: npm run check
+      - run: npm run typecheck
+      # One test file at a time, and a test that hangs fails by name after two minutes instead of stalling the job.
+      - run: node --test --test-concurrency=1 --test-timeout=120000 "test/**/*.test.ts"
       - run: npm run build
 
   # Built apps in headless Chromium: the browser host, with a backend that answers slowly.
