@@ -8,6 +8,7 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       matrix:
         node: [22, 24]
@@ -18,7 +19,9 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci
-      - run: npm run check
+      - run: npm run typecheck
+      # One test file at a time: the Node 22 job was cancelled by the runner while many ran together.
+      - run: npm test -- --test-concurrency=1
       - run: npm run build
 
   # Built apps in headless Chromium: the browser host, with a backend that answers slowly.
