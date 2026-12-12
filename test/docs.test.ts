@@ -70,11 +70,14 @@ native('repaint', '[]', () => value(blockOf(K.Block, [])));
 // copy the docs build makes of them, so they are run from where they are written.
 const DEV = process.env['TREBOL_DEV'] ?? join(ROOT, '..', 'trebol-dev');
 const DESIGNER = join(isAbsolute(DEV) ? DEV : resolve(ROOT, DEV), 'docs', 'designer');
+// Trebol Desktop's pages are written in trebol-desktop the same way ($TREBOL_DESKTOP or ../trebol-desktop).
+const DESK = process.env['TREBOL_DESKTOP'] ?? join(ROOT, '..', 'trebol-desktop');
+const DESKTOP = join(isAbsolute(DESK) ? DESK : resolve(ROOT, DESK), 'docs', 'desktop');
 
 function pages(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap(e => {
     const path = join(dir, e.name);
-    if (e.isDirectory()) return e.name.startsWith('_') || path === join(DOCS, 'designer') ? [] : pages(path);
+    if (e.isDirectory()) return e.name.startsWith('_') || path === join(DOCS, 'designer') || path === join(DOCS, 'desktop') ? [] : pages(path);
     return e.name.endsWith('.md') && path !== join(DOCS, 'design.md') ? [path] : [];
   });
 }
@@ -167,8 +170,13 @@ before(async () => {
 after(() => supplier?.close());
 
 const designerPages = existsSync(DESIGNER) ? pages(DESIGNER) : [];
-for (const page of [...pages(DOCS), ...designerPages]) {
-  const name = designerPages.includes(page) ? join('designer', relative(DESIGNER, page)) : relative(DOCS, page);
+const desktopPages = existsSync(DESKTOP) ? pages(DESKTOP) : [];
+for (const page of [...pages(DOCS), ...designerPages, ...desktopPages]) {
+  const name = designerPages.includes(page)
+    ? join('designer', relative(DESIGNER, page))
+    : desktopPages.includes(page)
+      ? join('desktop', relative(DESKTOP, page))
+      : relative(DOCS, page);
   test(`docs: ${name}`, async () => {
     const md = readFileSync(page, 'utf8');
     const repl = new Repl(consoleHost(dirname(page)));

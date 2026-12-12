@@ -118,6 +118,23 @@ designer/07-the-code
 designer/08-machines
 ```
 
+## A window of its own
+
+The fourth tutorial takes Cog & Chain out of the browser: Trebol Desktop opens an app in a window of its own, packs it
+into one file, lets Python answer the app's calls and send it events, and runs a server inside the same
+process or reaches one somewhere else.
+
+```{toctree}
+:maxdepth: 1
+:caption: A window of its own
+
+desktop/01-a-window
+desktop/02-one-file
+desktop/03-python
+desktop/04-a-server
+desktop/05-the-designer
+```
+
 ```{toctree}
 :maxdepth: 1
 :caption: Reference
