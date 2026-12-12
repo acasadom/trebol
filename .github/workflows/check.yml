@@ -21,7 +21,7 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       # One test file at a time, and a test that hangs fails by name after two minutes instead of stalling the job.
-      - run: npm test -- --test-concurrency=1 --test-timeout=120000
+      - run: node --test --test-concurrency=1 --test-timeout=120000 "test/**/*.test.ts"
       - run: npm run build
 
   # Built apps in headless Chromium: the browser host, with a backend that answers slowly.
