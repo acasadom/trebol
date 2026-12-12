@@ -20,8 +20,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
-      # One test file at a time: the Node 22 job was cancelled by the runner while many ran together.
-      - run: npm test -- --test-concurrency=1
+      # One test file at a time, and a test that hangs fails by name after two minutes instead of stalling the job.
+      - run: npm test -- --test-concurrency=1 --test-timeout=120000
       - run: npm run build
 
   # Built apps in headless Chromium: the browser host, with a backend that answers slowly.
