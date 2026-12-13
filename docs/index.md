@@ -133,6 +133,7 @@ desktop/02-one-file
 desktop/03-python
 desktop/04-a-server
 desktop/05-the-designer
+desktop/06-node
 ```
 
 ```{toctree}
