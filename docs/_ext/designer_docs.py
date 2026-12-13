@@ -1,8 +1,10 @@
-"""The designer's pages: their source lives in trebol-dev, next to the designer.
+"""Pages written in other repositories, copied in before Sphinx reads the sources.
 
-Before Sphinx reads the sources, docs/designer/ is made a copy of docs/designer/ of a trebol-dev checkout,
-$TREBOL_DEV or ../trebol-dev (as tools/web.ts finds the designer's app). With no checkout the section is left
-out, and the toctree that names it says so as a warning.
+The designer's pages are written in trebol-dev, next to the designer, and Trebol Desktop's in trebol-desktop.
+Before Sphinx reads the sources, docs/designer/ and docs/desktop/ are made a copy of docs/designer/ of a
+trebol-dev checkout ($TREBOL_DEV or ../trebol-dev) and of docs/desktop/ of a trebol-desktop checkout
+($TREBOL_DESKTOP or ../trebol-desktop), as tools/web.ts finds the designer's app. With no checkout the section
+is left out, and the toctree that names it says so as a warning.
 """
 
 import os
@@ -11,20 +13,28 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 
+# section folder in docs/ -> (environment variable, default checkout)
+SECTIONS = {
+    "designer": ("TREBOL_DEV", "trebol-dev"),
+    "desktop": ("TREBOL_DESKTOP", "trebol-desktop"),
+}
 
-def source():
-    dev = Path(os.environ.get("TREBOL_DEV") or ROOT.parent / "trebol-dev")
-    if not dev.is_absolute():
-        dev = ROOT / dev
-    return dev / "docs" / "designer"
+
+def source(section):
+    var, repo = SECTIONS[section]
+    checkout = Path(os.environ.get(var) or ROOT.parent / repo)
+    if not checkout.is_absolute():
+        checkout = ROOT / checkout
+    return checkout / "docs" / section
 
 
 def copy(app, config):
-    src = source()
-    dst = Path(app.srcdir) / "designer"
-    shutil.rmtree(dst, ignore_errors=True)
-    if src.is_dir():
-        shutil.copytree(src, dst)
+    for section in SECTIONS:
+        src = source(section)
+        dst = Path(app.srcdir) / section
+        shutil.rmtree(dst, ignore_errors=True)
+        if src.is_dir():
+            shutil.copytree(src, dst)
 
 
 def setup(app):

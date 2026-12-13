@@ -8,3 +8,5 @@ _site/
 __pycache__/
 _trebol-dev/
 docs/designer/
+_trebol-desktop/
+docs/desktop/

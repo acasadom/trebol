@@ -24,6 +24,11 @@ jobs:
         with:
           repository: acasadom/trebol-dev
           path: _trebol-dev
+      # the pages of Trebol Desktop, written there
+      - uses: actions/checkout@v4
+        with:
+          repository: acasadom/trebol-desktop
+          path: _trebol-desktop
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -32,6 +37,7 @@ jobs:
       - run: npm run site
         env:
           TREBOL_DEV: _trebol-dev
+          TREBOL_DESKTOP: _trebol-desktop
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
