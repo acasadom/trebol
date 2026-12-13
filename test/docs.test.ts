@@ -66,9 +66,9 @@ native('set-unsaved', '[on [logic!]]', (_t, f) => value(f.args[0]!));
 native('hide-toast', '[id [integer!]]', () => value(UNSET));
 native('repaint', '[]', () => value(blockOf(K.Block, [])));
 
-// The designer's pages are written in trebol-dev ($TREBOL_DEV or ../trebol-dev); docs/designer/ is only the
+// The designer's pages are written in trebol-designer ($TREBOL_DESIGNER or ../trebol-designer); docs/designer/ is only the
 // copy the docs build makes of them, so they are run from where they are written.
-const DEV = process.env['TREBOL_DEV'] ?? join(ROOT, '..', 'trebol-dev');
+const DEV = process.env['TREBOL_DESIGNER'] ?? join(ROOT, '..', 'trebol-designer');
 const DESIGNER = join(isAbsolute(DEV) ? DEV : resolve(ROOT, DEV), 'docs', 'designer');
 // Trebol Desktop's pages are written in trebol-desktop the same way ($TREBOL_DESKTOP or ../trebol-desktop).
 const DESK = process.env['TREBOL_DESKTOP'] ?? join(ROOT, '..', 'trebol-desktop');

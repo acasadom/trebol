@@ -6,7 +6,7 @@ _site/
 *.log
 .DS_Store
 __pycache__/
-_trebol-dev/
+_trebol-designer/
 docs/designer/
 _trebol-desktop/
 docs/desktop/
