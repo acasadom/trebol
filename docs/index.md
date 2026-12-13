@@ -100,7 +100,7 @@ ui/13-styles-of-your-own
 
 ## Design with the mouse
 
-The third tutorial builds the same screens again in the designer, `trebol-dev`: faces added from a menu,
+The third tutorial builds the same screens again in the designer, `trebol-designer`: faces added from a menu,
 their properties and events set with the mouse, the screen in sight all the time, and the code written back
 as you would write it. Its last page draws a machine and tries it.
 

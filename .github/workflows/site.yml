@@ -22,8 +22,8 @@ jobs:
       # the designer, built into designer/ as a demo
       - uses: actions/checkout@v4
         with:
-          repository: acasadom/trebol-dev
-          path: _trebol-dev
+          repository: acasadom/trebol-designer
+          path: _trebol-designer
       # the pages of Trebol Desktop, written there
       - uses: actions/checkout@v4
         with:
@@ -36,7 +36,7 @@ jobs:
       - run: npm ci
       - run: npm run site
         env:
-          TREBOL_DEV: _trebol-dev
+          TREBOL_DESIGNER: _trebol-designer
           TREBOL_DESKTOP: _trebol-desktop
       - uses: actions/upload-pages-artifact@v3
         with:

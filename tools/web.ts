@@ -4,7 +4,7 @@
 //
 // out/ is the app of site/ built by `trebol build` (the front page, the gallery and the games), out/docs/ is
 // the documentation Sphinx built into docs/_build/html (run `npm run docs` first), out/designer/ is the
-// designer of trebol-dev (its app/, from a checkout in $TREBOL_DEV or ../trebol-dev) as a demo page, and
+// designer of trebol-designer (its app/, from a checkout in $TREBOL_DESIGNER or ../trebol-designer) as a demo page, and
 // out/404.html sends an address of the documentation from before it moved under docs/ to its new place, and a
 // folder of the documentation with no index.html (a tutorial: docs/language/) gets one that opens its first page.
 
@@ -14,8 +14,8 @@ import { buildApp } from './bundle.ts';
 
 const ROOT = join(import.meta.dirname, '..');
 const DOCS = join(ROOT, 'docs', '_build', 'html');
-/** A checkout of trebol-dev, whose app/ is the designer. */
-const DESIGNER = resolve(process.env.TREBOL_DEV ?? join(ROOT, '..', 'trebol-dev'), 'app');
+/** A checkout of trebol-designer, whose app/ is the designer. */
+const DESIGNER = resolve(process.env.TREBOL_DESIGNER ?? join(ROOT, '..', 'trebol-designer'), 'app');
 
 /** A page for addresses that are not there: one outside docs/ is tried again under it, once. */
 export const NOT_FOUND = `<!doctype html>
