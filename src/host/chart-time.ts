@@ -89,6 +89,8 @@ export interface TimeTick { ms: number; text: string }
  * step of months says the year in January, so the reader always knows where the axis is.
  */
 export function timeTicks(from: number, to: number, width: number, lang: string, charPx = 7.2): TimeTick[] {
+  // an axis with no points has no ends: no ticks (Intl would throw on an invalid date)
+  if (!Number.isFinite(from) || !Number.isFinite(to)) return [];
   if (!(to > from)) return [{ ms: from, text: pointText(from, 0, false, lang) }];
   for (const [unit, n] of STEPS) {
     if ((to - from) / (LENGTH[unit] * n) > width / 40) continue;

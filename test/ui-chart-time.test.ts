@@ -44,6 +44,11 @@ describe('rows on a time axis', () => {
     assert.equal(timeTicks(at(2026, 3, 1), at(2026, 3, 31), 600, 'es').some(t => t.text.includes('mar')), true);
   });
 
+  test('an axis with no points has no steps', () => {
+    assert.deepEqual(timeTicks(undefined as unknown as number, undefined as unknown as number, 600, 'en'), []);
+    assert.deepEqual(timeTicks(NaN, NaN, 600, 'en'), []);
+  });
+
   test('a point says its day, and its time when it has one', () => {
     assert.equal(pointText(at(2026, 1, 10), 0, true, 'en-GB'), '10 Jan 2026');
     assert.equal(pointText(at(2026, 1, 10, 9, 30), 86400000, false, 'en-GB'), '10 Jan 2026, 9:30');
