@@ -1443,6 +1443,14 @@ test('calc: a field whose value comes from a formula', async () => {
     reduce [a/3/value b/3/value f/pane/2/value]`), '[6 20 26]');
 });
 
+test('calc: a formula that raises is told once, one that only lacks a value is not', async () => {
+  const f = `v: view [form [number qty "Qty"  number total "Total" calc [100 / ((any [values/qty 1]) - 1)]  number ok "Ok" calc [values/qty * 2]]]
+    f: v/pane/1  q: f/pane/1  `;
+  assert.equal(await ev(f + `a: ui-react v  b: ui-react v  ui-input q "3"  c: ui-react v  reduce [length? a  b  c  f/pane/2/value]`),
+    '[1 [] [] 50]');
+  assert.match(await ev(f + 'first ui-react v'), /calc: the formula raised an error.*divide by zero/);
+});
+
 test('react and is: a face follows the facets its block reads', async () => {
   const v = `n: 0  v: view [
       name: field "Name"
