@@ -357,6 +357,13 @@ describe('validation', () => {
     assert.equal(r, '["Enter an even number" none none "Codes start with SH-" "Not a shop code" none "No es un código de la tienda" "Even, please" [[even]]]');
   });
 
+  test('global before a field sets its name as a word, like before a table', async () => {
+    const r = await ev(`
+      view [form [global field campo "C"  global number num "N"  global rows items "L" [field p "P"]]  global table filas [a]]
+      reduce [object? campo  campo/name  object? num  object? items  object? filas]`);
+    assert.equal(r, '[true campo true true true]');
+  });
+
   test('a rule of your own may also name its field', async () => {
     const r = await ev(`
       rule 'nif "Wrong NIF" [find/match value "X"]
