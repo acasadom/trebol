@@ -49,3 +49,14 @@ test('headers of a table of objects are not worked out again while its rows did 
   numericHeads(table, cols, rows);
   assert.equal(reads.n, 0);
 });
+
+test('a column whose every value is none is not numeric, and one with a number among nones is', () => {
+  const keys = ['a', 'b'].map(intern);
+  const row = (a: Cell, b: Cell) => ({ row: { t: K.Object, ctx: { keys, vals: [a, b], parent: null } } as unknown as Cell });
+  const none = { t: K.None } as Cell;
+  const rows = [row(none, none), row(none, { t: K.Integer, v: 3 } as Cell), row(none, none)];
+  const cols = ['a', 'b'].map(n => ({ sym: intern(n) })) as never[];
+  const { table, flags } = fakeTable(2);
+  numericHeads(table, cols, rows);
+  assert.deepEqual(flags, [false, true]);
+});
