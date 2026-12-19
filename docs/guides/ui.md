@@ -68,6 +68,12 @@ all of it without asking.
   other's. It needs a layout that waits while it is being built, which is rare, and the result is a
   misplaced message, never a wrong screen. A fix would need state per task in the core, which no other
   feature asks for yet.
+- **`trebol build` does not pre-render.** The built page starts with an empty body and the app draws every
+  face in the browser, so the served HTML has no buttons or text until the script runs. Search engines that
+  do not run scripts, and previews of a link, see an empty page. Trebol is made for apps behind a login,
+  where that does not matter. Pre-rendering would need to run the program at build time with a stand-in for
+  the DOM and make the browser adopt the result without drawing it twice; that is a large feature for a use
+  that is not the target, so it is not planned.
 
 ## Why this way — and the alternatives
 
