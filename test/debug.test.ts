@@ -2,7 +2,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   makeRuntime, load, bindSeries, newTask, run, mold, callDepth,
-  newProbe, setBreakpoints, frames, variables, evaluateIn,
+  newProbe, setBreakpoints, frames, variables, evaluateIn, words, parts,
   type Task, type RunResult,
 } from '../src/core/index.ts';
 
@@ -115,6 +115,21 @@ describe('debugger probe', () => {
     const c = start('r: attempt [1 / 0]\nr', 'caught.trb');
     c.probe!.onError = true;
     assert.equal(run(c).k, 'done');
+  });
+
+  test('words hides natives, or with globals what lib gave, and parts opens blocks and objects', () => {
+    const t = start('items: [10 20]  o: make object! [a: 1  b: "x"]  total: 3  none-block: []');
+    assert.equal(run(t).k, 'done');
+    const rt = t.rt;
+    const mine = (g: boolean) => words(rt, rt.user, g).map(v => v.name);
+    assert.deepEqual(mine(true), ['items', 'o', 'total', 'none-block']);
+    assert.equal(mine(false).includes('items'), true);
+    assert.equal(mine(false).includes('add'), false);
+    const get = (n: string) => words(rt, rt.user, true).find(v => v.name === n)!.value;
+    assert.deepEqual(parts(get('items'))!.map(v => `${v.name}=${mold(v.value)}`), ['1=10', '2=20']);
+    assert.deepEqual(parts(get('o'))!.map(v => `${v.name}=${mold(v.value)}`), ['a=1', 'b="x"']);
+    assert.equal(parts(get('total')), null);
+    assert.equal(parts(get('none-block')), null);
   });
 
   test('library code is not paused in, nor shown in the stack', () => {
