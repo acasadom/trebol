@@ -209,12 +209,12 @@ ui-style-words: function [def] [
 ui-choices: func [c] [either word? c [get c] [c]]
 
 ; A word names a field or labels a face right after its style when it is no word of the style.
-; email, url and integer are rules but also common names.
+; email, url and integer are rules but also common names, and so is a rule of your own: `field nif "NIF" nif`.
 ui-name?: function [def w] [
     not any [
         event-word? w
         find [global required react is calc slot] w
-        all [find ui-style-words def w  not find [email url integer] w]
+        all [find ui-style-words def w  not find [email url integer] w  not select custom-rules w]
     ]
 ]
 

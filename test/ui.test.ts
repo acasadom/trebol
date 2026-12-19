@@ -357,6 +357,16 @@ describe('validation', () => {
     assert.equal(r, '["Enter an even number" none none "Codes start with SH-" "Not a shop code" none "No es un código de la tienda" "Even, please" [[even]]]');
   });
 
+  test('a rule of your own may also name its field', async () => {
+    const r = await ev(`
+      rule 'nif "Wrong NIF" [find/match value "X"]
+      fs: layout/only [field nif "NIF" nif  field other "O"]
+      f: fs/1
+      ui-input f "Y"
+      reduce [f/name f/rules validate-face f]`);
+    assert.equal(r, '[nif [[nif]] "Wrong NIF"]');
+  });
+
   test('a rule takes no word of the dialect or of Trebol\'s texts, and a typo names it', async () => {
     const r = await ev(`
       rule 'even "Enter an even number" [even? to integer! value]

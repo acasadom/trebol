@@ -161,6 +161,7 @@ Pick a Sunday and leave the field. A `check` runs whenever its value changes, so
 that has to ask a server is a `check-async`, which a later page uses.
 
 A rule the shop needs in many fields gets a name with `rule`, and then goes after a field as `email` does.
+A rule may also be the name of a field, as `email` may: `field nif "NIF" nif` names the field `nif` and adds the rule `nif`.
 The shop's frame numbers are two letters and six digits:
 
 ```trebol-ui
