@@ -364,6 +364,16 @@ describe('validation', () => {
     assert.equal(r, '[true campo true true true]');
   });
 
+  test('a rule that raises marks its field, blocks the form and is told in the console', async () => {
+    const r = await ev(`
+      rule 'boom "Never" [1 / 0]
+      v: view [form [field a "A" boom  field b "B" check [none + 1]  submit "Go" []]]
+      f: v/pane/1  a: f/pane/1  b: f/pane/2
+      ui-input a "x"  ui-input b "y"
+      reduce [validate-face a  validate-face b  ui-react v]`);
+    assert.match(r, /^\["The rule boom failed: attempt to divide by zero" "The rule check failed: .*" \["boom: the rule raised/);
+  });
+
   test('a rule of your own may also name its field', async () => {
     const r = await ev(`
       rule 'nif "Wrong NIF" [find/match value "X"]

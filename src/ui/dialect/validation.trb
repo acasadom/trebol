@@ -83,13 +83,23 @@ validate-face: function [
                 other: find-named f r/2
                 if all [other  v <> other/value] [message 'match reduce [label-of other]]
             ]
-            check [check-result run-handler f r/2]
+            check [check-result rule-run f r/2 'check]
         ] [
-            if b: select custom-rules first r [check-result/as run-handler f b first r]
+            if b: select custom-rules first r [check-result/as rule-run f b first r first r]
         ]
         if problem [return problem]
     ]
     f/async-error
+]
+
+; Runs the body of a rule. One that raises is a bug of the program: the field says so, which
+; blocks the form, and the console is told (at the end of the round) instead of the page stopping.
+rule-run: function [f body key] [
+    v: try [run-handler f body]
+    unless error? :v [return :v]
+    text: rejoin [key ": the rule raised an error, so the field is not valid: " v/message]
+    unless find ui-react-notes text [append ui-react-notes text]
+    rejoin ["The rule " key " failed: " v/message]
 ]
 
 check-result: func [result /as key "The message of this rule, not check's"] [
