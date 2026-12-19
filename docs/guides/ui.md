@@ -59,6 +59,16 @@ named by their icon, and a box that scrolls with nothing focusable inside (a lon
 table of plain cells) taking keyboard focus while it scrolls, so the arrow keys can scroll it. An app gets
 all of it without asking.
 
+## Known limits
+
+- **Problems of a layout are collected in one place per call.** While `layout` reads a block it keeps the
+  problems it finds in a list, and that list is shared by the whole program. A nested layout is safe: it
+  keeps a list of its own. But two tasks that both build a layout with a `wait` in the middle of it (for
+  example a choice block that waits for the user) can end up with their problems mixed: one task may see the
+  other's. It needs a layout that waits while it is being built, which is rare, and the result is a
+  misplaced message, never a wrong screen. A fix would need state per task in the core, which no other
+  feature asks for yet.
+
 ## Why this way — and the alternatives
 
 - **A virtual DOM**, as React does: build a new description of the whole screen after every change and
