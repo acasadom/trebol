@@ -20,7 +20,8 @@ export function byTime(rows: Cell[], field: Sym): Timed | null {
   let allDay = true;
   for (let k = 0; k < rows.length; k++) {
     const m = momentOf(rowField(rows[k]!, field));
-    if (m === null) return null;
+    // a year too far for the calendar has no moment: the chart labels its points instead of drawing none
+    if (m === null || !Number.isFinite(m.ms)) return null;
     if (!m.allDay) allDay = false;
     at.push({ row: rows[k]!, ms: m.ms, k });
   }

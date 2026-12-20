@@ -47,6 +47,11 @@ describe('rows on a time axis', () => {
   test('an axis with no points has no steps', () => {
     assert.deepEqual(timeTicks(undefined as unknown as number, undefined as unknown as number, 600, 'en'), []);
     assert.deepEqual(timeTicks(NaN, NaN, 600, 'en'), []);
+    assert.deepEqual(timeTicks(0, Infinity, 600, 'en'), []);
+  });
+
+  test('a date too far for the calendar gives no time axis, so the chart labels its points', () => {
+    assert.equal(byTime(rows('#(at: 300000-01-01 n: 1) #(at: 2026-01-11 n: 2)'), intern('at')), null);
   });
 
   test('a point says its day, and its time when it has one', () => {
