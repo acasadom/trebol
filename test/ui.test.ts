@@ -1461,6 +1461,16 @@ test('calc: a formula that raises is told once, one that only lacks a value is n
   assert.match(await ev(f + 'first ui-react v'), /calc: the formula raised an error.*divide by zero/);
 });
 
+test('calc: a formula that reads a field no one has is told, though it only meets none', async () => {
+  const f = `v: view [form [number qty "Qty"  number a "A" calc [values/qyt * 2]  number b "B" calc [any [values/qyx 0] * 2]  number c "C" calc [values/qty * 2]]]
+    f: v/pane/1  `;
+  const r = await ev(f + 'ui-react v');
+  assert.match(r, /no field is named qyt/);
+  assert.match(r, /no field is named qyx/);
+  assert.doesNotMatch(r, /named qty/);
+  assert.equal((r.match(/calc: the formula raised/g) ?? []).length, 2);
+});
+
 test('react and is: a face follows the facets its block reads', async () => {
   const v = `n: 0  v: view [
       name: field "Name"

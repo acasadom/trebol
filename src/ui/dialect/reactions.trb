@@ -169,15 +169,32 @@ react-due?: func [r] [not strict-equal? r/last react-now r]
 ; Texts about calc formulas that raised, for the end of ui-react to tell.
 ui-react-notes: copy []
 
+; The first values/name in a block (at any depth) that names no field of f's form, or none: a typo.
+values-typo: function [f b] [
+    foreach x b [
+        case [
+            path? :x [
+                if all [word? first x  'values = first x  word? pick x 2  not find-named f pick x 2] [return pick x 2]
+            ]
+            any-block? :x [if t: values-typo f x [return t]]
+        ]
+    ]
+    none
+]
+
 ; The value of a calc formula. One that lacks a value yet (a field is empty, so it meets none)
-; leaves the field empty; one that raises for any other reason does too, but is told once.
+; leaves the field empty; one that raises for any other reason does too, but is told once, and so is
+; one that reads values/name where no field has that name (it would meet none forever).
 calc-run: function [f r] [
     v: try [run-handler f r/body]
     unless error? :v [return :v]
-    unless any [r/warned  find v/message "none!"] [
+    typo: values-typo f r/body
+    text: either string? v/message [v/message] [form v/message]
+    unless any [r/warned  all [none? typo  find text "none!"]] [
         r/warned: true
         where: loaded-at r/body
-        append ui-react-notes rejoin [either where [rejoin [where " "]] [""] "calc: the formula raised an error, the field stays empty: " v/message]
+        why: either typo [rejoin ["no field is named " typo ": " text]] [text]
+        append ui-react-notes rejoin [either where [rejoin [where " "]] [""] "calc: the formula raised an error, the field stays empty: " why]
     ]
     none
 ]
