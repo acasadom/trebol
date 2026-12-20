@@ -24,10 +24,14 @@ const FACES = `face: does [make object! [draw: none text: "" role: none]]\n`;
 test('the site builds into one page, with its title, description and icon', async () => {
   const b = await buildApp(join(ROOT, 'site'), join(mkdtempSync(join(tmpdir(), 'trebol-web-')), 'out'));
   assert.ok(b.sources.includes('games/leaf-fall.trb'));
+  assert.ok(b.sources.includes('download.trb'));
   assert.ok(b.copied.includes('favicon.svg') && b.copied.includes('trebol.svg'));
   const page = readFileSync(b.page, 'utf8');
   assert.match(page, /<title>Trebol<\/title>/);
   assert.match(page, /<meta name="description" content="Trebol is a language/);
+  // the download page points at the latest release of each program, so it needs no change per version
+  assert.match(page, /trebol-designer\/releases\/latest/);
+  assert.match(page, /trebol-desktop\/releases\/latest/);
 });
 
 test('Leaf Fall: pieces move, turn, drop and settle, and a full row is raked away', () => {

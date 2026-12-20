@@ -35,6 +35,7 @@ no build step: what you write is what runs, and it looks right on any screen, in
             button "Play a game" [go 'games]
             link #external "Start the tutorial" %docs/language/01-getting-started.html
             link #edit "Try the designer" %designer/
+            link "Download" 'download
         ]
     ]
 
