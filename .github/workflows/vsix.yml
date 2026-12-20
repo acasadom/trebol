@@ -1,0 +1,33 @@
+name: vsix
+
+# A published GitHub release gets the VS Code extension attached as a .vsix,
+# built from the release's tag. Re-run it from the Actions tab to replace the file.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to attach the .vsix to (for example v0.12.0)
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  vsix:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm run vsix
+      - name: Attach the .vsix to the release
+        run: gh release upload "$TAG" vsix/*.vsix --clobber
