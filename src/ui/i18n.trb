@@ -34,6 +34,7 @@ i18n: make object! [
         rows-min #(en: "Must have at least #1 rows" es: "Debe tener como mínimo #1 filas")
         rows-max #(en: "Must have at most #1 rows" es: "Debe tener como máximo #1 filas")
         check #(en: "This value is not valid" es: "Este valor no es válido")
+        rule-failed #(en: "This value could not be checked" es: "No se pudo comprobar este valor")
         ; what the components show by themselves
         empty #(en: "Nothing to show yet" es: "Aún no hay nada que mostrar")
         choose #(en: "Choose…" es: "Elegir…")

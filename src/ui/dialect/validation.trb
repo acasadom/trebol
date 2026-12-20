@@ -96,7 +96,7 @@ validate-face: function [
 rules-told: copy []
 
 ; Runs the body of a rule. One that raises is a bug of the program: the field says so, which
-; blocks the form, and the console is told at once (once for each rule) instead of the page stopping.
+; blocks the form with a text for the user, and the console is told at once (once for each rule) instead of the page stopping.
 rule-run: function [f body key] [
     v: try [run-handler f body]
     unless error? :v [return :v]
@@ -105,7 +105,7 @@ rule-run: function [f body key] [
         append rules-told key
         host-warn rejoin [key ": the rule raised an error, so the field is not valid: " text]
     ]
-    rejoin ["The rule " key " failed: " text]
+    message 'rule-failed []
 ]
 
 check-result: func [result /as key "The message of this rule, not check's"] [

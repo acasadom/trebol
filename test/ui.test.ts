@@ -376,9 +376,9 @@ describe('validation', () => {
         f: v/pane/1  a: f/pane/1  b: f/pane/2
         ui-input a "x"  ui-input b "y"
         reduce [validate-face a  validate-face b  validate-face a  ui-react v]`);
-      assert.match(r, /^\["The rule boom failed: attempt to divide by zero" "The rule check failed: .*" "The rule boom failed: attempt to divide by zero" \[\]\]$/);
+      assert.match(r, /^\["This value could not be checked" "This value could not be checked" "This value could not be checked" \[\]\]$/);
       assert.equal(told.length, 2);
-      assert.match(told[0]!, /^boom: the rule raised an error/);
+      assert.match(told[0]!, /^boom: the rule raised an error.*attempt to divide by zero/);
       assert.match(told[1]!, /^check: the rule raised an error/);
     } finally {
       output.warn = warn;
