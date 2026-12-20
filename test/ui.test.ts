@@ -135,6 +135,13 @@ describe('layout', () => {
     assert.equal(r, '["0" danger]');
   });
 
+  test('global does not take over a word that is a function', async () => {
+    for (const src of ['global field print "P"', 'global print: text "P"', 'global table print [a]']) {
+      const r = await ev(`reduce [error? e: try [view [form [${src}]]]  either error? e [e/message] [none]  function? :print]`);
+      assert.match(r, /^\[true "global print: the word is already a function; give the face another name" true\]$/, src);
+    }
+  });
+
   test('grids take a column count; choices take options', async () => {
     const r = await ev(`root: view [grid 3 [text "a"] choice kind "Kind" ["Person" "Company"]]
       reduce [select first root/pane 'cols select second root/pane 'options]`);

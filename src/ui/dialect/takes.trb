@@ -363,7 +363,7 @@ ui-take-leads: function [f def pos labels global? [logic!]] [
         if all [e/lead  not tail? pos] [
             w: first pos
             case [
-                e/how = 'name [if all [word? :w  ui-name? def w] [f/name: w  if global? [set w f]  pos: next pos]]
+                e/how = 'name [if all [word? :w  ui-name? def w] [f/name: w  if global? [set-global w f]  pos: next pos]]
                 e/how = 'label [if all [word? :w  ui-name? def w] [label-face w labels global? f  pos: next pos]]
                 q: ui-take-at f e pos labels [pos: q]
             ]
