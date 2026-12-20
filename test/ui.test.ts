@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { K, NONE, UNSET, load, spell, TRUE, FALSE, native, value, mold, form, string, text, money, blockOf, errorField, type Cell, type ObjectCell, type StringCell } from '../src/core/index.ts';
-import { startHost, startUi, runSource, readLocal, editLocal, readDate, readRange, readTime, weekStart, fileSize, translate, uiText, amountOf, countStep, shown as shownLocal, type Host } from '../src/host/index.ts';
+import { output, startHost, startUi, runSource, readLocal, editLocal, readDate, readRange, readTime, weekStart, fileSize, translate, uiText, amountOf, countStep, shown as shownLocal, type Host } from '../src/host/index.ts';
 import { fileHandle } from '../src/host/net.ts';
 import { themeCss, DEFAULT_THEME, LOOKS, palette, skinFaces, contrast, contrastOverImage, scrimAlpha, CONTRAST_PAIRS, INKED, roleInk, type Oklch } from '../src/host/theme.ts';
 
@@ -133,6 +133,13 @@ describe('layout', () => {
       root: view [global total: text "0" risky "Delete"]
       reduce [total/text select last root/pane 'role]`);
     assert.equal(r, '["0" danger]');
+  });
+
+  test('global does not take over a word that is a function', async () => {
+    for (const src of ['global field print "P"', 'global print: text "P"', 'global table print [a]']) {
+      const r = await ev(`reduce [error? e: try [view [form [${src}]]]  either error? e [e/message] [none]  function? :print]`);
+      assert.match(r, /^\[true "global print: the word is already a function; give the face another name" true\]$/, src);
+    }
   });
 
   test('grids take a column count; choices take options', async () => {
@@ -355,6 +362,52 @@ describe('validation', () => {
       append/only out n/rules
       out`);
     assert.equal(r, '["Enter an even number" none none "Codes start with SH-" "Not a shop code" none "No es un código de la tienda" "Even, please" [[even]]]');
+  });
+
+  test('global before a field sets its name as a word, like before a table', async () => {
+    const r = await ev(`
+      view [form [global field campo "C"  global number num "N"  global rows items "L" [field p "P"]]  global table filas [a]]
+      reduce [object? campo  campo/name  object? num  object? items  object? filas]`);
+    assert.equal(r, '[true campo true true true]');
+  });
+
+  test('a rule that raises marks its field, blocks the form and is told in the console at once, once', async () => {
+    const told: string[] = [];
+    const warn = output.warn;
+    output.warn = t => { told.push(t); };
+    try {
+      // no reaction anywhere: the console hears it from the rule itself
+      const r = await ev(`
+        rule 'boom "Never" [1 / 0]
+        v: view [form [field a "A" boom  field b "B" check [none + 1]  submit "Go" []]]
+        f: v/pane/1  a: f/pane/1  b: f/pane/2
+        ui-input a "x"  ui-input b "y"
+        reduce [validate-face a  validate-face b  validate-face a  ui-react v]`);
+      assert.match(r, /^\["This value could not be checked" "This value could not be checked" "This value could not be checked" \[\]\]$/);
+      assert.equal(told.length, 2);
+      assert.match(told[0]!, /^boom: the rule raised an error.*attempt to divide by zero/);
+      assert.match(told[1]!, /^check: the rule raised an error/);
+    } finally {
+      output.warn = warn;
+    }
+  });
+
+  test('a rule of your own may also name its field', async () => {
+    const r = await ev(`
+      rule 'nif "Wrong NIF" [find/match value "X"]
+      fs: layout/only [field nif "NIF" nif  field other "O"]
+      f: fs/1
+      ui-input f "Y"
+      reduce [f/name f/rules validate-face f]`);
+    assert.equal(r, '[nif [[nif]] "Wrong NIF"]');
+  });
+
+  test('a rule of your own after the name is a rule, not a name or a label', async () => {
+    const r = await ev(`
+      rule 'even "Even" [even? to integer! value]
+      fs: layout/only [field age even  field "Years" even  check agree even  number n even min 1]
+      collect [foreach f fs [keep reduce [f/name f/text f/rules]]]`);
+    assert.equal(r, '[age none [[even]] none "Years" [[even]] agree none [[even]] n none [[even] [min 1]]]');
   });
 
   test('a rule takes no word of the dialect or of Trebol\'s texts, and a typo names it', async () => {
@@ -1424,6 +1477,24 @@ test('calc: a field whose value comes from a formula', async () => {
   assert.equal(await ev(r + `a: r/pane/1/pane  b: r/pane/2/pane
     ui-input a/1 "2"  ui-input a/2 "3"  ui-input b/1 "4"  ui-input b/2 "5"  ui-react v
     reduce [a/3/value b/3/value f/pane/2/value]`), '[6 20 26]');
+});
+
+test('calc: a formula that raises is told once, one that only lacks a value is not', async () => {
+  const f = `v: view [form [number qty "Qty"  number total "Total" calc [100 / ((any [values/qty 1]) - 1)]  number ok "Ok" calc [values/qty * 2]]]
+    f: v/pane/1  q: f/pane/1  `;
+  assert.equal(await ev(f + `a: ui-react v  b: ui-react v  ui-input q "3"  c: ui-react v  reduce [length? a  b  c  f/pane/2/value]`),
+    '[1 [] [] 50]');
+  assert.match(await ev(f + 'first ui-react v'), /calc: the formula raised an error.*divide by zero/);
+});
+
+test('calc: a formula that reads a field no one has is told, though it only meets none', async () => {
+  const f = `v: view [form [number qty "Qty"  number a "A" calc [values/qyt * 2]  number b "B" calc [any [values/qyx 0] * 2]  number c "C" calc [values/qty * 2]]]
+    f: v/pane/1  `;
+  const r = await ev(f + 'ui-react v');
+  assert.match(r, /no field is named qyt/);
+  assert.match(r, /no field is named qyx/);
+  assert.doesNotMatch(r, /named qty/);
+  assert.equal((r.match(/calc: the formula raised/g) ?? []).length, 2);
 });
 
 test('react and is: a face follows the facets its block reads', async () => {

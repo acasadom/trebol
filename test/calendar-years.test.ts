@@ -12,4 +12,9 @@ describe('calendar years', () => {
     assert.equal(ymd(addMonths(new Date(utcDayMs(99, 12, 15)), 1)), '100-1-15');
     assert.equal(ymd(addMonths(new Date(utcDayMs(2024, 3, 31)), -1)), '2024-2-29');
   });
+
+  test('the year 0 is a leap year, and a month back from year 1 lands in it', () => {
+    assert.equal(ymd(addMonths(new Date(utcDayMs(0, 1, 31)), 1)), '0-2-29');
+    assert.equal(ymd(addMonths(new Date(utcDayMs(1, 1, 15)), -1)), '0-12-15');
+  });
 });

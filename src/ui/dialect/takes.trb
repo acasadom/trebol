@@ -209,12 +209,12 @@ ui-style-words: function [def] [
 ui-choices: func [c] [either word? c [get c] [c]]
 
 ; A word names a field or labels a face right after its style when it is no word of the style.
-; email, url and integer are rules but also common names.
+; email, url and integer are rules but also common names, and so is a rule of your own: `field nif "NIF" nif`.
 ui-name?: function [def w] [
     not any [
         event-word? w
         find [global required react is calc slot] w
-        all [find ui-style-words def w  not find [email url integer] w]
+        all [find ui-style-words def w  not find [email url integer] w  not select custom-rules w]
     ]
 ]
 
@@ -363,7 +363,7 @@ ui-take-leads: function [f def pos labels global? [logic!]] [
         if all [e/lead  not tail? pos] [
             w: first pos
             case [
-                e/how = 'name [if all [word? :w  ui-name? def w] [f/name: w  pos: next pos]]
+                e/how = 'name [if all [word? :w  ui-name? def w] [f/name: w  if global? [set-global w f]  pos: next pos]]
                 e/how = 'label [if all [word? :w  ui-name? def w] [label-face w labels global? f  pos: next pos]]
                 q: ui-take-at f e pos labels [pos: q]
             ]

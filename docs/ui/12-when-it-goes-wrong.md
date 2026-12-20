@@ -90,7 +90,7 @@ the words the program made (a word a function sets without `/local` is there). A
 words to evaluate it in the chosen call. *Over* runs the line, calls and all; *Into* goes into the call;
 *Out* runs to the end of this call; *Continue* goes on to the next breakpoint; *Pause* stops at the next line
 that runs. With *Pause on errors* on, an error nothing catches stops the program before it unwinds, so you see
-the words as they were. The page freezes while it is stopped, and the panel stays alive.
+the words as they were. The page freezes while it is stopped, and the panel stays alive; the error is also written to the browser console.
 
 **Console** runs Trebol against the app as it runs, the same `>>` and `==` as `npx trebol`. The face you
 picked is `face`, so you can try a change before writing it in the file:

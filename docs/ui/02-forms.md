@@ -160,7 +160,12 @@ view [
 Pick a Sunday and leave the field. A `check` runs whenever its value changes, so keep it quick; a rule
 that has to ask a server is a `check-async`, which a later page uses.
 
+A rule whose own code raises an error (a division by zero, a typo) is a bug of the program: the field says
+"This value could not be checked", which keeps the form from going, and the console tells you what went
+wrong, once, as soon as the rule runs. The person filling the form never sees the error's own words.
+
 A rule the shop needs in many fields gets a name with `rule`, and then goes after a field as `email` does.
+A rule may also be the name of a field, as `email` may: `field nif "NIF" nif` names the field `nif` and adds the rule `nif`.
 The shop's frame numbers are two letters and six digits:
 
 ```trebol-ui
@@ -216,7 +221,7 @@ Type the hours and the parts. Each of these blocks runs when its face is shown a
 reads changes, and Trebol tells what it reads by looking at it: `values/hours`, `face/hidden`, or a face's
 label and facet, as in `search/text`. A block that reads what another one sets runs after it, so the line
 below the total follows the total. `calc` makes the field read only: its value is the formula's, and a
-formula that cannot be worked out yet, because a field is empty, leaves it empty. `is` sets what the face
+formula that cannot be worked out yet, because a field is empty, leaves it empty. A formula that raises any other error (a division by zero, a typo) leaves it empty too, and Trebol tells you once in the console (and in the output of `trebol test`). So does a formula that reads `values/qyt` when no field is named `qyt`: it would meet none forever, so Trebol says the name is wrong. `is` sets what the face
 shows, its `value` for a field and its `text` for a text; `react` sets whatever it likes, and `react later`
 waits for the first change instead of running when shown.
 

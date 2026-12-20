@@ -235,7 +235,8 @@ container a new block of faces draws them in place of the old ones, and so do `a
 `clear` on the block it holds. The faces put in this way belong to the screen as those written in it do: a
 field put in a form is one of its values and its checks show, and the theme, the phone and the tests treat
 them all alike. The names given inside a block are local to that `layout`, as in any other; `global` names a
-face the rest of the app reaches.
+face the rest of the app reaches, and refuses a word that is already a function (`global print: text "x"`
+would break every `print` of the program), so pick another name.
 
 ## One after another
 

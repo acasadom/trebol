@@ -89,3 +89,10 @@ test('backdrop A, B, A out of order; clearing drops an answer that is still on i
   await tick();
   assert.equal(el.style.backgroundImage, '');
 });
+
+test('an empty address asks the hook for nothing', () => {
+  const pending = manual();
+  const el = new Fake();
+  setAsset(el as unknown as Element, 'src', '');
+  assert.equal(pending.length, 0);
+});

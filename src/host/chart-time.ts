@@ -20,7 +20,8 @@ export function byTime(rows: Cell[], field: Sym): Timed | null {
   let allDay = true;
   for (let k = 0; k < rows.length; k++) {
     const m = momentOf(rowField(rows[k]!, field));
-    if (m === null) return null;
+    // a year too far for the calendar has no moment: the chart labels its points instead of drawing none
+    if (m === null || !Number.isFinite(m.ms)) return null;
     if (!m.allDay) allDay = false;
     at.push({ row: rows[k]!, ms: m.ms, k });
   }
@@ -89,6 +90,8 @@ export interface TimeTick { ms: number; text: string }
  * step of months says the year in January, so the reader always knows where the axis is.
  */
 export function timeTicks(from: number, to: number, width: number, lang: string, charPx = 7.2): TimeTick[] {
+  // an axis with no points has no ends: no ticks (Intl would throw on an invalid date)
+  if (!Number.isFinite(from) || !Number.isFinite(to)) return [];
   if (!(to > from)) return [{ ms: from, text: pointText(from, 0, false, lang) }];
   for (const [unit, n] of STEPS) {
     if ((to - from) / (LENGTH[unit] * n) > width / 40) continue;

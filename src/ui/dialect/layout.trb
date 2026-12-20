@@ -58,9 +58,18 @@ morphs: function [faces [block!]] [
     ]]
 ]
 
+; Sets a global word to a face. A word that already holds a function is not taken over: it would
+; silently break every call of it in the program, so the layout says so instead.
+set-global: function [w [any-word!] f] [
+    if all [value? w  any-function? get w] [
+        do make error! rejoin ["global " w ": the word is already a function; give the face another name"]
+    ]
+    set w f
+]
+
 ; Keeps a label for a face: in the layout's labels, or as a global word.
 label-face: function [label labels [block!] global? [logic!] f] [
-    either global? [set label f] [
+    either global? [set-global label f] [
         w: to word! label
         either p: find/skip labels w 2 [p/2: f] [append labels reduce [w f]]
     ]

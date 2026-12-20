@@ -53,6 +53,9 @@ export function startDebugger(stopped: () => void): void {
   sch.onPause = (ht, why) => {
     const list = frames(ht.task);
     stop = { ht, why, frames: list, picked: 0 };
+    if (why === 'error' && ht.task.thrown !== null) {
+      console.error(`Trebol: stopped at an error: ${form(errorField(ht.task.thrown.v as ObjectCell, 'message'))}`);
+    }
     if (list.length > 0) shown = list[0]!.file;
     onStop();
     draw();
@@ -151,7 +154,7 @@ export function draw(): void {
     status.textContent = 'Running.';
   } else if (stop.why === 'error') {
     const t = stop.ht.task.thrown;
-    status.textContent = `Error: ${t === null ? '' : form(errorField(t.v as ObjectCell, 'message'))}`;
+    status.textContent = `Stopped at an error, press Continue to go on: ${t === null ? '' : form(errorField(t.v as ObjectCell, 'message'))}`;
   } else {
     status.textContent = stop.why === 'breakpoint' ? 'Stopped at a breakpoint.' : 'Stopped.';
   }
