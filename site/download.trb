@@ -1,0 +1,49 @@
+Trebol [title: "Download"]
+
+; The download page: the designer and Trebol Desktop as one executable each, and the other ways in.
+; Each link goes to the latest release, so this page needs no change when a version comes out.
+
+downloads: [
+    #(id: 1 system: "macOS, Apple silicon" ends: "-darwin-arm64.zip")
+    #(id: 2 system: "macOS, Intel" ends: "-darwin-x64.zip")
+    #(id: 3 system: "Linux, 64-bit Intel or AMD" ends: "-linux-x64.tar.gz")
+    #(id: 4 system: "Linux, ARM" ends: "-linux-arm64.tar.gz")
+    #(id: 5 system: "Windows, 64-bit Intel or AMD" ends: "-win32-x64.zip")
+    #(id: 6 system: "Windows, ARM" ends: "-win32-arm64.zip")
+]
+
+download-screen: [
+    on-enter [files/data: downloads]
+    title "Download"
+    text muted {The designer and Trebol Desktop each come as one program with the window inside and nothing else
+to install. Unpack it, put it in a folder of your PATH and run it.}
+    grid 2 [
+        panel "Trebol Designer" [
+            text muted "Draw a screen and the words of it are written for you."
+            link #external "Latest release" https://github.com/acasadom/trebol-designer/releases/latest
+            link "The designer tutorial" %docs/designer/01-the-window.html
+        ]
+        panel "Trebol Desktop" [
+            text muted "Your Trebol or Python app in a window of its own, as one file."
+            link #external "Latest release" https://github.com/acasadom/trebol-desktop/releases/latest
+            link "The desktop guide" %docs/desktop/01-a-window.html
+        ]
+    ]
+    panel "Which file is mine" [
+        text muted {The file is the name of the program, its version and the ending for your system:
+trebol-designer-<version>-darwin-arm64.zip, for example.}
+        global table files [system "System" ends "Ends in"]
+        text muted {On macOS, a program downloaded from the web is held until you allow it:
+xattr -d com.apple.quarantine trebol-designer lets it run. Each release lists SHA256SUMS to check the file.}
+    ]
+    panel "With a package manager" [
+        code {npm install trebol          # the language and its tools
+npx trebol-designer         # the designer, in your browser
+pip install trebol-desktop  # Trebol Desktop for Python}
+        text muted {The VS Code extension for Trebol is a .vsix on each release of Trebol; the guide says how to install it.}
+        row [
+            link #external "Trebol releases" https://github.com/acasadom/trebol/releases/latest
+            link "Editing in VS Code" %docs/language/01-getting-started.html
+        ]
+    ]
+]
