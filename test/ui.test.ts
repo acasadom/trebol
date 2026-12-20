@@ -395,6 +395,14 @@ describe('validation', () => {
     assert.equal(r, '[nif [[nif]] "Wrong NIF"]');
   });
 
+  test('a rule of your own after the name is a rule, not a name or a label', async () => {
+    const r = await ev(`
+      rule 'even "Even" [even? to integer! value]
+      fs: layout/only [field age even  field "Years" even  check agree even  number n even min 1]
+      collect [foreach f fs [keep reduce [f/name f/text f/rules]]]`);
+    assert.equal(r, '[age none [[even]] none "Years" [[even]] agree none [[even]] n none [[even] [min 1]]]');
+  });
+
   test('a rule takes no word of the dialect or of Trebol\'s texts, and a typo names it', async () => {
     const r = await ev(`
       rule 'even "Enter an even number" [even? to integer! value]
