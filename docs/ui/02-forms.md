@@ -161,7 +161,7 @@ Pick a Sunday and leave the field. A `check` runs whenever its value changes, so
 that has to ask a server is a `check-async`, which a later page uses.
 
 A rule whose own code raises an error (a division by zero, a typo) is a bug of the program: the field says
-"The rule ... failed", which keeps the form from going, and the console tells you once.
+"The rule ... failed", which keeps the form from going, and the console tells you once, as soon as the rule runs.
 
 A rule the shop needs in many fields gets a name with `rule`, and then goes after a field as `email` does.
 A rule may also be the name of a field, as `email` may: `field nif "NIF" nif` names the field `nif` and adds the rule `nif`.

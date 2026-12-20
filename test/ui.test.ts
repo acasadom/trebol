@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { K, NONE, UNSET, load, spell, TRUE, FALSE, native, value, mold, form, string, text, money, blockOf, errorField, type Cell, type ObjectCell, type StringCell } from '../src/core/index.ts';
-import { startHost, startUi, runSource, readLocal, editLocal, readDate, readRange, readTime, weekStart, fileSize, translate, uiText, amountOf, countStep, shown as shownLocal, type Host } from '../src/host/index.ts';
+import { output, startHost, startUi, runSource, readLocal, editLocal, readDate, readRange, readTime, weekStart, fileSize, translate, uiText, amountOf, countStep, shown as shownLocal, type Host } from '../src/host/index.ts';
 import { fileHandle } from '../src/host/net.ts';
 import { themeCss, DEFAULT_THEME, LOOKS, palette, skinFaces, contrast, contrastOverImage, scrimAlpha, CONTRAST_PAIRS, INKED, roleInk, type Oklch } from '../src/host/theme.ts';
 
@@ -364,14 +364,25 @@ describe('validation', () => {
     assert.equal(r, '[true campo true true true]');
   });
 
-  test('a rule that raises marks its field, blocks the form and is told in the console', async () => {
-    const r = await ev(`
-      rule 'boom "Never" [1 / 0]
-      v: view [form [field a "A" boom  field b "B" check [none + 1]  submit "Go" []]]
-      f: v/pane/1  a: f/pane/1  b: f/pane/2
-      ui-input a "x"  ui-input b "y"
-      reduce [validate-face a  validate-face b  ui-react v]`);
-    assert.match(r, /^\["The rule boom failed: attempt to divide by zero" "The rule check failed: .*" \["boom: the rule raised/);
+  test('a rule that raises marks its field, blocks the form and is told in the console at once, once', async () => {
+    const told: string[] = [];
+    const warn = output.warn;
+    output.warn = t => { told.push(t); };
+    try {
+      // no reaction anywhere: the console hears it from the rule itself
+      const r = await ev(`
+        rule 'boom "Never" [1 / 0]
+        v: view [form [field a "A" boom  field b "B" check [none + 1]  submit "Go" []]]
+        f: v/pane/1  a: f/pane/1  b: f/pane/2
+        ui-input a "x"  ui-input b "y"
+        reduce [validate-face a  validate-face b  validate-face a  ui-react v]`);
+      assert.match(r, /^\["The rule boom failed: attempt to divide by zero" "The rule check failed: .*" "The rule boom failed: attempt to divide by zero" \[\]\]$/);
+      assert.equal(told.length, 2);
+      assert.match(told[0]!, /^boom: the rule raised an error/);
+      assert.match(told[1]!, /^check: the rule raised an error/);
+    } finally {
+      output.warn = warn;
+    }
   });
 
   test('a rule of your own may also name its field', async () => {
