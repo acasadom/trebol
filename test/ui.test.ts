@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { K, NONE, UNSET, load, spell, TRUE, FALSE, native, value, mold, form, string, text, money, blockOf, errorField, type Cell, type ObjectCell, type StringCell } from '../src/core/index.ts';
-import { output, startHost, startUi, runSource, readLocal, editLocal, readDate, readRange, readTime, weekStart, fileSize, translate, uiText, amountOf, countStep, shown as shownLocal, type Host } from '../src/host/index.ts';
+import { output, startHost, startUi, runSource, readLocal, readNumber, editLocal, readDate, readRange, readTime, weekStart, fileSize, translate, uiText, amountOf, countStep, shown as shownLocal, type Host } from '../src/host/index.ts';
 import { fileHandle } from '../src/host/net.ts';
 import { themeCss, DEFAULT_THEME, LOOKS, palette, skinFaces, contrast, contrastOverImage, scrimAlpha, CONTRAST_PAIRS, INKED, roleInk, type Oklch } from '../src/host/theme.ts';
 
@@ -1369,6 +1369,17 @@ test('amounts are read and edited in the format of the language', () => {
   for (const [typed, lang, want] of cases) assert.equal(readLocal(typed, lang), want, `${lang} ${typed}`);
   const eur = money({ d: 123450n, e: 2 }, 'EUR');
   assert.deepEqual([editLocal(eur, 'es'), editLocal(eur, 'en'), editLocal(NONE, 'es')], ['1234,50', '1234.50', '']);
+});
+
+test('numbers are read and edited in the format of the language, and only digits count', () => {
+  const cases: [string, string, string | null][] = [
+    ['0,04', 'es', '0.04'], ['0.04', 'en', '0.04'], ['1.234,5', 'es', '1234.5'], ['1,234.5', 'en', '1234.5'],
+    ['-3', 'es', '-3'], ['1e5', 'es', '1e5'], ['1.5E-3', 'en', '1.5E-3'],
+    ['12abc', 'es', null], ['€12', 'en', null], ['abc', 'es', null], ['', 'es', null],
+  ];
+  for (const [typed, lang, want] of cases) assert.equal(readNumber(typed, lang), want, `${lang} ${typed}`);
+  const dec = { t: K.Decimal, v: 1234.5 } as Cell;
+  assert.deepEqual([editLocal(dec, 'es'), editLocal(dec, 'en'), editLocal({ t: K.Integer, v: 7 } as Cell, 'es')], ['1234,5', '1234.5', '7']);
 });
 
 test('texts show in the active language and fall back to the main one', async () => {

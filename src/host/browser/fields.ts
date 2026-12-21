@@ -3,7 +3,7 @@
 // Text boxes, checks, sliders, radios and progress bars: building them and keeping them in step with their face.
 
 import { K, NONE, TRUE, FALSE, string, form, spell, type Cell, type ObjectCell, type WordCell } from '../../core/index.ts';
-import { translate, activeLanguage, editLocal, readLocal, readDate, readRange, readTime, amountOf } from '../index.ts';
+import { translate, activeLanguage, editLocal, readLocal, readNumber, readDate, readRange, readTime, amountOf } from '../index.ts';
 import { inDevtools } from '../devtools.ts';
 import { get, str, optionValue, optionText, entriesOf, isGroup, fillSelect, display, flag, word, iconName, icon, hasRule, own } from './faces.ts';
 import { type Mounted, host, newId, fire, el } from './mount.ts';
@@ -43,6 +43,7 @@ export function buildInput(face: ObjectCell, style: string, m: Mounted): HTMLEle
     // an amount goes to Trebol as 1234.5 and a date as 2026-11-03; what is not one goes as typed
     const lang = activeLanguage(host.rt);
     const typed = style === 'money' ? readLocal(input.value, lang) ?? input.value
+      : style === 'number' ? readNumber(input.value, lang) ?? input.value
       : style === 'date' ? readDate(input.value, lang) ?? input.value
       : style === 'date-range' ? readRange(input.value, lang) ?? input.value
       : style === 'time' ? readTime(input.value) ?? input.value : input.value;
@@ -53,8 +54,8 @@ export function buildInput(face: ObjectCell, style: string, m: Mounted): HTMLEle
     };
     void fire('ui-input', face, typed === '' ? NONE : string(typed)).then(settled, settled);
   });
-  // an amount shows formatted, and is edited as a plain number of the active language
-  if (style === 'money') input.addEventListener('focus', () => {
+  // an amount or a number shows formatted, and is edited as a plain number of the active language
+  if (style === 'money' || style === 'number') input.addEventListener('focus', () => {
     if (!flag(face, 'readonly')) input.value = editLocal(get(face, 'value'), activeLanguage(host.rt));
   });
   // going to the dev tools is not leaving the field: it shows no error for it
