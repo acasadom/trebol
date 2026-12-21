@@ -77,7 +77,8 @@ view [
 What the program receives is still the option chosen, here `"Brakes"`, not its group. A `radio` takes groups
 the same way, and shows each title over its options. With `segmented`, a `radio` is a bar of joined buttons, the
 chosen one pressed: `radio view "View" ["Design" "Split" "Code"] segmented` switches between the views of a
-page. Its text is read out to a screen reader but not shown.
+page. In a form its label shows in the label column like the label of any other field. Anywhere else, in a
+toolbar or beside a page that it switches, the label is read out to a screen reader but not shown.
 
 ## A number on a line
 
