@@ -129,7 +129,7 @@ function draw(m: Mounted): void {
         if (m.input.dataset.options !== optionsKey(f)) fillSelect(m.input, f);
       }
       const want = v.t === K.None ? str(f, 'typed') ?? '' : style === 'date-range' ? rangeText(v)
-        : style === 'money' || style === 'date' || style === 'time' ? display(v) : form(v);
+        : style === 'money' || style === 'number' || style === 'date' || style === 'time' ? display(v) : form(v);
       // never fight the user's typing: with the focus, only a value code set is drawn (set-values
       // after Enter sent the form); a read-only field has no typing to fight
       const theirs = document.activeElement === m.input && !flag(f, 'readonly') && (m.typing > 0 || v === m.typed);

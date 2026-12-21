@@ -85,8 +85,11 @@ the format of the active language, in tables, lists, texts and titles alike.
 
 The fields read them that way as well. In Spanish, a date is typed day first, `2/12/2026`; in English, month
 first, `12/2/2026`; and `2026-12-02` is understood in both. An amount is edited without thousands, with the
-decimal separator of the language, `48,50` in Spanish; while it is not being edited, it shows formatted. What
-the program receives is the same in any language: a `date!` and a `money!`, never the text that was typed.
+decimal separator of the language, `48,50` in Spanish; while it is not being edited, it shows formatted. A
+`number` field works the same way: in Spanish it shows and takes `0,04`, in English `0.04`. A number takes only
+digits, signs, separators and spaces, plus an exponent (`1e5`); a letter or a currency sign leaves it as text
+with its message. What the program receives is the same in any language: a `date!`, a `money!` and a `0.04`,
+never the text that was typed.
 
 In code, `localize` gives a value as the active language shows it, as a string:
 

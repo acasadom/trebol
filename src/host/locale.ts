@@ -95,8 +95,12 @@ function separators(lang: string): { decimal: string; group: string } {
   return { decimal: find('decimal') ?? '.', group: find('group') ?? ',' };
 }
 
-/** An amount as it is edited in a language: no thousands, the local decimal separator (`1234,50`). */
+/** A number or amount as it is edited in a language: no thousands, the local decimal separator (`1234,50`). */
 export function editLocal(c: Cell, lang: string): string {
+  if (c.t === K.Integer || c.t === K.Decimal) {
+    const opts = { useGrouping: false, maximumSignificantDigits: 15 };
+    return safe(() => new Intl.NumberFormat(lang, opts).format(c.v)) ?? form(c);
+  }
   if (c.t !== K.Money) return c.t === K.None ? '' : form(c);
   const amount = formatDec(c.v) as unknown as number;
   const opts = { useGrouping: false, minimumFractionDigits: 2, maximumFractionDigits: Math.max(2, c.v.e) };
@@ -122,6 +126,18 @@ export function readLocal(s: string, lang: string): string | null {
     t = t.replace(/[.,]/, '.');
   }
   return /^[+-]?(\d+\.?\d*|\.\d+)$/.test(t) ? t : null;
+}
+
+/**
+ * A number typed in a language as Trebol reads it (`0.04`), or null when it is not one.
+ * Unlike an amount, only digits, signs, separators and spaces count (a currency sign or a
+ * letter makes it no number), and an exponent (`1e5`) goes as typed.
+ */
+export function readNumber(s: string, lang: string): string | null {
+  const t = s.trim();
+  if (/^[+-]?(\d+\.?\d*|\.\d+)[eE][+-]?\d+$/.test(t)) return t;
+  if (!/^[0-9+\-.,\s\u00a0\u202f']*$/.test(t)) return null;
+  return readLocal(t, lang);
 }
 
 /** The whole part of an amount without its thousands separators. */
