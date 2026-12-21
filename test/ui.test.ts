@@ -1382,6 +1382,14 @@ test('numbers are read and edited in the format of the language, and only digits
   assert.deepEqual([editLocal(dec, 'es'), editLocal(dec, 'en'), editLocal({ t: K.Integer, v: 7 } as Cell, 'es')], ['1234,5', '1234.5', '7']);
 });
 
+test('a locked field is drawn disabled in every skin: no skin gives a readonly one the look of an enabled one', () => {
+  for (const skin of ['modern', 'classic', 'cupertino', 'fusion', 'fluent'] as const) {
+    const css = themeCss({ ...DEFAULT_THEME, skin });
+    assert.match(css, /\.tb-input:is\(\[readonly\], :disabled\) \{[^}]*opacity: 0\.45; cursor: not-allowed/, skin);
+    assert.doesNotMatch(css, /\.tb-input\[readonly\]/, skin);
+  }
+});
+
 test('texts show in the active language and fall back to the main one', async () => {
   assert.equal(await ev('label: translated [es "Solicitud" en "Application"]  i18n/language: \'en  tr label'), '"Application"');
   assert.equal(await ev('tr translated "Plazo"'), '"Plazo"');

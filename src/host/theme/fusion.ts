@@ -23,7 +23,6 @@ export const FUSION = String.raw`
 .tb-input { border-radius: 2px; border-color: var(--tb-border-strong); box-shadow: inset 0 1px 1px var(--tb-border); }
 .tb-input:focus, .tb-rich-box:focus { border-color: var(--tb-focus); box-shadow: 0 0 0 1px var(--tb-focus); }
 .tb-invalid .tb-input:focus { box-shadow: 0 0 0 1px var(--tb-danger); }
-.tb-input[readonly] { box-shadow: none; }
 select.tb-input {
   border-radius: 3px;
   background-image: linear-gradient(45deg, transparent 50%, var(--tb-text) 50%), linear-gradient(135deg, var(--tb-text) 50%, transparent 50%), linear-gradient(var(--tb-face-hi), var(--tb-face-lo));

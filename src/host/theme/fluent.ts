@@ -20,7 +20,6 @@ export const FLUENT = String.raw`
 .tb-input:hover { border-color: var(--tb-border); }
 .tb-input:focus, .tb-rich-box:focus { border-color: var(--tb-border); box-shadow: inset 0 -2px 0 var(--tb-primary); }
 .tb-invalid .tb-input, .tb-invalid .tb-input:focus { box-shadow: inset 0 -2px 0 var(--tb-danger); }
-.tb-input[readonly] { box-shadow: none; }
 select.tb-input { border-bottom-color: var(--tb-border-strong); box-shadow: none; }
 select.tb-input:focus { box-shadow: 0 0 0 1px var(--tb-surface), 0 0 0 3px var(--tb-focus-ring); }
 .tb-switch input { width: 40px; border: 1px solid var(--tb-muted); background: transparent; }
