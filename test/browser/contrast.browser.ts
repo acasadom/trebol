@@ -89,6 +89,8 @@ const collect = (scope: string): Piece[] => {
     if (r === null || r.width < 2 || r.height < 2 || text.trim() === '') return;
     const s = getComputedStyle(e);
     const color = rgba(s.color);
+    // a dimmed ancestor (opacity) dims the text as much as a translucent color does
+    for (let n: Element | null = e; n !== null; n = n.parentElement) color[3] *= Number(getComputedStyle(n).opacity);
     // text drawn transparent is not shown (cupertino's close dot shows its × only on hover)
     if (color[3] === 0) return;
     const size = parseFloat(s.fontSize);

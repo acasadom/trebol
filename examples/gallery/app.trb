@@ -62,6 +62,7 @@ view compose/deep/only [
         form [
             field #search "Search" "Name or email"
             field name "Name" required
+            field ref "Reference" calc [uppercase "ref-001"]
             password secret "Password"
             lookup client "Client" on-search [
                 collect [
