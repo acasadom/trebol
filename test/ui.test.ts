@@ -1385,8 +1385,10 @@ test('numbers are read and edited in the format of the language, and only digits
 test('a locked field is drawn disabled in every skin: no skin gives a readonly one the look of an enabled one', () => {
   for (const skin of ['modern', 'classic', 'cupertino', 'fusion', 'fluent'] as const) {
     const css = themeCss({ ...DEFAULT_THEME, skin });
-    assert.match(css, /\.tb-input:is\(\[readonly\], :disabled\) \{[^}]*opacity: 0\.45; cursor: not-allowed/, skin);
-    assert.doesNotMatch(css, /\.tb-input\[readonly\]/, skin);
+    assert.match(css, /\.tb-input:is\(\[readonly\], :disabled\) \{[^}]*cursor: not-allowed/, skin);
+    assert.match(css, /\.tb-input:disabled \{[^}]*opacity: 0\.45/, skin);
+    assert.doesNotMatch(css, /\.tb-input\[readonly\][^{]*\{[^}]*opacity/, skin);
+    assert.doesNotMatch(css, /\.tb-input\[readonly\] \{/, skin);
   }
 });
 

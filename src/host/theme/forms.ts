@@ -50,7 +50,9 @@ export const FORMS = String.raw`
 .tb-rich-tool .tb-icon { width: 18px; height: 18px; }
 .tb-rich-link { display: flex; gap: var(--tb-space-2); align-items: center; }
 .tb-input.tb-rich-box { padding: var(--tb-space-2) var(--tb-space-3); min-height: calc(var(--tb-control) * 2.5); overflow-wrap: anywhere; cursor: text; }
-.tb-input.tb-rich-box:is([aria-readonly="true"], [aria-disabled="true"]) { background: color-mix(in srgb, var(--tb-muted) 12%, transparent); border-color: transparent; opacity: 0.45; cursor: not-allowed; }
+.tb-input.tb-rich-box:is([aria-readonly="true"], [aria-disabled="true"]) { background: color-mix(in srgb, var(--tb-muted) 12%, transparent); border-color: transparent; cursor: not-allowed; }
+.tb-input.tb-rich-box[aria-readonly="true"] { color: color-mix(in srgb, var(--tb-text) 75%, var(--tb-muted)); }
+.tb-input.tb-rich-box[aria-disabled="true"] { opacity: 0.45; }
 .tb-rich-box:focus { outline: none; border-color: var(--tb-primary); box-shadow: 0 0 0 3px var(--tb-focus-ring); }
 .tb-rich-box > :first-child { margin-top: 0; }
 .tb-rich-box > :last-child { margin-bottom: 0; }
@@ -80,8 +82,10 @@ select.tb-input { appearance: none; background-image: linear-gradient(45deg, tra
 .tb-input::placeholder { color: var(--tb-muted); opacity: 0.8; }
 .tb-input:hover { border-color: var(--tb-muted); }
 .tb-input:focus { outline: none; border-color: var(--tb-primary); box-shadow: 0 0 0 3px var(--tb-focus-ring); }
-/* a locked field, readonly or disabled, is drawn disabled in every theme */
-.tb-input:is([readonly], :disabled) { background: color-mix(in srgb, var(--tb-muted) 12%, transparent); border-color: transparent; color: var(--tb-muted); opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+/* a locked field, readonly or disabled, is drawn disabled in every theme; a readonly one is still read, so it keeps readable text (WCAG 1.4.3) and only a disabled one is dimmed */
+.tb-input:is([readonly], :disabled) { background: color-mix(in srgb, var(--tb-muted) 12%, transparent); border-color: transparent; cursor: not-allowed; box-shadow: none; }
+.tb-input[readonly]:not(:disabled) { color: color-mix(in srgb, var(--tb-text) 75%, var(--tb-muted)); }
+.tb-input:disabled { color: var(--tb-muted); opacity: 0.45; }
 .tb-input:is([readonly], :disabled):is(:hover, :focus) { border-color: transparent; box-shadow: none; }
 .tb-invalid .tb-input { border-color: var(--tb-danger); }
 .tb-invalid .tb-input:focus { box-shadow: 0 0 0 3px var(--tb-danger-soft); }
