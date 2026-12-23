@@ -77,6 +77,17 @@ export function buildWidget(face: ObjectCell, m: Mounted): HTMLElement {
 /** Properties of an element that take HTML or change what it is: props may come from data the app does not trust. */
 const NO_PROPS = new Set(['innerhtml', 'outerhtml', 'srcdoc', 'insertadjacenthtml', '__proto__', 'constructor', 'prototype']);
 
+/**
+ * Whether a prop's value is an address that runs script where it is followed or loaded (javascript:, vbscript:, or a
+ * data: page): not set whatever the prop is called, as href, src, action, formAction or an element's own may take
+ * one. Read as the browser reads an address: spaces and control characters around and inside the scheme are dropped.
+ */
+function runsScript(v: unknown): boolean {
+  if (typeof v !== 'string') return false;
+  const bare = v.replace(/[\u0000-\u0020]/g, '').toLowerCase();
+  return /^(javascript|vbscript):/.test(bare) || /^data:(text\/html|application\/xhtml\+xml|image\/svg\+xml)/.test(bare);
+}
+
 export function syncWidget(m: Mounted, err: string | null): void {
   const f = m.face;
   const t = str(f, 'text') ?? '';
@@ -89,7 +100,7 @@ export function syncWidget(m: Mounted, err: string | null): void {
   const propsJson = props.t === K.Object || props.t === K.Map ? toJson(props) : '{}';
   if (propsJson !== set.props) {
     for (const [k, v] of Object.entries(JSON.parse(propsJson) as Record<string, unknown>)) {
-      if (NO_PROPS.has(k.toLowerCase())) continue;
+      if (NO_PROPS.has(k.toLowerCase()) || runsScript(v)) continue;
       try {
         (node as unknown as Record<string, unknown>)[k] = v;
       } catch {
