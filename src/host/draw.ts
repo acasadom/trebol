@@ -332,16 +332,21 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Paint): vo
       case 'triangle': {
         const ps = points(cmd, 3);
         if (ps.length !== 3) fail(cmd);
-        into.push(svgEl('polygon', { points: pts(ps), ...paint(true) }));
+        into.push(svgEl('polygon', { points: pts(ps), ...paint(true), stroke: penOnLine(st.pen, ps, st.width, kit) ?? 'none' }));
         break;
       }
-      case 'polygon': into.push(svgEl('polygon', { points: pts(points(cmd, 3)), ...paint(true) })); break;
+      case 'polygon': {
+        const ps = points(cmd, 3);
+        into.push(svgEl('polygon', { points: pts(ps), ...paint(true), stroke: penOnLine(st.pen, ps, st.width, kit) ?? 'none' }));
+        break;
+      }
       case 'box': {
         const [x1, y1] = point(cmd);
         const [x2, y2] = point(cmd);
         const r = optNumber();
         const a: Record<string, string | number> = {
           x: Math.min(x1, x2), y: Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1), ...paint(true),
+          stroke: penOnLine(st.pen, [[x1, y1], [x2, y2]], st.width, kit) ?? 'none',
         };
         if (r !== null) a['rx'] = r;
         into.push(svgEl('rect', a));
@@ -351,15 +356,17 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Paint): vo
         const [cx, cy] = point(cmd);
         const r = number(cmd);
         const ry = optNumber();
+        const stroke = penOnLine(st.pen, [[cx - r, cy - (ry ?? r)], [cx + r, cy + (ry ?? r)]], st.width, kit) ?? 'none';
         into.push(ry === null
-          ? svgEl('circle', { cx, cy, r, ...paint(true) })
-          : svgEl('ellipse', { cx, cy, rx: r, ry, ...paint(true) }));
+          ? svgEl('circle', { cx, cy, r, ...paint(true), stroke })
+          : svgEl('ellipse', { cx, cy, rx: r, ry, ...paint(true), stroke }));
         break;
       }
       case 'ellipse': {
         const [x, y] = point(cmd);
         const [w, h] = size(cmd);
-        into.push(svgEl('ellipse', { cx: x + w / 2, cy: y + h / 2, rx: w / 2, ry: h / 2, ...paint(true) }));
+        const stroke = penOnLine(st.pen, [[x, y], [x + w, y + h]], st.width, kit) ?? 'none';
+        into.push(svgEl('ellipse', { cx: x + w / 2, cy: y + h / 2, rx: w / 2, ry: h / 2, ...paint(true), stroke }));
         break;
       }
       case 'arc': {
@@ -369,7 +376,8 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Paint): vo
         const sweep = number(cmd);
         const closed = word(d[i]) === 'closed';
         if (closed) i++;
-        into.push(svgEl('path', { d: arcPath(cx, cy, rx, ry, begin, sweep, closed), ...paint(closed) }));
+        const stroke = penOnLine(st.pen, [[cx - rx, cy - ry], [cx + rx, cy + ry]], st.width, kit) ?? 'none';
+        into.push(svgEl('path', { d: arcPath(cx, cy, rx, ry, begin, sweep, closed), ...paint(closed), stroke }));
         break;
       }
       case 'curve': {

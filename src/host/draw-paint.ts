@@ -148,9 +148,11 @@ export function readGradient(d: Cell[], at: number, spread: Spread, paint: Paint
 }
 
 /**
- * The pen of a line through these points. A gradient across the shape's box is not painted at all on a box
- * with no width or no height, as a straight flat or upright line has: such a line gets a copy of it laid
- * across the line's own box, as wide as the line is thick where the box has no size.
+ * The pen of a shape drawn through these points (or with this box). A gradient across the shape's box is not
+ * painted at all on a box with no width or no height, as a straight flat or upright line has: such a shape
+ * gets a copy of it laid across its own box, as wide as the line is thick where the box has no size. Every
+ * other shape gets a copy too, across its box as the browser measures it, so a shape that turns from flat to
+ * sloped keeps the same parts and moves there.
  */
 export function penOnLine(pen: string | null, ps: Array<[number, number]>, width: number, kit: Paint): string | null {
   const g = pen === null ? undefined : kit.boxed.get(pen);
@@ -158,19 +160,22 @@ export function penOnLine(pen: string | null, ps: Array<[number, number]>, width
   const xs = ps.map(p => p[0]);
   const ys = ps.map(p => p[1]);
   let [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-  if (x1 > x0 && y1 > y0) return pen;
+  const flat = !(x1 > x0 && y1 > y0);
   const half = Math.max(width, 1) / 2;
   if (x1 === x0) { x0 -= half; x1 += half; }
   if (y1 === y0) { y0 -= half; y1 += half; }
-  const key = JSON.stringify(['line', pen, x0, x1, y0, y1]);
+  const key = JSON.stringify(flat ? ['line', pen, x0, x1, y0, y1] : ['line', pen]);
   const made = kit.filters.get(key);
   if (made !== undefined) return made;
   const id = `${kit.ids}-${++kit.count}`;
-  // the box's own corners: across it for linear, its middle for radial, as objectBoundingBox would
-  const at: Record<string, number> = g.tag === 'linearGradient'
-    ? { x1: x0, y1: y0, x2: x1, y2: y0 }
-    : { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, r: Math.max(x1 - x0, y1 - y0) / 2 };
-  const copy: Record<string, string | number> = { ...g.attrs, id, gradientUnits: 'userSpaceOnUse', ...at };
+  // the same attributes either way, so that one becomes the other as a drawing moves: across the box for
+  // linear, from its middle for radial, as objectBoundingBox has it
+  const at: Record<string, string | number> = !flat
+    ? (g.tag === 'linearGradient' ? { gradientUnits: 'objectBoundingBox', x1: 0, y1: 0, x2: 1, y2: 0 } : { gradientUnits: 'objectBoundingBox', cx: 0.5, cy: 0.5, r: 0.5 })
+    : g.tag === 'linearGradient'
+      ? { gradientUnits: 'userSpaceOnUse', x1: x0, y1: y0, x2: x1, y2: y0 }
+      : { gradientUnits: 'userSpaceOnUse', cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, r: Math.max(x1 - x0, y1 - y0) / 2 };
+  const copy: Record<string, string | number> = { ...g.attrs, id, ...at };
   kit.defs.push(svgEl(g.tag, copy, g.kids.map(k => ({ ...k, attrs: { ...k.attrs } }))));
   const url = `url(#${id})`;
   kit.filters.set(key, url);

@@ -78,8 +78,15 @@ describe('draw gradients', () => {
     assert.equal(flat[2]!.attrs['stroke'], flat[1]!.attrs['stroke']);
     const up = draw('pen radial red blue line 5x0 5x20').kids[0]!.kids[1]!;
     assert.deepEqual([up.attrs['cx'], up.attrs['cy'], up.attrs['r']], ['5', '10', '10']);
-    // a sloped line, a curve with a box, or a gradient between points: as given
-    assert.equal(draw('pen linear red blue line 0x0 10x10').kids[1]!.attrs['stroke'], 'url(#tb-draw-1)');
+    // a sloped line or a curve with a box: a copy across the box the browser measures, the same attributes
+    const sloped = draw('pen linear red blue line 0x0 10x10 curve 0x0 5x9 10x0');
+    const across = sloped.kids[0]!.kids[1]!;
+    assert.deepEqual([across.attrs['gradientUnits'], across.attrs['x1'], across.attrs['x2'], across.attrs['y1'], across.attrs['y2']], ['objectBoundingBox', '0', '1', '0', '0']);
+    assert.deepEqual(Object.keys(across.attrs), Object.keys(copy.attrs));
+    assert.equal(sloped.kids[2]!.attrs['stroke'], sloped.kids[1]!.attrs['stroke']);
+    const round = draw('pen radial red blue line 0x0 10x10').kids[0]!.kids[1]!;
+    assert.deepEqual([round.attrs['cx'], round.attrs['cy'], round.attrs['r']], ['0.5', '0.5', '0.5']);
+    // a gradient between points: as given
     assert.equal(draw('pen linear red blue 0x0 10x0 line 0x0 10x0').kids[1]!.attrs['stroke'], 'url(#tb-draw-1)');
     assert.equal(draw('pen linear red blue curve 0x0 5x0 10x0').kids[1]!.attrs['stroke'], 'url(#tb-draw-2)');
   });
@@ -113,6 +120,14 @@ describe('draw gradients', () => {
     const stops = tweenAt(t!, 0.5).els[0]!.kids[0]!.kids;
     assert.equal(stops[1]!.attrs['offset'], '0.4');
     assert.equal(stops[0]!.attrs['stop-color'], 'color-mix(in oklch, var(--tb-c-green) 50%, var(--tb-c-red))');
+  });
+
+  test('a gradient line that turns from flat to sloped moves, as any line does', () => {
+    const was = b('pen linear red blue line 0x10 10x10');
+    const t = tweenTo(was, drawSvg(was).kids, b('pen linear red blue line 0x0 10x10'), { x: 1, y: 1 });
+    assert.notEqual(t, null);
+    const box = b('pen linear red blue box 0x10 10x10');
+    assert.notEqual(tweenTo(box, drawSvg(box).kids, b('pen linear red blue box 0x0 10x10'), { x: 1, y: 1 }), null);
   });
 
   test('a fill that turns from a gradient to a color swaps halfway, since the two do not blend', () => {
