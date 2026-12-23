@@ -2,7 +2,7 @@
 
 import { K, NONE, form, intern, type Cell, type ObjectCell, type BlockCell, type WordCell } from '../../core/index.ts';
 import { rowField } from '../rows.ts';
-import { mayMove, glide, appear, leave, fold, unfold, isFolding } from '../motion.ts';
+import { mayMove, glideAll, appear, leave, fold, unfold, isFolding } from '../motion.ts';
 import { get, str, own, flag, icon } from './faces.ts';
 import { type Mounted, rowOf, fire, el } from './mount.ts';
 import { type Source, type Target, insertionAt } from './drag.ts';
@@ -163,12 +163,16 @@ export function syncTree(m: Mounted): void {
   m.rows = next;
   // rows that stay glide to their places and new ones fade in, unless a folder opening or closing moves them
   if (was !== null && !turned) {
+    const stayed: [HTMLElement, DOMRect][] = [];
+    const came: HTMLElement[] = [];
     for (const item of next.values()) {
       const line = item.firstElementChild as HTMLElement;
       const from = was.get(item);
-      if (from === undefined) appear(line);
-      else glide(line, from.line);
+      if (from === undefined) came.push(line);
+      else stayed.push([line, from.line]);
     }
+    glideAll(stayed);
+    for (const line of came) appear(line);
   }
   // one Tab stop: the item that had it, else the selected one, else the first
   const items = treeItems(m);

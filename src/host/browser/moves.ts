@@ -6,7 +6,7 @@
 // that changes lanes in a board: it travels from where it was to where it is.
 
 import type { Cell, Ctx } from '../../core/index.ts';
-import { mayMove, glide, appear, leave } from '../motion.ts';
+import { mayMove, glide, glideAll, appear, leave } from '../motion.ts';
 import { DRAW_ALL_UP_TO } from '../rows.ts';
 import { byNode } from './mount.ts';
 import { sameRow } from './tables.ts';
@@ -46,15 +46,19 @@ export function moveFaces(box: HTMLElement, was: Places): void {
     for (const { el } of was.values()) el.remove();
     return;
   }
+  const stayed: [HTMLElement, DOMRect][] = [];
+  const came: HTMLElement[] = [];
   for (const e of now) {
     const ctx = byNode.get(e)!.face.ctx;
     const before = was.get(ctx);
-    if (before === undefined) appear(e);
+    if (before === undefined) came.push(e);
     else {
       was.delete(ctx);
-      glide(e, before.at);
+      stayed.push([e, before.at]);
     }
   }
+  glideAll(stayed);
+  for (const e of came) appear(e);
   for (const { el, at } of was.values()) {
     if (!el.isConnected) box.append(el);
     leave(el, at);
