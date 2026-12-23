@@ -37,8 +37,8 @@ filled. As with `pen`, `fill-pen primary 14%` lets what is under the shape show 
 A gradient runs from color to color: `fill-pen linear primary accent`, `fill-pen radial white sky`. Each color
 may take a percent, how much of it shows, then a number from 0 to 1, where it stands; the colors with none
 spread evenly between the ones that have one. With no points, a linear gradient runs across the shape from
-left to right and a radial one from its middle to its edge; a straight flat or upright line, whose box has
-no height or no width, takes it across the line's length and thickness. Points place it in the canvas instead: `linear ...
+left to right and a radial one from its middle to its edge; a shape whose box has no height or no width, as
+a straight flat or upright line has, takes it across its length and the line's thickness. Points place it in the canvas instead: `linear ...
 start end`, `radial ... center radius [focal]`, spread with the rest when the canvas is stretched (the radius,
 a size, stays as written and may not be below 0), and moved, turned and scaled like the shapes after them.
 A number below 0 or above 1 counts as 0 or 1, and one smaller than an earlier one stands where that one does,
@@ -87,7 +87,8 @@ A line through two points or more.
 
 Written `box top-left bottom-right [corner-radius]`.
 
-A rectangle from its top-left corner to its bottom-right one, with round corners of the given radius.
+A rectangle from its top-left corner to its bottom-right one, with round corners of the given radius. A box
+with no height or no width is still drawn by its pen, as a line.
 
 (draw-triangle)=
 ## triangle
@@ -115,7 +116,8 @@ A circle by its center and radius; with a second radius, an ellipse.
 
 Written `ellipse top-left size`.
 
-An ellipse inside the box of the given top-left corner and size.
+An ellipse inside the box of the given top-left corner and size. One with no height or no width is still drawn
+by its pen, as a line.
 
 (draw-arc)=
 ## arc

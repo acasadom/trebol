@@ -130,6 +130,13 @@ describe('draw gradients', () => {
     assert.notEqual(tweenTo(box, drawSvg(box).kids, b('pen linear red blue box 0x0 10x10'), { x: 1, y: 1 }), null);
   });
 
+  test('a box or an ellipse with no height or no width still has a pen line to draw', () => {
+    const r = draw('box 0x10 100x10 ellipse 0x0 0x20 circle 5x5 4 0').kids;
+    assert.deepEqual([r[0]!.attrs['width'], r[0]!.attrs['height']], ['100', '0.01']);
+    assert.deepEqual([r[1]!.attrs['rx'], r[1]!.attrs['ry']], ['0.01', '10']);
+    assert.equal(r[2]!.attrs['ry'], '0.01');
+  });
+
   test('a fill that turns from a gradient to a color swaps halfway, since the two do not blend', () => {
     const el = (fill: string): El[] => [{ tag: 'rect', attrs: { fill }, kids: [] }];
     assert.equal(blendColors(el('x'), el('url(#a-1)'), el('var(--tb-c-red)'), 0.4)[0]!.attrs['fill'], 'url(#a-1)');

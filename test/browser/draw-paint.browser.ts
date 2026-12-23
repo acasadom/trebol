@@ -153,6 +153,12 @@ test('a gradient with no points paints a straight line, flat or upright', async 
   assert.ok(flat! < 60 && up! < 60, `lines: ${flat} ${up}`);
 });
 
+test('a box with no height is drawn as a line, with a gradient or a color', async () => {
+  const [grad] = await light(18, [[0.5, 0.5]]);
+  const [plain] = await light(19, [[0.5, 0.5]]);
+  assert.ok(grad! < 60 && plain! < 60, `flat boxes: ${grad} ${plain}`);
+});
+
 test('no errors on the page', () => {
   assert.deepEqual(errors, []);
 });

@@ -19,4 +19,7 @@ view [
     canvas 100x20 "Both moved" [pen off fill-pen black clip 0x0 60x20 translate 20x0 clip -20x0 40x20 intersect translate 20x0 box -40x0 60x20]
     canvas 100x20 "Flat line" [pen linear black black line-width 10 line 0x10 100x10]
     canvas 20x100 "Upright line" [pen linear black black line-width 10 line 10x0 10x100]
+    canvas 100x20 "Flat box" [pen linear black black line-width 10 box 0x10 100x10]
+    canvas 100x20 "Flat plain box" [pen black line-width 10 box 0x10 100x10]
+    canvas 200x60 "Small shadow" [pen off fill-pen white scale 0.25 0.25 shadow 0x80 0 0 black box 600x0 760x80]
 ]
