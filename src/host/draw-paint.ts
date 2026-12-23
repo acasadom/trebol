@@ -94,7 +94,7 @@ export function readGradient(d: Cell[], at: number, spread: Spread, paint: Paint
     if (how !== 'pad') a['spreadMethod'] = how;
   }
   const at01 = evenly(offsets);
-  const stops = colors.map((c, k) => svgEl('stop', { offset: at01[k]!, 'stop-color': c }));
+  const stops = colors.map((c, k) => svgEl('stop', { offset: String(Math.round(at01[k]! * 1e4) / 1e4), 'stop-color': c }));
   paint.defs.push(svgEl(kind === 'linear' ? 'linearGradient' : 'radialGradient', a, stops));
   return { url: `url(#${a['id']})`, i };
 }
