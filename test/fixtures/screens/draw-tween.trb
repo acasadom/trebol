@@ -1,0 +1,16 @@
+Trebol [title: "A drawing that moves to its next one"]
+
+dot: function [r color] [compose [fill-pen (color) pen text spot: circle 100x50 (r) text 4x4 (rejoin ["r " r])]]
+
+view [
+    global dial: canvas 200x100 "Dial" []
+    button "Big" [dial/draw: dot 40 'primary]
+    button "Small" [dial/draw: dot 10 'primary]
+    button "Red" [dial/draw: dot 10 'red]
+    button "Square" [dial/draw: [fill-pen primary box 10x10 50x50]]
+    global sketch: canvas 200x100 "Pad" []
+        on-over [if event/down? [sketch/draw: compose [fill-pen accent circle (event/offset) 8]]]
+]
+
+dial/draw: dot 10 'primary
+sketch/draw: [fill-pen accent circle 20x50 8]

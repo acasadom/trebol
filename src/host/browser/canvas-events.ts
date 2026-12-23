@@ -39,6 +39,18 @@ export function canvasShape(m: Mounted, x: number, y: number): Cell {
   return NONE;
 }
 
+/** Each canvas's pointer: whether a button is down on it, and when it last moved on it. */
+const pointers = new WeakMap<Mounted, { pressed: boolean; moved: number }>();
+
+/**
+ * Whether a canvas's drawing follows the pointer now: a button is down on it, or the pointer has just moved on
+ * it. A drawing changed then is drawn at once, so what is dragged stays under the pointer.
+ */
+export function followsPointer(m: Mounted): boolean {
+  const p = pointers.get(m);
+  return p !== undefined && (p.pressed || performance.now() - p.moved < 150);
+}
+
 export function canvasEvents(m: Mounted): void {
   const f = m.face;
   const node = m.el;
@@ -55,6 +67,8 @@ export function canvasEvents(m: Mounted): void {
     ['ctrl?', b(ev.ctrlKey)], ['shift?', b(ev.shiftKey)], ['alt?', b(ev.altKey)], ['meta?', b(ev.metaKey)],
   ];
   let pressed = false;
+  const seen = { pressed: false, moved: -Infinity };
+  pointers.set(m, seen);
   // moves come faster than frames: the last one of each frame is told
   let moved: PointerEvent | null = null;
   let frame = 0;
@@ -74,6 +88,7 @@ export function canvasEvents(m: Mounted): void {
     if (ev.button !== 0) return;
     flush();
     pressed = true;
+    seen.pressed = true;
     // the canvas keeps the pointer while the button is down, so a drag goes on outside it
     if (down || up || over) node.setPointerCapture(ev.pointerId);
     if (down) fireEvent(f, 'on-down', fields(ev));
@@ -82,6 +97,7 @@ export function canvasEvents(m: Mounted): void {
     if (!pressed) return;
     flush();
     pressed = false;
+    seen.pressed = false;
     if (up) fireEvent(f, 'on-up', fields(ev));
   };
   node.addEventListener('pointerup', release);
@@ -92,6 +108,7 @@ export function canvasEvents(m: Mounted): void {
     });
     node.addEventListener('pointermove', ev => {
       if (!pressed && !flag(f, 'all-over')) return;
+      seen.moved = performance.now();
       moved = ev;
       if (frame === 0) frame = requestAnimationFrame(tellMove);
     });

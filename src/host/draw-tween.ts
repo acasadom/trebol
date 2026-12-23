@@ -1,0 +1,132 @@
+// A drawing that changes into one of the same shape moves there: its numbers and
+// pairs run from the old to the new, its colors blend. "The same shape" means the
+// same commands in the same order, with only their numbers, colors and texts
+// changed, so each element of the old picture has one in the new to become.
+// This module knows nothing of the DOM or of time: it gives the picture at a
+// part of the way, and the browser host draws it at each frame.
+
+import { K, I64, block, decimal, pair, percent, type Cell, type BlockCell } from '../core/index.ts';
+import { drawSvg, type El, type Spread } from './draw.ts';
+
+const isNumber = (c: Cell): boolean => c.t === K.Integer || c.t === K.Decimal;
+const toNumber = (c: Cell): number => (c.t === K.Integer ? I64.toNumber(c.v) : (c as { v: number }).v);
+
+/**
+ * Whether two draw blocks are alike: as long, and each value of the kind of the
+ * other's (any number for a number, any word for a word, any text for a text),
+ * their inner blocks alike in turn.
+ */
+export function alike(a: Cell, b: Cell): boolean {
+  if (a.t !== K.Block || b.t !== K.Block) return false;
+  const x = a as BlockCell;
+  const y = b as BlockCell;
+  const n = x.s.data.length - x.i;
+  if (n !== y.s.data.length - y.i) return false;
+  for (let k = 0; k < n; k++) {
+    const p = x.s.data[x.i + k]!;
+    const q = y.s.data[y.i + k]!;
+    if (isNumber(p) && isNumber(q)) continue;
+    if (p.t !== q.t) return false;
+    if (p.t === K.Block && !alike(p, q)) return false;
+  }
+  return true;
+}
+
+/** The draw block part of the way from a to b, two alike blocks: numbers, pairs and percents between, the rest b's. */
+export function between(a: BlockCell, b: BlockCell, part: number): BlockCell {
+  const out: Cell[] = [];
+  const n = b.s.data.length - b.i;
+  for (let k = 0; k < n; k++) {
+    const p = a.s.data[a.i + k]!;
+    const q = b.s.data[b.i + k]!;
+    if (isNumber(p) && isNumber(q)) {
+      const from = toNumber(p);
+      const to = toNumber(q);
+      out.push(from === to ? q : decimal(from + (to - from) * part));
+    } else if (p.t === K.Pair && q.t === K.Pair) {
+      out.push(p.x === q.x && p.y === q.y ? q : pair(p.x + (q.x - p.x) * part, p.y + (q.y - p.y) * part));
+    } else if (p.t === K.Percent && q.t === K.Percent) {
+      out.push(p.v === q.v ? q : percent(p.v + (q.v - p.v) * part));
+    } else if (p.t === K.Block && q.t === K.Block) {
+      out.push(between(p as BlockCell, q as BlockCell, part));
+    } else {
+      out.push(q);
+    }
+  }
+  return block(out);
+}
+
+/** Whether two pictures have the same elements in the same places, each with the same attributes. */
+export function sameShape(a: El[], b: El[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let k = 0; k < a.length; k++) {
+    const p = a[k]!;
+    const q = b[k]!;
+    if (p.tag !== q.tag || !sameKeys(p.attrs, q.attrs) || !sameShape(p.kids, q.kids)) return false;
+  }
+  return true;
+}
+
+function sameKeys(a: Record<string, string>, b: Record<string, string>): boolean {
+  const ka = Object.keys(a);
+  return ka.length === Object.keys(b).length && ka.every(k => k in b);
+}
+
+const COLORS = ['fill', 'stroke'];
+
+/** A color as it blends: none is a color that shows nothing, so a shape fades in or out. */
+const blendable = (c: string): string => (c === 'none' ? 'transparent' : c);
+
+/**
+ * Gives the colors of a picture part of the way from the picture `from` (what shows when
+ * the move starts) to `to`: a fill or stroke that changed is the two blended, as much of
+ * the new as the part says; one that was or becomes none fades. The picture given is changed and given back.
+ */
+export function blendColors(frame: El[], from: El[], to: El[], part: number): El[] {
+  for (let k = 0; k < frame.length; k++) {
+    const f = frame[k]!;
+    const a = from[k]!;
+    const b = to[k]!;
+    for (const c of COLORS) {
+      const x = a.attrs[c];
+      const y = b.attrs[c];
+      if (x === undefined || y === undefined || x === y) continue;
+      f.attrs[c] = part >= 1 ? y : `color-mix(in oklch, ${blendable(y)} ${Math.round(part * 1000) / 10}%, ${blendable(x)})`;
+    }
+    blendColors(f.kids, a.kids, b.kids, part);
+  }
+  return frame;
+}
+
+/** A drawing moving from one picture to another of the same shape. */
+export interface Tween {
+  /** The block that shows when it starts, and its picture. */
+  from: BlockCell;
+  fromEls: El[];
+  /** The block it goes to, and its picture. */
+  to: BlockCell;
+  toEls: El[];
+  spread: Spread;
+}
+
+/**
+ * The move from what shows to a new draw block, or null when the new one is not of the
+ * same shape (then it is drawn at once). What shows is a block and its picture: the last
+ * drawn, or where a move under way has got to.
+ */
+export function tweenTo(shown: Cell, shownEls: El[], next: Cell, spread: Spread): Tween | null {
+  if (!alike(shown, next)) return null;
+  const { kids, error } = drawSvg(next, spread);
+  if (error !== null || !sameShape(shownEls, kids)) return null;
+  return { from: shown as BlockCell, fromEls: shownEls, to: next as BlockCell, toEls: kids, spread };
+}
+
+/** The block and picture of a move part of the way, 0 to 1. */
+export function tweenAt(t: Tween, part: number): { block: BlockCell; els: El[] } {
+  if (part >= 1) return { block: t.to, els: t.toEls };
+  const b = between(t.from, t.to, part);
+  const { kids, error } = drawSvg(b, t.spread);
+  // a picture part of the way that cannot be drawn, or comes out of another shape: the new one at once
+  if (error !== null || !sameShape(kids, t.toEls)) return { block: t.to, els: t.toEls };
+  return { block: b, els: blendColors(kids, t.fromEls, t.toEls, part) };
+}

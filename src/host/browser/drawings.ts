@@ -1,7 +1,9 @@
 // --- drawings and charts ---------------------------------------------------------------
 
-import { K, money, decToNumber, decFromNumber, intern, type Cell } from '../../core/index.ts';
-import { drawSvg, type El } from '../draw.ts';
+import { K, strictEqual, copyDeep, block, money, decToNumber, decFromNumber, intern, type Cell } from '../../core/index.ts';
+import { drawSvg, type El, type Spread } from '../draw.ts';
+import { tweenTo, tweenAt, type Tween } from '../draw-tween.ts';
+import { mayMove, duration } from '../motion.ts';
 import { rowField } from '../rows.ts';
 import { chartSvg, chartFrame, SERIES_COLORS, pieColor, type ChartKind, type ChartSpec, type Series } from '../chart.ts';
 import { byTime, pointText, type Timed } from '../chart-time.ts';
@@ -11,6 +13,7 @@ import { get, str, own, display, flag, word } from './faces.ts';
 import { type Mounted, host, el } from './mount.ts';
 import { columns, cellText } from './tables.ts';
 import { watchSize } from './sizes.ts';
+import { followsPointer } from './canvas-events.ts';
 
 export const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -36,13 +39,21 @@ export function buildCanvas(m: Mounted): HTMLElement {
   watchSize(node, () => {
     if (flag(m.face, 'stretch') && node.clientWidth !== width) {
       width = node.clientWidth;
-      syncCanvas(m);
+      syncCanvas(m, true);
     }
   });
   return node;
 }
 
-export function syncCanvas(m: Mounted): void {
+/** What a canvas shows: the draw block and its picture, and the move under way, if any. */
+const shows = new WeakMap<Mounted, { block: Cell; els: El[]; frame: number; to: Cell | null }>();
+
+/**
+ * Draws a canvas again. A new drawing of the same shape as the one on show moves there over the theme's time,
+ * from wherever the last move had got to; one of another shape, a new width (resized), or a page that may not
+ * move draws the new one at once.
+ */
+export function syncCanvas(m: Mounted, resized = false): void {
   const svg = m.kids as SVGSVGElement;
   const ext = get(m.face, 'extent');
   const [w, h] = ext.t === K.Pair ? [ext.x, ext.y] : [300, 150];
@@ -66,9 +77,66 @@ export function syncCanvas(m: Mounted): void {
     svg.removeAttribute('aria-label');
     svg.setAttribute('aria-hidden', 'true');
   }
-  const { kids, error } = drawSvg(get(m.face, 'draw'), { x: w === 0 ? 1 : wide / w, y: 1 });
+  // a copy: the app may change its block in place, and the next drawing is told from this one
+  const given = get(m.face, 'draw');
+  const draw = given.t === K.Block ? block(copyDeep(given.s, given.i).data) : given;
+  const spread: Spread = { x: w === 0 ? 1 : wide / w, y: 1 };
+  const was = shows.get(m);
+  // drawn again with the drawing it is moving to: the move goes on
+  if (was !== undefined && was.frame !== 0 && !resized && was.to !== null && strictEqual(was.to, draw)) return;
+  if (was !== undefined) cancelAnimationFrame(was.frame);
+  const tween = was !== undefined && !resized && mayMove() && !followsPointer(m) ? tweenTo(was.block, was.els, draw, spread) : null;
+  if (tween !== null && !sameDrawing(tween)) {
+    move(m, svg, tween);
+    return;
+  }
+  const { kids, error } = drawSvg(draw, spread);
   if (error !== null) console.warn(`Trebol: ${error}`);
+  shows.set(m, { block: draw, els: kids, frame: 0, to: null });
   svg.replaceChildren(...kids.map(svgNode));
+}
+
+/** Whether a move would go nowhere: the picture it goes to is the one on show. */
+function sameDrawing(t: Tween): boolean {
+  return JSON.stringify(t.fromEls) === JSON.stringify(t.toEls);
+}
+
+/** Runs a canvas's move, a frame at a time, easing out; each frame changes the nodes on show in place. */
+function move(m: Mounted, svg: SVGSVGElement, t: Tween): void {
+  const ms = duration();
+  const start = performance.now();
+  const at = { block: t.from as Cell, els: t.fromEls, frame: 0, to: t.to as Cell | null };
+  shows.set(m, at);
+  const step = (now: number): void => {
+    const p = Math.min(1, (now - start) / ms);
+    const f = tweenAt(t, 1 - (1 - p) ** 3);
+    if (!repaint(svg, at.els, f.els)) svg.replaceChildren(...f.els.map(svgNode));
+    at.block = f.block;
+    at.els = f.els;
+    at.frame = p === 1 ? 0 : requestAnimationFrame(step);
+  };
+  at.frame = requestAnimationFrame(step);
+}
+
+/**
+ * Changes the nodes drawn from one picture so they show another of the same shape: only the attributes and
+ * texts that differ. False when the nodes are not those of the first picture, so they must be made again.
+ */
+function repaint(parent: Element, was: El[], now: El[]): boolean {
+  const nodes = parent.children;
+  if (nodes.length !== now.length || was.length !== now.length) return false;
+  for (let k = 0; k < now.length; k++) {
+    const n = nodes[k]!;
+    const a = was[k]!;
+    const b = now[k]!;
+    if (n.localName !== b.tag) return false;
+    for (const [key, v] of Object.entries(b.attrs)) if (a.attrs[key] !== v) n.setAttribute(key, v);
+    if (b.text !== undefined && a.text !== b.text) n.textContent = b.text;
+    if (b.kids.length > 0 || a.kids.length > 0) {
+      if (!repaint(n, a.kids, b.kids)) return false;
+    }
+  }
+  return true;
 }
 
 export interface ChartParts {

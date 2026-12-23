@@ -6,7 +6,7 @@
 /** The theme's time for a change of place, in ms, read from the page once. */
 let moveMs = -1;
 
-function duration(): number {
+export function duration(): number {
   if (moveMs < 0) {
     const v = getComputedStyle(document.documentElement).getPropertyValue('--tb-move').trim();
     moveMs = v.endsWith('ms') ? parseFloat(v) : v.endsWith('s') ? parseFloat(v) * 1000 : 220;

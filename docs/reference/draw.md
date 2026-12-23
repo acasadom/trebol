@@ -12,6 +12,9 @@ that must be seen), `surface`, `raised` (the color of a card) and `bg`, or Red's
 and only its points: radii, sizes of ellipses and arcs, widths of lines and text stay what they say.
 A set-word before a command names what it draws, as Red marks a place in the block: `sun: circle 60x60 20`.
 On a canvas the pointer works on, `event/shape` is the name of the shape under it; the word is not set.
+Setting a canvas's `draw` to a drawing of the same shape, the same commands with other numbers, colors or
+texts, moves the old one to the new over the theme's time, unless the pointer is dragging on it or the user
+asks for less motion.
 See [drawings and charts](../ui/10-charts.md).
 
 (draw-pen)=
