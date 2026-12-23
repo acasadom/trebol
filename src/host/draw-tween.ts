@@ -72,7 +72,7 @@ function sameKeys(a: Record<string, string>, b: Record<string, string>): boolean
   return ka.length === Object.keys(b).length && ka.every(k => k in b);
 }
 
-const COLORS = ['fill', 'stroke', 'stop-color'];
+const COLORS = ['fill', 'stroke', 'stop-color', 'flood-color'];
 
 /** A color as it blends: none is a color that shows nothing, so a shape fades in or out. */
 const blendable = (c: string): string => (c === 'none' ? 'transparent' : c);

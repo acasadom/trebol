@@ -16,7 +16,21 @@ export interface Paint {
   defs: El[];
   ids: string;
   count: number;
+  /** The filters made so far, by the shadows they cast: shapes with the same shadows share one. */
+  filters: Map<string, string>;
 }
+
+/** A shadow a shape casts: how far it falls, how blurred, how much bigger, its color, and whether inside. */
+export interface Shadow {
+  dx: number;
+  dy: number;
+  blur: number;
+  grow: number;
+  color: string;
+  inset: boolean;
+}
+
+export const SHADOW_FORM = 'shadow offset [blur] [spread] [color [percent]] [inset], or shadow off';
 
 export const GRADIENT_FORMS = {
   linear: 'linear color [offset] color [offset] ... [start end] [pad | repeat | reflect]',
@@ -27,6 +41,14 @@ const word = (c: Cell | undefined): string | null =>
   c !== undefined && (c.t === K.Word || c.t === K.LitWord) ? spell((c as WordCell).sym).toLowerCase() : null;
 const num = (c: Cell | undefined): number | null =>
   c === undefined ? null : c.t === K.Integer ? I64.toNumber(c.v) : c.t === K.Decimal ? c.v : null;
+
+/** The color the word at i names, null for off, undefined when it names none or is the command text. */
+function colorAt(d: Cell[], i: number): string | null | undefined {
+  const w = word(d[i]);
+  // text is a color and a command: followed by a point and a string, it is the command
+  if (w === null || (w === 'text' && d[i + 1]?.t === K.Pair && d[i + 2]?.t === K.String)) return undefined;
+  return drawColor(w);
+}
 
 /** Whether the word after a pen or fill-pen starts a gradient rather than naming a color. */
 export const isGradient = (w: string | null): boolean => w === 'linear' || w === 'radial' || w === 'diamond';
@@ -51,11 +73,8 @@ export function readGradient(d: Cell[], at: number, spread: Spread, paint: Paint
   const colors: Array<{ color: string | null; shown: number }> = [];
   const offsets: Array<number | null> = [];
   for (;;) {
-    const w = word(d[i]);
-    const color = w === null ? undefined : drawColor(w);
+    const color = colorAt(d, i);
     if (color === undefined) break;
-    // text is a color and a command: followed by a point and a string, it is the command
-    if (w === 'text' && d[i + 1]?.t === K.Pair && d[i + 2]?.t === K.String) break;
     i++;
     const part = d[i];
     let shown = color === null ? 0 : 1;
@@ -141,4 +160,72 @@ export function evenly(given: Array<number | null>): number[] {
     for (let m = k; m < j; m++) out[m] = from + ((to - from) * (m - k + 1)) / (j - k + 1);
   }
   return out as number[];
+}
+
+/** Reads what follows the word shadow at i: a shadow, or null for off, and where reading stopped. */
+export function readShadow(d: Cell[], at: number): { shadow: Shadow | null; i: number } {
+  let i = at;
+  if (word(d[i]) === 'off') return { shadow: null, i: i + 1 };
+  const off = d[i];
+  if (off === undefined || off.t !== K.Pair) throw new DrawError(`draw: shadow is written ${SHADOW_FORM}`);
+  i++;
+  const blur = num(d[i]);
+  if (blur !== null) i++;
+  const grow = blur === null ? null : num(d[i]);
+  if (grow !== null) i++;
+  // black, a third of it showing, as a shadow on a page: the theme's shadows are drawn the same way
+  let color = seeThrough('var(--tb-c-black)', 0.3);
+  const c = colorAt(d, i);
+  if (c !== undefined) {
+    i++;
+    color = c ?? 'transparent';
+    const part = d[i];
+    if (part !== undefined && part.t === K.Percent) {
+      if (c !== null) color = seeThrough(c, part.v);
+      i++;
+    }
+  }
+  const inset = word(d[i]) === 'inset';
+  if (inset) i++;
+  return { shadow: { dx: off.x, dy: off.y, blur: Math.max(0, Math.min(470, blur ?? 0)), grow: grow ?? 0, color, inset }, i };
+}
+
+/**
+ * The filter that casts these shadows, as a paint url: made the first time a shape casts them, the same one
+ * after. The shadows under the shape come first in the list, the first on top, then the shape, then the
+ * inset ones over it, as CSS stacks a box's shadows.
+ */
+export function shadowFilter(shadows: Shadow[], kit: Paint): string {
+  const key = JSON.stringify(shadows);
+  const made = kit.filters.get(key);
+  if (made !== undefined) return made;
+  const id = `${kit.ids}-${++kit.count}`;
+  const steps: El[] = [];
+  const under: string[] = [];
+  const over: string[] = [];
+  shadows.forEach((sh, k) => {
+    const n = k + 1;
+    const grow = { operator: sh.grow < 0 ? 'erode' : 'dilate', radius: Math.abs(sh.grow) };
+    if (sh.inset) {
+      // what is outside the shape, grown in, blurred, moved, colored, and kept only where the shape is
+      steps.push(svgEl('feFlood', { 'flood-color': 'black', result: `f${n}` }));
+      steps.push(svgEl('feComposite', { in: `f${n}`, in2: 'SourceAlpha', operator: 'out', result: `v${n}` }));
+      steps.push(svgEl('feMorphology', { in: `v${n}`, ...grow, result: `m${n}` }));
+    } else {
+      steps.push(svgEl('feMorphology', { in: 'SourceAlpha', ...grow, result: `m${n}` }));
+    }
+    // Red's blur is a distance; SVG's is the spread of a bell curve, about half of it
+    steps.push(svgEl('feGaussianBlur', { in: `m${n}`, stdDeviation: sh.blur / 1.88, result: `b${n}` }));
+    steps.push(svgEl('feOffset', { in: `b${n}`, dx: sh.dx, dy: sh.dy, result: `o${n}` }));
+    steps.push(svgEl('feFlood', { 'flood-color': sh.color, result: `c${n}` }));
+    steps.push(svgEl('feComposite', { in: `c${n}`, in2: `o${n}`, operator: 'in', result: sh.inset ? `i${n}` : `s${n}` }));
+    if (sh.inset) steps.push(svgEl('feComposite', { in: `i${n}`, in2: 'SourceAlpha', operator: 'in', result: `s${n}` }));
+    (sh.inset ? over : under).unshift(`s${n}`);
+  });
+  steps.push(svgEl('feMerge', {}, [...under, 'SourceGraphic', ...over].map(r => svgEl('feMergeNode', { in: r }))));
+  // room around the canvas for what falls outside a shape, and for a line, which has no height
+  kit.defs.push(svgEl('filter', { id, filterUnits: 'userSpaceOnUse', x: '-100%', y: '-100%', width: '300%', height: '300%' }, steps));
+  const url = `url(#${id})`;
+  kit.filters.set(key, url);
+  return url;
 }

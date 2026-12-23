@@ -104,3 +104,67 @@ describe('draw gradients', () => {
     assert.equal(blendColors(el('x'), el('url(#a-1)'), el('var(--tb-c-red)'), 0.6)[0]!.attrs['fill'], 'var(--tb-c-red)');
   });
 });
+
+describe('draw shadows', () => {
+  const filters = (els: El[]): El[] => els[0]?.tag === 'defs' ? els[0].kids.filter(e => e.tag === 'filter') : [];
+  const prims = (f: El): string => f.kids.map(k => k.tag).join(' ');
+
+  test('a shadow falls under every shape after it, by an offset, blurred and grown, in the color given', () => {
+    const r = draw('shadow 2x3 4 1 navy 50% box 0x0 10x10 circle 5x5 2');
+    assert.equal(r.error, null);
+    const [f] = filters(r.kids);
+    assert.equal(f!.attrs['id'], 'tb-draw-1');
+    assert.equal(prims(f!), 'feMorphology feGaussianBlur feOffset feFlood feComposite feMerge');
+    const at = (tag: string) => f!.kids.find(k => k.tag === tag)!.attrs;
+    assert.equal(at('feMorphology')['operator'], 'dilate');
+    assert.equal(at('feMorphology')['radius'], '1');
+    assert.equal(at('feGaussianBlur')['stdDeviation'], '2.13');
+    assert.deepEqual([at('feOffset')['dx'], at('feOffset')['dy']], ['2', '3']);
+    assert.equal(at('feFlood')['flood-color'], 'color-mix(in oklch, var(--tb-c-navy) 50%, transparent)');
+    // the shadow under, the shape over it
+    assert.deepEqual(f!.kids.at(-1)!.kids.map(k => k.attrs['in']), ['s1', 'SourceGraphic']);
+    assert.equal(r.kids[1]!.attrs['filter'], 'url(#tb-draw-1)');
+    assert.equal(r.kids[2]!.attrs['filter'], 'url(#tb-draw-1)');
+  });
+
+  test('with no color it is black, a third of it showing; a negative grow shrinks it', () => {
+    const f = filters(draw('shadow 0x2 4 -2 box 0x0 10x10').kids)[0]!;
+    assert.equal(f.kids.find(k => k.tag === 'feFlood')!.attrs['flood-color'], 'color-mix(in oklch, var(--tb-c-black) 30%, transparent)');
+    assert.deepEqual(f.kids[0]!.attrs, { in: 'SourceAlpha', operator: 'erode', radius: '2', result: 'm1' });
+  });
+
+  test('shadows add up, the first on top; shadow off takes them away; push keeps its own', () => {
+    const r = draw('shadow 0x1 shadow 0x8 8 box 0x0 1x1 push [shadow off box 0x0 1x1] box 0x0 1x1 shadow off text 0x0 "a"');
+    const fs = filters(r.kids);
+    assert.equal(fs.length, 1);
+    assert.deepEqual(fs[0]!.kids.at(-1)!.kids.map(k => k.attrs['in']), ['s2', 's1', 'SourceGraphic']);
+    assert.equal(r.kids[1]!.attrs['filter'], 'url(#tb-draw-1)');
+    assert.equal(r.kids[2]!.kids[0]!.attrs['filter'], undefined);
+    assert.equal(r.kids[3]!.attrs['filter'], 'url(#tb-draw-1)');
+    assert.equal(r.kids[4]!.attrs['filter'], undefined);
+  });
+
+  test('an inset shadow falls inside the shape, over it', () => {
+    const f = filters(draw('shadow 0x2 3 primary inset box 0x0 10x10').kids)[0]!;
+    assert.equal(prims(f), 'feFlood feComposite feMorphology feGaussianBlur feOffset feFlood feComposite feComposite feMerge');
+    assert.deepEqual(f.kids.at(-1)!.kids.map(k => k.attrs['in']), ['SourceGraphic', 's1']);
+  });
+
+  test('a shadow and a gradient each get their own id', () => {
+    const r = draw('fill-pen linear red blue shadow 1x1 box 0x0 1x1');
+    assert.deepEqual(r.kids[0]!.kids.map(k => `${k.tag}#${k.attrs['id']}`), ['linearGradient#tb-draw-1', 'filter#tb-draw-2']);
+  });
+
+  test('what is wrong says how to write it', () => {
+    assert.match(draw('shadow box 0x0 1x1').error ?? '', /shadow is written shadow offset \[blur\] \[spread\] \[color \[percent\]\] \[inset\], or shadow off/);
+  });
+
+  test('a shadow that changes moves: its offset and blur between, its color blended', () => {
+    const was = b('shadow 0x2 4 black box 0x0 10x10');
+    const t = tweenTo(was, drawSvg(was).kids, b('shadow 0x10 20 navy box 0x0 10x10'), { x: 1, y: 1 });
+    assert.notEqual(t, null);
+    const f = tweenAt(t!, 0.5).els[0]!.kids[0]!;
+    assert.equal(f.kids.find(k => k.tag === 'feOffset')!.attrs['dy'], '6');
+    assert.equal(f.kids.find(k => k.tag === 'feFlood')!.attrs['flood-color'], 'color-mix(in oklch, var(--tb-c-navy) 50%, var(--tb-c-black))');
+  });
+});
