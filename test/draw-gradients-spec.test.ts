@@ -522,3 +522,42 @@ describe('gradients: errors say what is wrong (10-charts.md:158-159, 21-draw.md:
     assert.match(r.error!, /blorange/i);
   });
 });
+
+describe('gradients: a stop that shows less keeps its color (10-charts.md:140, 21-draw.md:29-30)', () => {
+  // SVG blends stop colors channel by channel without weighting by opacity, so a stop that fades must keep
+  // its own color and carry how much shows apart (stop-opacity). A stop written as a color mixed with
+  // transparent, or as `transparent`, has no color of its own left, and the blend runs through gray or black.
+  const plain = (s: El) => ({ color: (s.attrs['stop-color'] ?? '').trim(), alpha: s.attrs['stop-opacity'] !== undefined ? Number(s.attrs['stop-opacity']) : 1 });
+
+  test('white 0% keeps white as its color and shows none of it', () => {
+    const k = ok('fill-pen linear white white 0% box 0x0 10x10');
+    const st = stopsOf(k, gradientOf(k, shapes(k)[0]!.attrs.fill)).map(plain);
+    assert.equal(st[1]!.color, plainColor('white'), `the 0% stop keeps white: ${st[1]!.color}`);
+    near(st[1]!.alpha, 0, 'the 0% stop shows nothing');
+  });
+
+  test('the docs\' radial white 60% white 0%: both stops are white, at 0.6 and 0', () => {
+    const k = ok('fill-pen radial white 60% white 0% circle 40x40 28');
+    const st = stopsOf(k, gradientOf(k, shapes(k)[0]!.attrs.fill)).map(plain);
+    assert.deepEqual(st.map(x => x.color), [plainColor('white'), plainColor('white')]);
+    near(st[0]!.alpha, 0.6, 'first shows 60%'); near(st[1]!.alpha, 0, 'second shows 0%');
+  });
+
+  test('off as a stop fades the color next to it out: red then red that shows nothing', () => {
+    const k = ok('fill-pen linear red off box 0x0 10x10');
+    const st = stopsOf(k, gradientOf(k, shapes(k)[0]!.attrs.fill)).map(plain);
+    assert.equal(st[1]!.color, plainColor('red'), `the off stop keeps red's color: ${st[1]!.color}`);
+    near(st[1]!.alpha, 0, 'the off stop shows nothing');
+  });
+});
+
+describe('gradients: a word that is neither a color nor a command is an error that names it (21-draw.md:36)', () => {
+  for (const src of ['fill-pen linear red constructor box 0x0 1x1', 'fill-pen linear red __proto__ box 0x0 1x1', 'fill-pen constructor box 0x0 1x1', 'pen toString box 0x0 1x1']) {
+    const word = /(constructor|__proto__|toString)/.exec(src)![1]!;
+    test(`${src}: an error naming ${word}`, () => {
+      const r = draw(src);
+      assert.ok(r.error, `${src} is an error, not a drawing`);
+      assert.ok(r.error!.includes(word), `the error names ${word}: ${r.error}`);
+    });
+  }
+});

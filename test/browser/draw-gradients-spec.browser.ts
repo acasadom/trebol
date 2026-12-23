@@ -36,13 +36,13 @@ async function open(motion: 'reduce' | 'no-preference' = 'reduce', width = 900):
   page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.text()); });
   page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`http://localhost:${dev.port}/`);
-  await page.locator('.tb-canvas svg').nth(7).waitFor({ state: 'attached', timeout: 5000 });
+  await page.locator('.tb-canvas svg').nth(11).waitFor({ state: 'attached', timeout: 5000 });
   await page.waitForTimeout(300);
   return page;
 }
 
 type RGBA = [number, number, number, number];
-const CANVAS = ['flat', 'vertical', 'a', 'b', 'stripes', 'wide', 'moving', 'control'];
+const CANVAS = ['flat', 'vertical', 'a', 'b', 'stripes', 'wide', 'moving', 'control', 'fade-white', 'radial-white', 'fade-off', 'half-red'];
 
 /** The pixels of a canvas, as a function from a fraction of its width and height to a color. */
 async function pixels(page: Page, name: string): Promise<{ at: (fx: number, fy: number) => RGBA; w: number; h: number; all: RGBA[] }> {
@@ -160,6 +160,36 @@ test('a gradient that changes into one of the same shape blends its colors, then
   await page.waitForTimeout(400);
   const after = (await pixels(page, 'moving')).at(0.5, 0.5);
   assert.ok(bluish(after), `ends blue: ${after}`);
+  await page.close();
+});
+
+const light = (c: RGBA) => (c[0] + c[1] + c[2]) / 3;
+
+test('white fading to white 0% only lets the page show through: the middle is as light as the page (10-charts.md:140)', async () => {
+  const page = await open();
+  const p = await pixels(page, 'fade-white');
+  const bg = p.at(0.9, 0.5), mid = p.at(0.3, 0.5);
+  assert.ok(light(mid) >= light(bg) - 6, `the middle of the fade ${mid} is darker than the page ${bg}`);
+  await page.close();
+});
+
+test("the docs' radial white 60% white 0% is no darker than the page anywhere on it", async () => {
+  const page = await open();
+  const p = await pixels(page, 'radial-white');
+  const bg = p.at(0.9, 0.5);
+  for (const f of [0.15, 0.2, 0.25, 0.3, 0.4, 0.5]) {
+    const c = p.at(f, 0.5);
+    assert.ok(light(c) >= light(bg) - 6, `at ${f} across the circle ${c} is darker than the page ${bg}`);
+  }
+  await page.close();
+});
+
+test('red fading to off is light pink in the middle, like red at 50%, never darkened', async () => {
+  const page = await open();
+  const mid = (await pixels(page, 'fade-off')).at(0.3, 0.5);
+  const half = (await pixels(page, 'half-red')).at(0.3, 0.5);
+  assert.ok(mid[0] >= half[0] - 20, `the middle of red to off ${mid} is darker than red 50% ${half}`);
+  assert.ok(light(mid) >= light(half) - 20, `the middle of red to off ${mid} is darker than red 50% ${half}`);
   await page.close();
 });
 
