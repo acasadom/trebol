@@ -192,6 +192,18 @@ is read as the next command. With a block, what the block sets ends with it, as 
 to a shape; Trebol has no shape sub-dialect yet, so a block right after `clip` says so. The pointer finds a
 clipped shape only where it shows.
 
+(draw-image)=
+## image
+
+Written `image file | url | word [top-left [bottom-right]] [crop offset size] [percent]`.
+
+Draws a picture: a file, a url or a word set to one, `image %logo.png 10x10 90x70`. With two corners it is
+stretched to their box; with one it is its own size there; with none, its own size at `0x0`. Then, optional,
+`crop offset size` shows only that part of it, in its own pixels, and a percent shows that much of it.
+Shadows, clips and transforms apply to it as to a shape, and its address goes through the same asset hook as
+the `image` face's. Red's key color has no exact SVG filter and its four-corner form skews the picture, which
+Red does not draw either: both are errors that say so.
+
 (draw-push)=
 ## push
 
