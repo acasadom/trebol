@@ -194,6 +194,15 @@ test('a tree row that goes fades out where it stood', async () => {
   await page.close();
 });
 
+test('a tree in an inert face still shows its rows', async () => {
+  const page = await open('no-preference');
+  const shelf = page.locator('.tb-tree', { hasText: 'Shelf file' });
+  await shelf.waitFor();
+  assert.equal(await shelf.locator('[role="treeitem"]').count(), 1);
+  assert.equal(await shelf.locator('[role="treeitem"][tabindex="0"]').count(), 1);
+  await page.close();
+});
+
 test('a user who asks for less motion sees faces come and go at once', async () => {
   const page = await open('reduce');
   const came = await follow(page, 'Note in', '.tb-text', 'Third note', 200);

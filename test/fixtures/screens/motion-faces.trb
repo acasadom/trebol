@@ -18,6 +18,8 @@ view [
     button "None waits" [waiting/data: []]
     global files: tree [name]
     button "Bin a file" [remove back tail files/data  files/data: files/data]
+    panel inert [global shelf: tree [name]]
+
 ]
 
 notes/pane: layout/only append note "First note" note "Second note"
@@ -25,6 +27,7 @@ jobs/data: [
     #(id: 1 title: "Fix brakes" status: todo)
     #(id: 2 title: "True wheel" status: todo)
 ]
+shelf/data: [#(id: 1 name: "Shelf file")]
 files/data: [
     #(id: 1 name: "Docs" children: [#(id: 11 name: "Letter") #(id: 12 name: "Invoice")])
     #(id: 2 name: "Notes")

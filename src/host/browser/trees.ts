@@ -13,8 +13,12 @@ export const CHILDREN = intern('children');
 export const EXPANDED = intern('expanded');
 
 export function treeItems(m: Mounted): HTMLElement[] {
-  // not the rows of a folder folding away
-  return Array.from(m.box!.querySelectorAll<HTMLElement>('[role="treeitem"]')).filter(e => e.closest('[inert]') === null);
+  // not the rows of a folder folding away; a face around the tree may be inert, and its rows still count
+  const box = m.box!;
+  return Array.from(box.querySelectorAll<HTMLElement>('[role="treeitem"]')).filter(e => {
+    const shut = e.closest('[inert]');
+    return shut === null || !box.contains(shut);
+  });
 }
 
 /** The node whose children a group holds; none for the root. */
