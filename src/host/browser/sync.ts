@@ -405,7 +405,7 @@ export function setExtra(e: HTMLElement, cls: string[]): void {
  * that follows shows them: ui-react, given the faces on the page that have any.
  */
 /** Whether a face is on the page and stays: one fading away after it was taken out is gone. */
-function onPage(e: HTMLElement): boolean {
+export function onPage(e: Element): boolean {
   return e.isConnected && e.closest('.tb-leaving') === null;
 }
 

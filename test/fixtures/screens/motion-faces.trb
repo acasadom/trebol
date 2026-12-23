@@ -23,9 +23,12 @@ view [
     global gauges: column []
     button "Gauge out" [remove gauges/pane]
     button "Bump" [bumped/text: "bumped"]
-    button "Tell runs" [told/text: form runs]
+    button "Tell runs" [told/text: join "runs " runs]
     global bumped: text ""
     global told: text ""
+    global tickers: column []
+    button "Ticker out" [clear tickers/pane]
+    global tick-count: text "ticks 0"
 
 ]
 
@@ -35,6 +38,8 @@ jobs/data: [
     #(id: 2 title: "True wheel" status: todo)
 ]
 runs: 0
+ticks: 0
+tickers/pane: layout/only [text "Ticker" rate 100 on-time [ticks: ticks + 1  tick-count/text: join "ticks " ticks]]
 gauges/pane: layout/only [text "Gauge" react [runs: runs + 1  face/hint: bumped/text]  text "Spare"]
 shelf/data: [#(id: 1 name: "Shelf file")]
 files/data: [

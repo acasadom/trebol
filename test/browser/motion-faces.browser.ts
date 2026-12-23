@@ -214,8 +214,8 @@ test('a tree in an inert face still shows its rows', async () => {
 test('a face fading away after it was taken out no longer reacts', async () => {
   const page = await open('no-preference');
   await page.getByRole('button', { name: 'Tell runs' }).click();
-  const told = page.locator('.tb-text').filter({ hasText: /^\d+$/ });
-  const before = Number(await told.textContent());
+  const told = page.locator('.tb-text').filter({ hasText: /^runs \d+$/ });
+  const before = Number((await told.textContent())!.slice(5));
   // while the gauge still fades, a change runs the reactions again
   const fading = await page.evaluate(() => new Promise<boolean>(done => {
     const button = (name: string): HTMLElement => Array.from(document.querySelectorAll<HTMLElement>('button')).find(b => b.textContent!.trim() === name)!;
@@ -234,9 +234,27 @@ test('a face fading away after it was taken out no longer reacts', async () => {
   await page.waitForTimeout(400);
   await page.getByRole('button', { name: 'Tell runs' }).click();
   await page.waitForTimeout(50);
-  const after = Number(await told.textContent());
+  const after = Number((await told.textContent())!.slice(5));
   // the bump, which came while it faded, did not run its reaction
   assert.equal(after, before);
+  await page.close();
+});
+
+test('a face fading away after it was taken out no longer ticks', async () => {
+  const page = await open('no-preference');
+  await page.waitForFunction(() => Array.from(document.querySelectorAll('.tb-text')).some(e => /^ticks ([4-9]|\d\d+)$/.test(e.textContent!)));
+  const [at, later] = await page.evaluate(() => new Promise<[number, number]>(done => {
+    const count = (): number => Number(Array.from(document.querySelectorAll('.tb-text')).find(e => /^ticks \d+$/.test(e.textContent!))!.textContent!.slice(6));
+    Array.from(document.querySelectorAll<HTMLElement>('button')).find(b => b.textContent!.trim() === 'Ticker out')!.click();
+    const wait = (): void => {
+      if (!Array.from(document.querySelectorAll('.tb-leaving')).some(e => e.textContent!.includes('Ticker'))) return void requestAnimationFrame(wait);
+      const at = count();
+      setTimeout(() => done([at, count()]), 150);
+    };
+    requestAnimationFrame(wait);
+  }));
+  // a tick already on its way may still land
+  assert.ok(later - at <= 1, `ticks ${at} -> ${later}`);
   await page.close();
 });
 
