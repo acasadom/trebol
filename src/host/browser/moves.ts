@@ -7,6 +7,7 @@
 
 import type { Cell, Ctx } from '../../core/index.ts';
 import { mayMove, glide, appear, leave } from '../motion.ts';
+import { DRAW_ALL_UP_TO } from '../rows.ts';
 import { byNode } from './mount.ts';
 import { sameRow } from './tables.ts';
 
@@ -19,11 +20,13 @@ function facesOf(box: HTMLElement): HTMLElement[] {
     .filter(e => !e.classList.contains('tb-leaving') && byNode.has(e));
 }
 
-/** Where the faces of a container on show stand now; null when the page may not move. */
+/** Where the faces of a container on show stand now; null when the page may not move, or they are too many. */
 export function placesOf(box: HTMLElement): Places | null {
   if (!box.isConnected || !mayMove()) return null;
+  const faces = facesOf(box);
+  if (faces.length > DRAW_ALL_UP_TO) return null;
   const was: Places = new Map();
-  for (const e of facesOf(box)) {
+  for (const e of faces) {
     const at = e.getBoundingClientRect();
     if (at.width > 0 || at.height > 0) was.set(byNode.get(e)!.face.ctx, { el: e, at });
   }
@@ -32,10 +35,18 @@ export function placesOf(box: HTMLElement): Places | null {
 
 /**
  * After the container was drawn again: a face that was there glides from where it
- * stood, a new one fades in, and one taken out fades where it stood.
+ * stood, a new one fades in, and one taken out fades where it stood. As with the rows
+ * of a table, not when new faces take the place of all of them, or are too many: only
+ * the first face of an empty container.
  */
 export function moveFaces(box: HTMLElement, was: Places): void {
-  for (const e of facesOf(box)) {
+  const now = facesOf(box);
+  const kept = now.some(e => was.has(byNode.get(e)!.face.ctx));
+  if (now.length > DRAW_ALL_UP_TO || !(kept || now.length === 0 || (was.size === 0 && now.length === 1))) {
+    for (const { el } of was.values()) el.remove();
+    return;
+  }
+  for (const e of now) {
     const ctx = byNode.get(e)!.face.ctx;
     const before = was.get(ctx);
     if (before === undefined) appear(e);

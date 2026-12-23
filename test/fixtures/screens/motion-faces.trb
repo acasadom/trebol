@@ -6,6 +6,7 @@ view [
     button "Note in" [append notes/pane layout/only note "Third note"]
     button "Note out" [remove notes/pane]
     button "Notes turned" [reverse notes/pane]
+    button "Notes anew" [notes/pane: layout/only append note "Fresh note" note "Other note"]
     global notes: column []
     form [rows lines "Lines" [field part "Part"]]
     button "Move first job" [

@@ -94,6 +94,14 @@ test('faces that change places in a pane glide there', async () => {
   await page.close();
 });
 
+test('faces that all give way to new ones show at once', async () => {
+  const page = await open('no-preference');
+  const seen = await follow(page, 'Notes anew', '.tb-text', 'Fresh note');
+  assert.ok(seen.filter(s => s.on).every(s => s.opacity === 1), JSON.stringify(seen.map(s => s.opacity)));
+  assert.equal(await page.getByText('First note').count(), 0);
+  await page.close();
+});
+
 test('an entry added to a rows field fades in', async () => {
   const page = await open('no-preference');
   const before = await page.locator('.tb-rows input').count();
