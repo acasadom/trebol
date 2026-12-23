@@ -111,6 +111,13 @@ Shown as it is, but neither it nor its children can be used. With `on-select`, a
 under the pointer, as on a designer's canvas: `preview: column inert on-select [pick-face event/face] [...]`.
 The face chosen is its `selected`, and is marked; setting `selected` marks another.
 
+## still
+
+Neither it nor anything it holds ever moves: faces put in or taken out show and go at once, rows do not glide,
+a folder opens without unfolding and a drawing changes without moving there. For a face that changes all the
+time, or a screen where motion gets in the way: `panel still [...]`. The theme's `motion: off` does it for
+every face.
+
 ## narrow-only
 
 Shown only on a narrow screen.

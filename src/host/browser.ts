@@ -109,6 +109,9 @@ native('show', '["Draws a face and everything in it." face [object!]]', (_t, f) 
   return value(face);
 });
 
+/** The longest change of place a theme may ask for, in ms. */
+const MAX_MOTION_MS = 2000;
+
 /** Theme parameters from a theme object, keeping defaults for anything missing or unknown. */
 export function themeParams(obj: ObjectCell): ThemeParams {
   const look = word(obj, 'look');
@@ -129,6 +132,13 @@ export function themeParams(obj: ObjectCell): ThemeParams {
   const font = get(obj, 'font');
   if (font.t === K.Word) p.font = spell(font.sym).toLowerCase();
   else if (font.t === K.String) p.font = text(font as StringCell);
+  // motion: off, on, or the time a change of place takes
+  const motion = get(obj, 'motion');
+  if (motion.t === K.Time) p.motion = Math.min(MAX_MOTION_MS, Math.max(0, motion.v / 1e6));
+  else if (motion.t === K.Logic) p.motion = motion.v ? DEFAULT_THEME.motion : 0;
+  else if (motion.t === K.Word && ['off', 'on'].includes(spell(motion.sym).toLowerCase())) {
+    p.motion = spell(motion.sym).toLowerCase() === 'on' ? DEFAULT_THEME.motion : 0;
+  }
   const headings = get(obj, 'headings');
   if (headings.t === K.Word) p.headings = spell(headings.sym).toLowerCase();
   else if (headings.t === K.String) p.headings = text(headings as StringCell);

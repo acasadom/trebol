@@ -85,7 +85,7 @@ export function syncCanvas(m: Mounted, resized = false): void {
   // drawn again with the drawing it is moving to: the move goes on
   if (was !== undefined && was.frame !== 0 && !resized && was.to !== null && strictEqual(was.to, draw)) return;
   if (was !== undefined) cancelAnimationFrame(was.frame);
-  const tween = was !== undefined && !resized && mayMove() && !followsPointer(m) ? tweenTo(was.block, was.els, draw, spread) : null;
+  const tween = was !== undefined && !resized && mayMove(m.el) && !followsPointer(m) ? tweenTo(was.block, was.els, draw, spread) : null;
   if (tween !== null && !sameDrawing(tween)) {
     move(m, svg, tween);
     return;

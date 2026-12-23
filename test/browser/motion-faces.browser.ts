@@ -269,6 +269,55 @@ test('a user who asks for less motion sees faces come and go at once', async () 
   await page.close();
 });
 
+/** How much of its track the bar of the busy progress that says `label` fills, and whether it moves. */
+async function busyBar(page: Page, label: string): Promise<{ part: number; moving: boolean }> {
+  return page.evaluate(label => {
+    const wrap = Array.from(document.querySelectorAll<HTMLElement>('.tb-progress-wrap')).find(e => e.textContent!.includes(label))!;
+    const bar = wrap.querySelector<HTMLElement>('.tb-indeterminate .tb-progress-bar')!;
+    return { part: bar.getBoundingClientRect().width / bar.parentElement!.getBoundingClientRect().width, moving: bar.getAnimations().length > 0 };
+  }, label);
+}
+
+test('a busy bar inside a still face stands still and fills its track', async () => {
+  const page = await open('no-preference');
+  assert.deepEqual(await busyBar(page, 'Calm wait'), { part: 1, moving: false });
+  assert.equal((await busyBar(page, 'Busy wait')).moving, true);
+  await page.close();
+});
+
+test('a face put in a pane inside a still face shows at once', async () => {
+  const page = await open('no-preference');
+  const came = await follow(page, 'Calm in', '.tb-text', 'Calm note', 300);
+  const shown = came.filter(s => s.on);
+  assert.ok(shown.length > 0 && shown.every(s => s.opacity === 1), JSON.stringify(shown));
+  await page.close();
+});
+
+test('a theme with motion off moves nothing', async () => {
+  const page = await open('no-preference');
+  await page.getByRole('button', { name: 'Motion off', exact: true }).click();
+  const came = await follow(page, 'Note in', '.tb-text', 'Third note', 300);
+  const shown = came.filter(s => s.on);
+  assert.ok(shown.length > 0 && shown.every(s => s.opacity === 1), JSON.stringify(shown));
+  const went = await follow(page, 'Note out', '.tb-text', 'First note', 200);
+  assert.ok(went.every(s => !s.on || s.opacity === 1), JSON.stringify(went));
+  assert.deepEqual(await busyBar(page, 'Busy wait'), { part: 1, moving: false });
+  await page.close();
+});
+
+test('a theme gives the time a change of place takes', async () => {
+  const page = await open('no-preference');
+  await page.getByRole('button', { name: 'Motion slow', exact: true }).click();
+  const came = await follow(page, 'Note in', '.tb-text', 'Third note', 900);
+  const shown = came.filter(s => s.on);
+  // still fading after 400 ms, which the 240 ms of the default would not be
+  const at = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--tb-move').trim());
+  assert.equal(at, '600ms');
+  assert.ok(shown.length > 20 && shown.some((s, i) => i > shown.length * 0.45 && s.opacity < 0.95), JSON.stringify(shown.map(s => s.opacity)));
+  assert.equal(shown.at(-1)!.opacity, 1);
+  await page.close();
+});
+
 test('no errors in the console', () => {
   assert.deepEqual(errors, []);
 });

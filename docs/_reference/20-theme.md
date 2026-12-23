@@ -60,6 +60,12 @@ Shadows.
 
 How the icons are drawn: the same shapes, with thinner or thicker lines and round or square ends.
 
+## motion
+
+How long a face takes to come, go or change places, as a time: `motion: 0:00:00.4` is slower,
+`motion: 0:00:00.12` brisker. `motion: off` moves nothing at all: faces, rows and drawings change at once, as
+they do for a person who asks their system for less motion. One face can stay still with `still`.
+
 ## skin
 
 How the controls are built: `modern` is today's flat controls; `classic` recalls the grey windows of the

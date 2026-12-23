@@ -87,7 +87,7 @@ export function syncTree(m: Mounted): void {
   // where each level being laid out is: an item taken from an outer level moves that level's place past it
   const places: { cursor: ChildNode | null }[] = [];
   // where each row and its line stood, when the tree on show may move
-  const was = old.size > 0 && m.box!.isConnected && mayMove() ? placesOfRows(old.values()) : null;
+  const was = old.size > 0 && m.box!.isConnected && mayMove(m.box) ? placesOfRows(old.values()) : null;
   // a folder opened or closed: its rows unfold or fold, which moves those below
   let turned = false;
   const level = (group: HTMLElement, nodes: Cell[], depth: number, parentKey: string): void => {

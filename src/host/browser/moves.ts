@@ -22,7 +22,7 @@ function facesOf(box: HTMLElement): HTMLElement[] {
 
 /** Where the faces of a container on show stand now; null when the page may not move, or they are too many. */
 export function placesOf(box: HTMLElement): Places | null {
-  if (!box.isConnected || !mayMove()) return null;
+  if (!box.isConnected || !mayMove(box)) return null;
   const faces = facesOf(box);
   if (faces.length > DRAW_ALL_UP_TO) return null;
   const was: Places = new Map();

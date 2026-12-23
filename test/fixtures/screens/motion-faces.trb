@@ -29,6 +29,11 @@ view [
     global tickers: column []
     button "Ticker out" [clear tickers/pane]
     global tick-count: text "ticks 0"
+    panel still [global calm: column []  progress "Calm wait"]
+    progress "Busy wait"
+    button "Calm in" [append calm/pane layout/only note "Calm note"]
+    button "Motion off" [theme [motion: off]]
+    button "Motion slow" [theme [motion: 0:00:00.6]]
 
 ]
 

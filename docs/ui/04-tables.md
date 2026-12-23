@@ -82,8 +82,8 @@ the field `key` names (`table key code`), so give rows one, or a change in the m
 at the end. The first row of an empty list fades in too, and the last one fades out; new data that puts other
 rows in place of all of them shows at once. A row that leaves one table or list and comes into another in the
 same change, a card that goes to another lane of a board, travels from one place to the other. In a tree, a
-folder that opens unfolds and one that closes folds away. A long table, or a reader who asked their system for
-less motion, gets the rows at once.
+folder that opens unfolds and one that closes folds away. A long table, a table inside a face marked `still`,
+a theme with `motion: off`, or a reader who asked their system for less motion, gets the rows at once.
 
 ## Groups
 

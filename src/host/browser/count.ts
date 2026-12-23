@@ -36,7 +36,7 @@ export function countRun(m: Mounted, to: Cell, into: HTMLElement = m.el): boolea
   c.was = to;
   c.frame = 0;
   c.now = end;
-  if (!same || from === end || !mayMove()) return false;
+  if (!same || from === end || !mayMove(into)) return false;
   const start = performance.now();
   const step = (t: number): void => {
     const p = Math.min(1, (t - start) / COUNT_MS);

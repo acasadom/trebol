@@ -99,6 +99,7 @@ These are the words a theme takes:
 | `depth` | shadows | `flat`, `soft`, `lifted` |
 | `icons` | how icons are drawn | `fine`, `round`, `sharp`, `bold` |
 | `skin` | how controls are built | `modern`, `classic`, `cupertino`, `fusion`, `fluent` |
+| `motion` | how long faces take to come, go and move | a time (`0:00:00.24` when not given), or `off` for none |
 
 The colors are worked out from `base`, `accent` and `neutral` for light and dark alike, and every text and
 background they give is checked to be readable (the AA level of the WCAG, the web's accessibility guidelines), for

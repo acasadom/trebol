@@ -67,7 +67,7 @@ or texts, moves there: its points, sizes and angles run from the old to the new 
 colors blend, and a color that was or becomes `off` fades: one more bike on Thursday and its bar grows. A
 change while it moves starts from where it is. A drawing of another shape is drawn at once, and so is anything the pointer
 is dragging, so it stays under the pointer. A user who asks the system for less motion sees each drawing at
-once. (In the dialect, a word after `canvas` would be read as a word of the dialect, not as the value
+once, and so does a canvas marked `still` or a theme with `motion: off`. (In the dialect, a word after `canvas` would be read as a word of the dialect, not as the value
 it holds; `compose` is the other way to put a block in.)
 
 ## As wide as it can be

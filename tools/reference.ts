@@ -367,7 +367,8 @@ const KINDS: Record<string, Kind> = {
     prefix: 'theme',
     describe: (_w, name) => {
       const words = name === 'look' ? Object.keys(LOOKS) : THEME_WORDS[name];
-      const start = name === 'look' ? 'minimal' : (DEFAULT_THEME as unknown as Record<string, unknown>)[name];
+      const start = name === 'look' ? 'minimal' : name === 'motion' ? '0:00:00.24'
+        : (DEFAULT_THEME as unknown as Record<string, unknown>)[name];
       const said = words === undefined ? [] : [`Takes ${words.map(v => `\`${v}\``).join(', ')}.`];
       // accent's default follows base, so its notes say it
       if (start !== null && start !== undefined && name !== 'accent') said.push(`Without it, \`${String(start)}\`.`);

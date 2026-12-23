@@ -59,9 +59,11 @@ function draw(m: Mounted): void {
   const hidden = flag(f, 'hidden');
   const err = str(f, 'error');
   const cls: string[] = [];
+  // a still face, and all it holds, never moves
+  m.el.toggleAttribute('data-tb-still', flag(f, 'still'));
   // a face shown or hidden after it was first on the page unfolds or folds away
   const wasHidden = m.el.classList.contains('tb-hidden');
-  const turned = style !== 'dialog' && hidden !== wasHidden && m.el.dataset['tb'] !== undefined && m.el.isConnected && mayMove();
+  const turned = style !== 'dialog' && hidden !== wasHidden && m.el.dataset['tb'] !== undefined && m.el.isConnected && mayMove(m.el);
   if (hidden && style !== 'dialog' && !(turned || isFolding(m.el))) cls.push('tb-hidden');
   if (flag(f, 'fill')) cls.push('tb-fill');
   if (flag(f, 'narrow-only')) cls.push('tb-narrow-only');

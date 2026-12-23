@@ -186,7 +186,7 @@ export function drawRows(m: Mounted, again = true): void {
   const rowRole = roleField(f);
   // rows added, taken away or in another order move to their places, when all of them are drawn; not
   // when new data puts other rows in place of all of them, only the first row of an empty one
-  const moved = count <= DRAW_ALL_UP_TO && !printing && box.isConnected && mayMove() && !sameKeys(old, m.items)
+  const moved = count <= DRAW_ALL_UP_TO && !printing && box.isConnected && mayMove(box) && !sameKeys(old, m.items)
     && (m.items.some(it => old.has(it.k)) || count === 0 || (old.size === 0 && count === 1));
   const was = moved ? rowPlaces(old.values()) : null;
   let cursor = box.firstChild;

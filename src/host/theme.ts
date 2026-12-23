@@ -49,11 +49,13 @@ export interface ThemeParams {
   icons: 'fine' | 'round' | 'sharp' | 'bold';
   /** How the controls are built: see SKINS. */
   skin: Skin;
+  /** How long a change of place takes, in ms; 0 is no motion at all. */
+  motion: number;
 }
 
 export const DEFAULT_THEME: ThemeParams = {
   base: 250, accent: 30, neutral: 'neutral', density: 'normal', radius: 'soft', font: 'inter', headings: null, mode: 'auto',
-  color: 1, line: 1, depth: 'soft', icons: 'round', skin: 'modern',
+  color: 1, line: 1, depth: 'soft', icons: 'round', skin: 'modern', motion: 240,
 };
 
 /** The theme parameters that take a word, and the words each takes. */
@@ -373,7 +375,9 @@ function sizeVars(t: ThemeParams): string {
   lines.push(`  --tb-line: ${t.line}px;`);
   const icon = ICONS[t.icons];
   lines.push(`  --tb-icon-stroke: ${icon.stroke};`, `  --tb-icon-cap: ${icon.cap};`, `  --tb-icon-join: ${icon.join};`);
-  lines.push('  --tb-ease: cubic-bezier(0.2, 0, 0, 1);', '  --tb-fast: 150ms;', '  --tb-move: 240ms;');
+  // no motion: nothing fades, glides or slides, as when the person asks their system for less
+  const move = Math.round(t.motion);
+  lines.push('  --tb-ease: cubic-bezier(0.2, 0, 0, 1);', `  --tb-fast: ${move === 0 ? 0 : 150}ms;`, `  --tb-move: ${move}ms;`);
   return lines.join('\n');
 }
 
@@ -386,7 +390,11 @@ export function themeCss(t: ThemeParams): string {
   else if (t.mode === 'dark') colors = `:root {\n${dark}\n}`;
   // an embedding page (the documentation's live examples) may force one: <html data-tb-scheme="dark">
   else colors = `:root {\n${light}\n}\n@media (prefers-color-scheme: dark) {\n:root:not([data-tb-scheme="light"]) {\n${dark}\n}\n}\n:root[data-tb-scheme="dark"] {\n${dark}\n}`;
-  return `:root {\n${sizeVars(t)}\n}\n${colors}\n${COMPONENTS}${SKINS[t.skin]}`;
+  // a bar that only says it is busy, standing still, fills and fades, as with less motion asked
+  const still = Math.round(t.motion) === 0
+    ? '* { transition: none !important; animation: none !important; }\n.tb-indeterminate .tb-progress-bar { width: 100%; opacity: 0.35; }\n'
+    : '';
+  return `:root {\n${sizeVars(t)}\n}\n${colors}\n${COMPONENTS}${SKINS[t.skin]}${still}`;
 }
 
 /** Component rules, one file per kind of face under theme/. Only token variables appear there, never raw values of color. */

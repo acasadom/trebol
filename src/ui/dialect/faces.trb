@@ -30,6 +30,7 @@ face: make object! [
     disabled: false
     readonly: false     ; shown and sent, but the user cannot change it, and no rule applies
     inert: false        ; shown as it is, but neither it nor its children can be used
+    still: false        ; neither it nor anything inside it ever moves: no fading, gliding, folding or tweening
     linked: false       ; a tile that stands for something kept elsewhere: marked with an arrow
     mark: none          ; a tile: a second, small icon on its own (#list), and what it says (mark-text)
     mark-text: none

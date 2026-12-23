@@ -22,8 +22,13 @@ export function themeMoved(): void {
 
 const EASE = 'cubic-bezier(0.2, 0, 0, 1)';
 
-/** Whether the page may move now: the browser can, the user has not asked for less, the page is on show. */
-export function mayMove(): boolean {
+/**
+ * Whether the page may move now: the browser can, the user has not asked for less, the
+ * theme has not turned motion off, the page is on show, and `el`, if given, is not inside
+ * a face marked `still`.
+ */
+export function mayMove(el?: Element | null): boolean {
+  if (el?.closest('[data-tb-still]')) return false;
   if (typeof matchMedia !== 'function' || typeof Element.prototype.animate !== 'function') return false;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
   return document.visibilityState !== 'hidden' && duration() > 0;
@@ -52,7 +57,7 @@ export function changeScreen(box: HTMLElement, coming: HTMLElement, swap: () => 
   const way = travel;
   travel = 'on';
   if (swapping) return;
-  if (box.childElementCount === 0 || typeof doc.startViewTransition !== 'function' || !mayMove()) return swap();
+  if (box.childElementCount === 0 || typeof doc.startViewTransition !== 'function' || !mayMove(box)) return swap();
   swapping = true;
   const root = document.documentElement;
   root.dataset['tbTravel'] = way;

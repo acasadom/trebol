@@ -33,6 +33,7 @@ Every face takes:
 - [`hidden`](#word-hidden): not shown
 - [`disabled`](#word-disabled): shown, but it cannot be used
 - [`inert`](#word-inert): shown as it is, but neither it nor what it holds can be used
+- [`still`](#word-still): neither it nor what it holds ever moves
 - [`narrow-only`](#word-narrow-only): shown only on a narrow screen
 - [`wide-only`](#word-wide-only): hidden on a narrow screen
 - [`drag`](#word-drag): can be dragged
