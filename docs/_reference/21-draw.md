@@ -30,7 +30,11 @@ A gradient runs from color to color: `fill-pen linear primary accent`, `fill-pen
 may take a percent, how much of it shows, then a number from 0 to 1, where it stands; the colors with none
 spread evenly between the ones that have one. With no points, a linear gradient runs across the shape from
 left to right and a radial one from its middle to its edge. Points place it in the canvas instead: `linear ...
-start end`, `radial ... center radius [focal]`, spread with the rest when the canvas is stretched. Last,
+start end`, `radial ... center radius [focal]`, spread with the rest when the canvas is stretched (the radius,
+a size, stays as written and may not be below 0), and moved, turned and scaled like the shapes after them.
+A number below 0 or above 1 counts as 0 or 1, and one smaller than an earlier one stands where that one does,
+as in CSS. A word that is neither a color nor a command is an error that names it. A pen gradient lies across
+text too, over the box of each text. Last,
 `pad` (the default) keeps the end colors past the ends, `repeat` starts again and `reflect` runs back. Red's
 `diamond` gradient has no SVG equivalent, and is an error.
 

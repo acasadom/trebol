@@ -154,7 +154,8 @@ view [
 ]
 ```
 
-A drawing that changes into one of the same shape moves its gradients too: their colors blend, and where they
+A drawing that changes into one of the same shape moves its gradients too: their colors blend (in OKLCH, the
+way the theme mixes its colors), and where they
 stand runs from the old place to the new. Red also has a `diamond` gradient; SVG, which draws the canvas, has
 none, so a drawing that asks for one says so.
 
