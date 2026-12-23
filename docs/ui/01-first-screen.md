@@ -176,7 +176,7 @@ You can also keep the files apart and let a CDN bring Trebol. Add a page called 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cog &amp; Chain</title>
-<script type="module" src="https://cdn.jsdelivr.net/npm/trebol@0.12/dist/trebol.js"></script>
+<script type="module" src="https://cdn.jsdelivr.net/npm/trebol@0.12.0/dist/trebol.js" integrity="sha384-OxaKaliRwrOdoQHKyVqdikE7G10e9Jzu0TsQriaNngh6cyF8Y+umIzUl4fkrsi8E" crossorigin="anonymous"></script>
 <script type="text/trebol" src="app.trb"></script>
 </head>
 <body></body>
@@ -187,6 +187,10 @@ and copy the two files to any server that serves plain files. The first `script`
 file, which loads Inter from the `fonts` folder next to it; the second runs the app. To serve Trebol from your
 own server instead, copy `node_modules/trebol/dist/trebol.js` and `node_modules/trebol/dist/fonts` next to the
 page and write `src="trebol.js"`.
+
+The tag names an exact version and gives the hash of its `trebol.js` (`integrity`): if the CDN or the package ever
+served another file, the browser would refuse to run it. To move to a newer version, change the version in the URL
+and the hash with it; the README of each version has both.
 
 ## What's next
 

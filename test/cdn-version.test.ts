@@ -1,5 +1,5 @@
-// Every page that loads Trebol from the CDN names the minor version in package.json, so a release that bumps
-// the minor fails here until README and the docs point at it.
+// Every page that loads Trebol from the CDN names the exact version in package.json (the integrity hash belongs
+// to one version), so a release fails here until README and the docs point at it: npm run sri does it.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,9 +9,8 @@ import { join } from 'node:path';
 
 const ROOT = join(import.meta.dirname, '..');
 
-test('CDN links name the current minor version', () => {
+test('CDN links name the current version', () => {
   const version: string = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version;
-  const minor = version.split('.').slice(0, 2).join('.');
   const files = execFileSync('git', ['ls-files', '*.md', '*.html', '*.trb'], { cwd: ROOT, encoding: 'utf8' })
     .split('\n').filter(f => f !== '');
   const found: string[] = [];
@@ -19,9 +18,9 @@ test('CDN links name the current minor version', () => {
   for (const f of files) {
     for (const m of readFileSync(join(ROOT, f), 'utf8').matchAll(/npm\/trebol@([0-9][^/"'\s]*)/g)) {
       found.push(f);
-      if (m[1] !== minor) wrong.push(`${f}: trebol@${m[1]}`);
+      if (m[1] !== version) wrong.push(`${f}: trebol@${m[1]}`);
     }
   }
   assert.ok(found.includes('README.md'), 'README.md has a CDN link');
-  assert.deepEqual(wrong, [], `CDN links should be trebol@${minor}`);
+  assert.deepEqual(wrong, [], `CDN links should be trebol@${version}`);
 });
