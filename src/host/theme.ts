@@ -352,6 +352,13 @@ export function skinFaces(t: ThemeParams, dark: boolean): Record<string, Oklch> 
 
 const n0 = (p: Record<Role, Oklch>): Oklch => ({ l: 0.2, c: p.text.c, h: p.text.h });
 
+/** The stack of a font word, or of a font's name: the name is text from the app, so nothing in it can leave the quotes. */
+function fontStack(name: string): string {
+  if (Object.hasOwn(FONTS, name)) return FONTS[name]!;
+  const clean = name.replace(/[^\p{L}\p{N} _.-]/gu, '').trim();
+  return clean === '' ? FONTS['system']! : `"${clean}", ${FONTS['system']}`;
+}
+
 function sizeVars(t: ThemeParams): string {
   const k = DENSITY[t.density];
   const lines = SPACE.map((px, i) => `  --tb-space-${i}: ${Math.round(px * k)}px;`);
@@ -360,8 +367,8 @@ function sizeVars(t: ThemeParams): string {
   // a skin's controls are small, as on a desktop; a touch screen still gets 44px (below)
   const control = CONTROL[t.skin];
   lines.push(`  --tb-control: ${control !== undefined ? Math.round(control * k) : Math.max(40, Math.round(44 * k))}px;`);
-  lines.push(`  --tb-font: ${FONTS[t.font] ?? `"${t.font}", ${FONTS['system']}`};`);
-  lines.push(`  --tb-headings: ${t.headings === null ? 'var(--tb-font)' : FONTS[t.headings] ?? `"${t.headings}", ${FONTS['system']}`};`);
+  lines.push(`  --tb-font: ${fontStack(t.font)};`);
+  lines.push(`  --tb-headings: ${t.headings === null ? 'var(--tb-font)' : fontStack(t.headings)};`);
   lines.push(`  --tb-mono: ${FONTS['mono']};`);
   lines.push(`  --tb-line: ${t.line}px;`);
   const icon = ICONS[t.icons];

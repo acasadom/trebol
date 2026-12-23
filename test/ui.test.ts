@@ -1685,3 +1685,16 @@ test('code keeps its text as written, with its lines and spaces', async () => {
     c: first layout/only [code {view [^/    text "x"^/]} muted]
     reduce [c/style c/text c/role]`), '[code {view [\n    text "x"\n]} muted]');
 });
+
+test('the name of a font cannot leave its quotes: no CSS of the app gets into the page', () => {
+  for (const bad of [`x"; } body { background: url(https://evil.com/x); } a{b:"`, `'; } .tb-view {`, 'constructor', '__proto__']) {
+    for (const key of ['font', 'headings'] as const) {
+      const css = themeCss({ ...DEFAULT_THEME, [key]: bad });
+      const line = css.split('\n').find(l => l.startsWith(`  --tb-${key === 'font' ? 'font' : 'headings'}:`))!;
+      assert.match(line, /^  --tb-\w+: (?:"[\p{L}\p{N} _.-]*", )?[^;{}]*;$/u, `${key}: ${bad}`);
+      assert.equal(css.split('\n').filter(l => /^\s*(body|\.tb-view)/.test(l) && l.includes('evil')).length, 0);
+    }
+  }
+  assert.match(themeCss({ ...DEFAULT_THEME, font: 'Source Sans 3' }), /--tb-font: "Source Sans 3", /);
+  assert.match(themeCss({ ...DEFAULT_THEME, font: '"; ;' }), /--tb-font: ui-sans-serif/);
+});
