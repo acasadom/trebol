@@ -54,6 +54,10 @@ Trebol [
 [parse "aaab" [any ["a" break] "aab"]]
 ; while goes on when a turn matches without advancing, as in R3; any stops
 [n: 0 parse "" [while [(n: n + 1) if (n < 3)]] n = 3]
+; a while whose turn changes nothing (no move, no edit, no paren) would repeat forever: it stops
+[not parse "x" [while [opt "y"]]]
+[parse "xy" [while [opt "y"] to end]]
+[parse "yyx" [while [opt "y"] "x"]]
 [n: 0 parse "" [any [(n: n + 1) if (n < 3)]] n = 1]
 [not parse "aaab" [any ["a" [break]] "aab"]]
 [not parse "aaab" [any "a" break "b"]]
