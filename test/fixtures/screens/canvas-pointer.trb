@@ -1,0 +1,16 @@
+Trebol [title: "A canvas the pointer and the keys work on"]
+
+view [
+    global said: text "-"
+    global over: text "-"
+    global sketch: canvas 200x100 stretch all-over "Pad" [
+        fill-pen primary
+        sun: circle 50x50 20
+        ground: box 120x20 180x80
+        push [pen text font [size: 40] text 46x30 "Sun"]
+    ] on-down [said/text: rejoin ["down " event/offset " " event/shape]]
+    on-up [said/text: rejoin ["up " event/offset " " event/shape]]
+    on-over [over/text: rejoin [event/offset " " event/shape " " event/down? " " event/away?]]
+    on-key [said/text: rejoin ["key " event/key]]
+    canvas 10x2000 []
+]

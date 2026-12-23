@@ -600,6 +600,9 @@ It takes what [`face`](#style-face) takes, and:
 - a pair (`extent`): the size of its drawing space
 - a block (`draw`): what it draws, in the draw dialect
 - [`stretch`](#word-stretch): as wide as it can be and as tall as its extent: its points spread across, its lines and dots keep their size
+- [`all-over`](#word-all-over): on-over at every move of the pointer, not only when it comes and goes
+
+It fires [`on-down`](#word-on-down), [`on-up`](#word-on-up).
 
 A drawing: `canvas 120x120 [fill-pen primary circle 60x60 50]`. The pair is the size of its drawing space, and
 the block is in the [draw dialect](draw.md). It is as wide as that size, or narrower when there is no room,

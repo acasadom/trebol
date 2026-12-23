@@ -8,6 +8,8 @@ wide and the size of the page's text. Colors are the theme's, so a drawing looks
 roles `primary`, `accent`, `danger`, `success`, `warning`, `muted`, `text`, `border`, `border-strong` (a line
 that must be seen), `surface`, `raised` (the color of a card) and `bg`, or Red's color words. A canvas with `stretch` spreads its points across its width,
 and only its points: radii, sizes of ellipses and arcs, widths of lines and text stay what they say.
+A set-word before a command names what it draws, as Red marks a place in the block: `sun: circle 60x60 20`.
+On a canvas the pointer works on, `event/shape` is the name of the shape under it; the word is not set.
 See [drawings and charts](../ui/10-charts.md).
 
 ## pen

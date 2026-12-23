@@ -187,13 +187,23 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread): void {
   });
   const pts = (ps: Array<[number, number]>): string => ps.map(([x, y]) => `${round(x)},${round(y)}`).join(' ');
 
+  // a set-word names the shape of the command after it, as in Red: the pointer says which shape it is on
+  let name: string | null = null;
   while (i < d.length) {
     const c = d[i]!;
+    if (c.t === K.SetWord) {
+      name = spell((c as WordCell).sym).toLowerCase();
+      i++;
+      if (i >= d.length) throw new DrawError(`draw: ${name}: names the command after it, and none comes`);
+      continue;
+    }
     const cmd = word(c);
     if (cmd === null || DRAW_COMMANDS[cmd] === undefined) {
       throw new DrawError(cmd === null ? `draw: a command was expected, not ${kindOf(c)}` : `draw: unknown command ${cmd}`);
     }
     i++;
+    const target = into;
+    const from = into.length;
     switch (cmd) {
       case 'pen': case 'fill-pen': {
         const w = word(d[i]);
@@ -335,6 +345,10 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread): void {
         run(inner as BlockCell, { ...st }, g.kids, spread);
         break;
       }
+    }
+    if (name !== null) {
+      for (const e of target.slice(from)) e.attrs['data-shape'] = name;
+      name = null;
     }
   }
 }

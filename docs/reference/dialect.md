@@ -303,6 +303,14 @@ A flag, of [`canvas`](#style-canvas).
 A canvas as wide as it can be and as tall as its extent: `canvas 100x32 stretch [line 0x28 50x10 100x4]`. It is
 drawn again at each width; its points spread across it, while its lines, dots and text keep their size.
 
+(word-all-over)=
+## all-over
+
+A flag, of [`canvas`](#style-canvas).
+
+A canvas whose `on-over` runs at every move of the pointer over it, not only when the pointer comes and goes,
+as Red's `all-over` flag: `canvas 200x100 all-over [...] on-over [print event/offset]`.
+
 (word-rail)=
 ## rail
 
@@ -742,6 +750,14 @@ An event: the block after it runs when it happens.
 
 When it is double-clicked.
 
+(word-on-down)=
+## on-down
+
+An event: the block after it runs when it happens.
+
+When a button goes down on a canvas: `event/offset` is where, in the canvas's own space, and `event/shape` the
+name of the shape under the pointer, or `none`. A canvas with it takes the focus.
+
 (word-on-drop)=
 ## on-drop
 
@@ -818,7 +834,9 @@ When an item of its menu is chosen: `event/picked` is its word.
 
 An event: the block after it runs when it happens.
 
-When the pointer goes over it.
+When the pointer goes over it, and `event/away?` is `true` when it leaves. On a canvas also at every move while a
+button is down (`event/down?`), or at every move with `all-over`, with `event/offset` and `event/shape` as for
+`on-down`.
 
 (word-on-reorder)=
 ## on-reorder
@@ -863,3 +881,11 @@ At each tick of its `rate`.
 An event: the block after it runs when it happens.
 
 When it loses the focus.
+
+(word-on-up)=
+## on-up
+
+An event: the block after it runs when it happens.
+
+When the button that went down on a canvas comes up, even outside it: `event/offset` and `event/shape` as for
+`on-down`.
