@@ -65,9 +65,11 @@ Trebol also has some of Red's functions that R3 lacks: `pad`, `shift-left`, `shi
 
 ## Parse
 
-`parse` works as in R3, `break`, `accept` and `reject` included, with three differences:
+`parse` works as in R3, `break`, `accept` and `reject` included, with four differences:
 
 - `change only` (from Red) puts a block in as one value.
 - A repetition stops when a turn matches without moving on. R3 goes round once more, so
   `[some [keep copy w to [" " | end] opt " "]]` keeps an extra empty string at the end.
 - A rule that ends too early, such as `[some]`, is an error that says so; R3 answers `false`.
+- A `while` turn that moves nothing, edits nothing and runs no paren stops the loop, so
+  `parse "a" [while [opt "b"] "a"]` is `true`; R3 goes round it forever.
