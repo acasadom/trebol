@@ -68,7 +68,7 @@ export function readGradient(d: Cell[], at: number, spread: Spread, paint: Paint
   }
   if (colors.length < 2) {
     const next = word(d[i]);
-    if (next !== null && !(next in DRAW_COMMANDS)) throw new DrawError(`draw: ${next} is not a color: ${form}`);
+    if (next !== null && !Object.hasOwn(DRAW_COMMANDS, next)) throw new DrawError(`draw: ${spell((d[i] as WordCell).sym)} is not a color: ${form}`);
   }
   if (colors.length < 2) throw new DrawError(`draw: a gradient takes two colors or more: ${form}`);
   const point = (): [number, number] | null => {

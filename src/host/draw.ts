@@ -100,7 +100,7 @@ const START: State = { pen: 'var(--tb-text)', fill: null, width: 1, cap: 'butt',
 export function drawColor(w: string): string | null | undefined {
   if (w === 'off' || w === 'none' || w === 'transparent') return null;
   if ((DRAW_ROLES as readonly string[]).includes(w)) return `var(--tb-${w})`;
-  if (DRAW_COLORS[w] !== undefined) return `var(--tb-c-${w})`;
+  if (Object.hasOwn(DRAW_COLORS, w)) return `var(--tb-c-${w})`;
   return undefined;
 }
 
@@ -205,7 +205,7 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Paint): vo
       continue;
     }
     const cmd = word(c);
-    if (cmd === null || DRAW_COMMANDS[cmd] === undefined) {
+    if (cmd === null || !Object.hasOwn(DRAW_COMMANDS, cmd)) {
       throw new DrawError(cmd === null ? `draw: a command was expected, not ${kindOf(c)}` : `draw: unknown command ${cmd}`);
     }
     i++;
@@ -223,7 +223,8 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Paint): vo
         }
         const color = w === null ? undefined : drawColor(w);
         if (color === undefined) {
-          throw new DrawError(`draw: ${cmd} takes a role (${DRAW_ROLES.join(' ')}), a color (${Object.keys(DRAW_COLORS).join(' ')}), off, or a gradient: linear or radial`);
+          const named = w === null ? '' : `${spell((d[i] as WordCell).sym)} is not a color; `;
+          throw new DrawError(`draw: ${named}${cmd} takes a role (${DRAW_ROLES.join(' ')}), a color (${Object.keys(DRAW_COLORS).join(' ')}), off, or a gradient: linear or radial`);
         }
         i++;
         // a percent after the color: that much of it, the rest of what is under it showing through
