@@ -53,6 +53,7 @@ export function readImage(d: Cell[], i: number, spread: Spread, shade: (a: Recor
     const o = d[i + 1];
     const s = d[i + 2];
     if (o === undefined || o.t !== K.Pair || s === undefined || s.t !== K.Pair) return fail('; crop is written crop offset size');
+    if (s.x <= 0 || s.y <= 0) throw new DrawError('draw: image crop takes a size bigger than 0x0: crop offset size');
     crop = [o.x, o.y, s.x, s.y];
     i += 3;
   }

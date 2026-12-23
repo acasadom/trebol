@@ -71,6 +71,8 @@ describe('draw image', () => {
     assert.match(draw('image %a.png 0x0 10x10 20x20').error!, /one or two points: a picture cannot be skewed/);
     assert.match(draw('image %a.png 0x0 255.255.255').error!, /no key color/);
     assert.match(draw('image %a.png crop 10x10').error!, /crop offset size/);
+    assert.match(draw('image %a.png crop 0x0 0x10').error!, /crop takes a size bigger than 0x0/);
+    assert.match(draw('image %a.png crop 0x0 10x-5').error!, /crop takes a size bigger than 0x0/);
   });
 
   test('a picture that moves glides there; a new file shows at once', () => {
