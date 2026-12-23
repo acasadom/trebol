@@ -89,7 +89,12 @@ export function syncWidget(m: Mounted, err: string | null): void {
   const propsJson = props.t === K.Object || props.t === K.Map ? toJson(props) : '{}';
   if (propsJson !== set.props) {
     for (const [k, v] of Object.entries(JSON.parse(propsJson) as Record<string, unknown>)) {
-      if (!NO_PROPS.has(k.toLowerCase())) (node as unknown as Record<string, unknown>)[k] = v;
+      if (NO_PROPS.has(k.toLowerCase())) continue;
+      try {
+        (node as unknown as Record<string, unknown>)[k] = v;
+      } catch {
+        // a property the element will not take (read-only, or its setter refuses the value): the others still go
+      }
     }
     set.props = propsJson;
   }

@@ -2,4 +2,5 @@ Trebol [title: "A widget given properties that take HTML"]
 
 view [
     widget <div> note "Note" [innerHTML: "<b id=injected>x</b>" outerHTML: "<i id=outer>y</i>" title: "kept"]
+    widget <div> note "Plain" [tagName: "span" title: "after"]
 ]

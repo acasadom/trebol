@@ -42,4 +42,8 @@ test('a property that takes HTML is not set; an ordinary one is', async () => {
   assert.equal(await page.locator('div[title="kept"]').innerHTML(), '');
 });
 
+test('a property the element will not take is passed over, and the ones after it are set', async () => {
+  assert.equal(await page.locator('div[title="after"]').count(), 1);
+});
+
 test('no errors on the page', () => assert.deepEqual(errors, []));
