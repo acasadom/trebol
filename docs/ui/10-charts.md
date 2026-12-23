@@ -184,6 +184,11 @@ view [
 rail/draw: saddle spot
 ```
 
+A canvas that takes the focus is named by its text, as the one above is "Saddle height": give it one, so a screen reader
+says what it is. With `on-key` it is an application, whose keys go to it rather than to the screen reader; with
+only `on-down` or `on-up` it is a group. A drag is no use to someone who cannot hold a pointer down, so whatever a
+drag does, give `on-key` a way to do it too.
+
 ## A chart
 
 Most of the time, though, the numbers are already rows, and a chart reads them directly. Its block is a

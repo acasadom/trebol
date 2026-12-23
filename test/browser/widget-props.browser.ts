@@ -42,4 +42,14 @@ test('a property that takes HTML is not set; an ordinary one is', async () => {
   assert.equal(await page.locator('div[title="kept"]').innerHTML(), '');
 });
 
+test('a property the element will not take is passed over, and the ones after it are set', async () => {
+  assert.equal(await page.locator('div[title="after"]').count(), 1);
+});
+
+test('a prop whose text is an address that runs script is not set, whatever its name; other addresses are', async () => {
+  assert.equal(await page.locator('a[title="bad"]').getAttribute('href'), null);
+  assert.equal(await page.locator('iframe[title="frame"]').getAttribute('src'), null);
+  assert.equal(await page.locator('a[title="good"]').getAttribute('href'), 'https://example.com/');
+});
+
 test('no errors on the page', () => assert.deepEqual(errors, []));

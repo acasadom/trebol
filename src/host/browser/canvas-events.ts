@@ -59,6 +59,10 @@ export function canvasEvents(m: Mounted): void {
   const over = handlerFor(f, 'on-over');
   const keys = handlerFor(f, 'on-key');
   if (down || up || keys) node.tabIndex = 0;
+  // what takes the focus says what it is: with on-key the keys go to it (a screen reader does not take them for
+  // itself), with only the pointer it is a group; its name, from its text, is put on it where it is drawn
+  if (keys) node.setAttribute('role', 'application');
+  else if (down || up) node.setAttribute('role', 'group');
   // dragging on a touch screen moves on the canvas, not the page
   if (down || up) node.classList.add('tb-pointer');
   const b = (x: boolean): Cell => x ? TRUE : FALSE;

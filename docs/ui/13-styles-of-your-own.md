@@ -333,7 +333,10 @@ view [geo-map place "Where" zoom 12]
 The `props` of a widget are set on its element as properties, and they may come from data the app does not
 trust. The ones that take HTML or change what the element is (`innerHTML`, `outerHTML`, `srcdoc`,
 `insertAdjacentHTML`, `__proto__`, `constructor`) are left out; an element that needs HTML makes its own property
-and cleans what it receives.
+and cleans what it receives. So is any prop whose text is an address that runs script (`javascript:`, `vbscript:`,
+or a `data:` page), whatever the prop is called, so a widget made from an `<a>` or an `<iframe>` cannot be given
+one; other addresses are set. A property the element will not take, such as a read-only one, is passed over and
+the others are still set.
 
 ## The view is a style too
 

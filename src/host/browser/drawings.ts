@@ -66,9 +66,13 @@ export function syncCanvas(m: Mounted, resized = false): void {
   svg.setAttribute('height', String(h));
   // its height is its extent's whatever its width: the page never scales it to keep the shape
   svg.style.height = stretch ? `${h}px` : '';
-  // with a text, the drawing is a picture with that name; without, it is decoration
+  // with a text, the drawing is a picture with that name; without, it is decoration. A canvas that takes the
+  // focus carries the name itself, and the drawing inside is not read a second time.
   const t = str(m.face, 'text');
-  if (t !== null) {
+  const focusable = m.el.hasAttribute('tabindex');
+  if (focusable && t !== null) m.el.setAttribute('aria-label', t);
+  else m.el.removeAttribute('aria-label');
+  if (t !== null && !focusable) {
     svg.setAttribute('role', 'img');
     svg.setAttribute('aria-label', t);
     svg.removeAttribute('aria-hidden');

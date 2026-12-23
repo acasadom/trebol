@@ -126,7 +126,19 @@ export function rowPlaces(rows: Iterable<HTMLElement>): Map<HTMLElement, DOMRect
 
 /** A face that stayed glides from where it was to where it is now. */
 export function glide(e: HTMLElement, from: DOMRect): void {
-  const to = e.getBoundingClientRect();
+  glideAll([[e, from]]);
+}
+
+/**
+ * Faces that stayed glide from where they were. Every place is read before any of them moves, so the page is laid
+ * out once, not once a face: a move started between two reads would make the browser lay it out again.
+ */
+export function glideAll(moves: Iterable<readonly [HTMLElement, DOMRect]>): void {
+  const now = Array.from(moves, ([e, from]) => [e, from, e.getBoundingClientRect()] as const);
+  for (const [e, from, to] of now) slide(e, from, to);
+}
+
+function slide(e: HTMLElement, from: DOMRect, to: DOMRect): void {
   const dx = from.left - to.left;
   const dy = from.top - to.top;
   if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
@@ -143,11 +155,15 @@ export function appear(e: HTMLElement): void {
  * they are, the new ones fade in.
  */
 export function moveRows(rows: Iterable<HTMLElement>, was: Map<HTMLElement, DOMRect>): void {
+  const stayed: [HTMLElement, DOMRect][] = [];
+  const came: HTMLElement[] = [];
   for (const r of rows) {
     const from = was.get(r);
-    if (from === undefined) appear(r);
-    else glide(r, from);
+    if (from === undefined) came.push(r);
+    else stayed.push([r, from]);
   }
+  glideAll(stayed);
+  for (const r of came) appear(r);
 }
 
 /**

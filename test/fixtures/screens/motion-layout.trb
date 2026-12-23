@@ -1,0 +1,21 @@
+Trebol [title: "Many faces that move at once"]
+
+many: copy []
+rows: copy []
+repeat i 60 [
+    append many compose [text (rejoin ["Note " i])]
+    append rows make map! compose [id: (i) name: (rejoin ["Row " i])]
+]
+
+view [
+    button "Note on top" [insert notes/pane layout/only [text "Top note"]]
+    button "Row on top" [insert people/data #(id: 0 name: "Top row")  people/data: people/data]
+    button "File on top" [insert files/data #(id: 0 name: "Top file")  files/data: files/data]
+    global notes: column []
+    global people: table [name "Name"]
+    global files: tree [name]
+]
+
+notes/pane: layout/only many
+people/data: copy/deep rows
+files/data: copy/deep rows

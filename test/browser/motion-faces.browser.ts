@@ -45,15 +45,19 @@ async function open(motion: 'reduce' | 'no-preference'): Promise<Page> {
  * Clicks a button, then follows, each frame for a while, the element `css` picks: its top, its opacity and
  * whether it is on the page. With `text`, the element of those that holds it.
  */
-async function follow(page: Page, button: string, css: string, text: string | null, ms = 500): Promise<{ top: number; opacity: number; on: boolean }[]> {
-  const watch = page.evaluate(([css, text, ms]) => new Promise<{ top: number; opacity: number; on: boolean }[]>(done => {
-    const out: { top: number; opacity: number; on: boolean }[] = [];
+type Seen = { top: number; opacity: number; on: boolean; at: number };
+
+/** Clicks `button` and samples, every frame for `ms`, the face `css` holding `text`; `at` is ms since the watch began. */
+async function follow(page: Page, button: string, css: string, text: string | null, ms = 500): Promise<Seen[]> {
+  const watch = page.evaluate(([css, text, ms]) => new Promise<{ top: number; opacity: number; on: boolean; at: number }[]>(done => {
+    const out: { top: number; opacity: number; on: boolean; at: number }[] = [];
     const start = performance.now();
     const look = (): void => {
       const all = Array.from(document.querySelectorAll<HTMLElement>(css as string));
       const e = text === null ? all[0] : all.find(x => x.textContent!.includes(text as string));
-      if (e === undefined) out.push({ top: NaN, opacity: 0, on: false });
-      else out.push({ top: e.getBoundingClientRect().top, opacity: Number(getComputedStyle(e).opacity), on: e.isConnected });
+      const at = performance.now() - start;
+      if (e === undefined) out.push({ top: NaN, opacity: 0, on: false, at });
+      else out.push({ top: e.getBoundingClientRect().top, opacity: Number(getComputedStyle(e).opacity), on: e.isConnected, at });
       if (performance.now() - start < (ms as number)) requestAnimationFrame(look);
       else done(out);
     };
@@ -305,15 +309,34 @@ test('a theme with motion off moves nothing', async () => {
   await page.close();
 });
 
+test('a theme with motion off leaves the page around Trebol moving', async () => {
+  const page = await open('no-preference');
+  await page.evaluate(() => {
+    const style = document.createElement('style');
+    style.textContent = '@keyframes host-spin { to { rotate: 1turn; } } #host-spinner { animation: host-spin 1s linear infinite; }';
+    const spinner = document.createElement('div');
+    spinner.id = 'host-spinner';
+    document.head.append(style);
+    document.body.append(spinner);
+  });
+  await page.getByRole('button', { name: 'Motion off', exact: true }).click();
+  await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue('--tb-move').trim() === '0ms');
+  assert.equal(await page.evaluate(() => document.getElementById('host-spinner')!.getAnimations().length), 1);
+  assert.deepEqual(await busyBar(page, 'Busy wait'), { part: 1, moving: false });
+  await page.close();
+});
+
 test('a theme gives the time a change of place takes', async () => {
   const page = await open('no-preference');
   await page.getByRole('button', { name: 'Motion slow', exact: true }).click();
   const came = await follow(page, 'Note in', '.tb-text', 'Third note', 900);
   const shown = came.filter(s => s.on);
-  // still fading after 400 ms, which the 240 ms of the default would not be
-  const at = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--tb-move').trim());
-  assert.equal(at, '600ms');
-  assert.ok(shown.length > 20 && shown.some((s, i) => i > shown.length * 0.45 && s.opacity < 0.95), JSON.stringify(shown.map(s => s.opacity)));
+  // still fading 300 ms after it came, when the 240 ms of the default are over; measured
+  // in time, not frames, so a slow machine that drops frames reads the same
+  const move = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--tb-move').trim());
+  assert.equal(move, '600ms');
+  const came0 = shown[0]!.at;
+  assert.ok(shown.some(s => s.at - came0 >= 300 && s.opacity < 0.95), JSON.stringify(shown.map(s => [Math.round(s.at - came0), s.opacity])));
   assert.equal(shown.at(-1)!.opacity, 1);
   await page.close();
 });

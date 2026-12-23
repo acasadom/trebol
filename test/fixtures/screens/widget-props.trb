@@ -2,4 +2,8 @@ Trebol [title: "A widget given properties that take HTML"]
 
 view [
     widget <div> note "Note" [innerHTML: "<b id=injected>x</b>" outerHTML: "<i id=outer>y</i>" title: "kept"]
+    widget <div> note "Plain" [tagName: "span" title: "after"]
+    widget <a> note "Bad link" [href: " Java^-Script:alert(1)" title: "bad"]
+    widget <iframe> note "Bad frame" [src: "data:text/html,<script>parent.hit = 1</script>" title: "frame"]
+    widget <a> note "Good link" [href: "https://example.com/" title: "good"]
 ]
