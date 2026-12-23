@@ -141,6 +141,12 @@ test('a percent shows that much of the picture', async () => {
   assert.ok(left! > 90 && left! < 170, `faint: ${left}`);
 });
 
+test('two clips put under different moves share what both cover', async () => {
+  // both boxes cover 0 to 60 of the canvas: what is past 40 shows too
+  const [a, b, c] = await light(15, [[0.1, 0.5], [0.5, 0.5], [0.8, 0.5]]);
+  assert.ok(a! < 60 && b! < 60 && c! > 200, `both moved: ${a} ${b} ${c}`);
+});
+
 test('no errors on the page', () => {
   assert.deepEqual(errors, []);
 });
