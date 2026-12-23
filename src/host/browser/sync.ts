@@ -28,6 +28,7 @@ import { syncRich } from './richtext.ts';
 import { syncRows, morphName } from './tables.ts';
 import { menuButton } from './events.ts';
 import { syncTree } from './trees.ts';
+import { placesOf, moveFaces } from './moves.ts';
 import { syncToolbar, syncBreadcrumb } from './toolbars.ts';
 import { syncDialog, syncTabs, syncSteps, syncSplit } from './dialogs.ts';
 import { comingScreen, enteredScreen, setComingScreen } from './screens.ts';
@@ -317,8 +318,11 @@ function draw(m: Mounted): void {
     if (style === 'screens') placeScreen(m, box);
     else {
       const keep = box.querySelector(':scope > .tb-panel-title');
+      // faces that stay glide to their new places, new ones fade in, those taken out fade away
+      const was = placesOf(box);
       box.replaceChildren(...(keep ? [keep] : []));
       appendChildren(box, f, style);
+      if (was !== null) moveFaces(box, was);
     }
     if (style === 'grid') placeResize(box);
     // let the dialect link the new faces to their view and form

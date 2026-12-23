@@ -232,7 +232,9 @@ in-shop/pane: layout/only collect [foreach b bikes [keep card b]]
 
 `compose` puts the bike's values in the block: the dialect sees them as if they had been written there. Giving a
 container a new block of faces draws them in place of the old ones, and so do `append`, `insert`, `remove` or
-`clear` on the block it holds. The faces put in this way belong to the screen as those written in it do: a
+`clear` on the block it holds. A face put in fades in, one taken out fades where it stood while the others
+close the gap, and those that change places glide there; the rows of a `rows` field do the same when the user
+adds or removes one (a reader who asked their system for less motion sees the change at once). The faces put in this way belong to the screen as those written in it do: a
 field put in a form is one of its values and its checks show, and the theme, the phone and the tests treat
 them all alike. The names given inside a block are local to that `layout`, as in any other; `global` names a
 face the rest of the app reaches, and refuses a word that is already a function (`global print: text "x"`

@@ -1,0 +1,32 @@
+Trebol [title: "Faces that come, go and move"]
+
+note: func [t] [compose [text (t)]]
+
+view [
+    button "Note in" [append notes/pane layout/only note "Third note"]
+    button "Note out" [remove notes/pane]
+    button "Notes turned" [reverse notes/pane]
+    global notes: column []
+    form [rows lines "Lines" [field part "Part"]]
+    button "Move first job" [
+        jobs/data/1/status: 'done
+        jobs/data: jobs/data
+    ]
+    global board jobs by status [todo "To do" done "Ready"] card [title "Job"]
+    global list waiting [name "Name"]
+    button "One waits" [waiting/data: [#(id: 1 name: "Ada")]]
+    button "None waits" [waiting/data: []]
+    global files: tree [name]
+    button "Bin a file" [remove back tail files/data  files/data: files/data]
+]
+
+notes/pane: layout/only append note "First note" note "Second note"
+jobs/data: [
+    #(id: 1 title: "Fix brakes" status: todo)
+    #(id: 2 title: "True wheel" status: todo)
+]
+files/data: [
+    #(id: 1 name: "Docs" children: [#(id: 11 name: "Letter") #(id: 12 name: "Invoice")])
+    #(id: 2 name: "Notes")
+    #(id: 3 name: "Old")
+]

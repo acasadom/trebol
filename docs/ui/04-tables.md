@@ -79,7 +79,11 @@ with a field to search it.
 When `data` changes, the rows move: a new row fades in, a row taken away fades where it stood while the
 others close the gap, and rows sorted or moved glide to their places. Trebol knows a row by its `id`, or by
 the field `key` names (`table key code`), so give rows one, or a change in the middle looks like a change
-at the end. A long table, or a reader who asked their system for less motion, gets the rows at once.
+at the end. The first row of an empty list fades in too, and the last one fades out; new data that puts other
+rows in place of all of them shows at once. A row that leaves one table or list and comes into another in the
+same change, a card that goes to another lane of a board, travels from one place to the other. In a tree, a
+folder that opens unfolds and one that closes folds away. A long table, or a reader who asked their system for
+less motion, gets the rows at once.
 
 ## Groups
 

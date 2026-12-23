@@ -10,6 +10,7 @@ import { type Mounted, host, rowOf, fire, el } from './mount.ts';
 import { handlerFor } from './events.ts';
 import { roleField, roleOf, paintRole } from './row-roles.ts';
 import { numericHeads } from './table-num.ts';
+import { rowWent, rowCame } from './moves.ts';
 import { setAsset } from './assets.ts';
 
 /**
@@ -183,9 +184,10 @@ export function drawRows(m: Mounted, again = true): void {
   const keyWord = get(f, 'key');
   const keySym = keyWord.t === K.Word || keyWord.t === K.LitWord ? (keyWord as WordCell).sym : intern('id');
   const rowRole = roleField(f);
-  // rows added, taken away or in another order move to their places, when all of them are drawn
-  const moved = old.size > 0 && count <= DRAW_ALL_UP_TO && !printing && box.isConnected && mayMove()
-    && !sameKeys(old, m.items) && m.items.some(it => old.has(it.k));
+  // rows added, taken away or in another order move to their places, when all of them are drawn; not
+  // when new data puts other rows in place of all of them, only the first row of an empty one
+  const moved = count <= DRAW_ALL_UP_TO && !printing && box.isConnected && mayMove() && !sameKeys(old, m.items)
+    && (m.items.some(it => old.has(it.k)) || count === 0 || (old.size === 0 && count === 1));
   const was = moved ? rowPlaces(old.values()) : null;
   let cursor = box.firstChild;
   for (let i = first; i < end; i++) {
@@ -203,7 +205,11 @@ export function drawRows(m: Mounted, again = true): void {
         if (table) (cell as HTMLTableCellElement).colSpan = Math.max(1, cols.length);
       } else fillRow(item, group.value, cols, table);
     } else {
-      if (item === undefined) item = table ? newTableRow(cols) : newListItem();
+      if (item === undefined) {
+        item = table ? newTableRow(cols) : newListItem();
+        // a row that left another table or list in this repaint travels from there
+        if (was !== null) rowCame(row, item);
+      }
       rowOf.set(item, row);
       // morph 'client: the row is "client <its key>", for a face of the next screen to become
       if (morph !== null) item.dataset['tbMorph'] = `${morph} ${form(rowField(row, keySym))}`;
@@ -231,7 +237,11 @@ export function drawRows(m: Mounted, again = true): void {
   }
   for (const [k, item] of old) {
     if (next.get(k) === item) continue;
-    if (was !== null) leaveRow(item, was.get(item)!);
+    if (was !== null) {
+      const row = rowOf.get(item);
+      if (row !== undefined) rowWent(row, item, was.get(item)!);
+      leaveRow(item, was.get(item)!);
+    }
     else item.remove();
   }
   m.rows = next;

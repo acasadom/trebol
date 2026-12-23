@@ -2,6 +2,7 @@
 
 import { K, NONE, form, intern, type Cell, type ObjectCell, type BlockCell, type WordCell } from '../../core/index.ts';
 import { rowField } from '../rows.ts';
+import { mayMove, glide, appear, leave, fold, unfold, isFolding } from '../motion.ts';
 import { get, str, own, flag, icon } from './faces.ts';
 import { type Mounted, rowOf, fire, el } from './mount.ts';
 import { type Source, type Target, insertionAt } from './drag.ts';
@@ -12,7 +13,8 @@ export const CHILDREN = intern('children');
 export const EXPANDED = intern('expanded');
 
 export function treeItems(m: Mounted): HTMLElement[] {
-  return Array.from(m.box!.querySelectorAll<HTMLElement>('[role="treeitem"]'));
+  // not the rows of a folder folding away
+  return Array.from(m.box!.querySelectorAll<HTMLElement>('[role="treeitem"]')).filter(e => e.closest('[inert]') === null);
 }
 
 /** The node whose children a group holds; none for the root. */
@@ -80,6 +82,10 @@ export function syncTree(m: Mounted): void {
   const next = new Map<string, HTMLElement>();
   // where each level being laid out is: an item taken from an outer level moves that level's place past it
   const places: { cursor: ChildNode | null }[] = [];
+  // where each row and its line stood, when the tree on show may move
+  const was = old.size > 0 && m.box!.isConnected && mayMove() ? placesOfRows(old.values()) : null;
+  // a folder opened or closed: its rows unfold or fold, which moves those below
+  let turned = false;
   const level = (group: HTMLElement, nodes: Cell[], depth: number, parentKey: string): void => {
     const at: { cursor: ChildNode | null } = { cursor: group.firstChild };
     places.push(at);
@@ -109,9 +115,27 @@ export function syncTree(m: Mounted): void {
       if (folder) item.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
       else item.removeAttribute('aria-expanded');
       const sub = item.lastElementChild as HTMLElement;
-      if (isOpen) level(sub, (kids as BlockCell).s.data.slice((kids as BlockCell).i), depth + 1, k);
-      else sub.replaceChildren();
+      const had = sub.childElementCount > 0 && !isFolding(sub);
+      if (isOpen) {
+        sub.inert = false;
+        sub.removeAttribute('aria-hidden');
+        level(sub, (kids as BlockCell).s.data.slice((kids as BlockCell).i), depth + 1, k);
+      } else if (was !== null && had && known !== undefined) {
+        turned = true;
+        sub.inert = true;
+        sub.setAttribute('aria-hidden', 'true');
+        fold(sub, () => {
+          sub.replaceChildren();
+          sub.hidden = true;
+          sub.inert = false;
+          sub.removeAttribute('aria-hidden');
+        });
+      } else if (!isFolding(sub)) sub.replaceChildren();
       sub.hidden = sub.childElementCount === 0;
+      if (isOpen && was !== null && known !== undefined && !had && !sub.hidden) {
+        turned = true;
+        unfold(sub);
+      }
       const on = selected.t !== K.None && sameRow(selected, node);
       item.classList.toggle('tb-selected', on);
       item.setAttribute('aria-selected', on ? 'true' : 'false');
@@ -125,12 +149,23 @@ export function syncTree(m: Mounted): void {
     while (at.cursor !== null) {
       const gone = at.cursor;
       at.cursor = gone.nextSibling;
-      gone.remove();
+      const from = was?.get(gone as HTMLElement);
+      if (from !== undefined) leave(gone as HTMLElement, from.item);
+      else gone.remove();
     }
   };
   const data = get(f, 'data');
   level(m.box!, data.t === K.Block ? data.s.data.slice(data.i) : [], 1, '');
   m.rows = next;
+  // rows that stay glide to their places and new ones fade in, unless a folder opening or closing moves them
+  if (was !== null && !turned) {
+    for (const item of next.values()) {
+      const line = item.firstElementChild as HTMLElement;
+      const from = was.get(item);
+      if (from === undefined) appear(line);
+      else glide(line, from.line);
+    }
+  }
   // one Tab stop: the item that had it, else the selected one, else the first
   const items = treeItems(m);
   const current = items.find(e => e.tabIndex === 0 && e.hasAttribute('tabindex'))
@@ -138,6 +173,13 @@ export function syncTree(m: Mounted): void {
   for (const e of items) e.tabIndex = e === current ? 0 : -1;
   m.empty!.textContent = str(f, 'text') ?? own('empty');
   m.empty!.hidden = items.length > 0;
+}
+
+/** Where each row of a tree and its own line stand now. */
+function placesOfRows(items: Iterable<HTMLElement>): Map<HTMLElement, { item: DOMRect; line: DOMRect }> {
+  const at = new Map<HTMLElement, { item: DOMRect; line: DOMRect }>();
+  for (const e of items) if (e.isConnected) at.set(e, { item: e.getBoundingClientRect(), line: e.firstElementChild!.getBoundingClientRect() });
+  return at;
 }
 
 export function focusItem(m: Mounted, item: HTMLElement): void {
