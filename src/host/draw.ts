@@ -9,7 +9,7 @@
 // so the tests run it in Node; the browser host turns the tree into nodes.
 
 import { K, I64, spell, text, type Cell, type BlockCell, type WordCell, type StringCell } from '../core/index.ts';
-import { readGradient, isGradient, readShadow, shadowFilter, SHADOW_FORM, type Paint, type Shadow } from './draw-paint.ts';
+import { readGradient, isGradient, penOnLine, readShadow, shadowFilter, SHADOW_FORM, type Paint, type Shadow } from './draw-paint.ts';
 import { times, translated, rotated, scaled, IDENTITY, type Matrix } from './draw-matrix.ts';
 import { readClip, clipAttr, CLIP_FORM, type Region } from './draw-clip.ts';
 import { readImage, IMAGE_FORM } from './draw-image.ts';
@@ -154,7 +154,7 @@ export interface Spread {
 export function drawSvg(block: Cell, spread: Spread = { x: 1, y: 1 }, ids = 'tb-draw'): { kids: El[]; error: string | null } {
   const out: El[] = [];
   if (block.t !== K.Block) return { kids: out, error: block.t === K.None ? null : 'draw takes a block' };
-  const paint: Paint = { defs: [], ids, count: 0, filters: new Map(), view: spread.view ?? null, marks: 0 };
+  const paint: Paint = { defs: [], ids, count: 0, filters: new Map(), view: spread.view ?? null, marks: 0, boxed: new Map() };
   let error: string | null = null;
   try {
     run(block as BlockCell, { ...START }, out, spread, paint);
@@ -324,7 +324,11 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Paint): vo
         }
         break;
       }
-      case 'line': into.push(svgEl('polyline', { points: pts(points(cmd, 2)), ...paint(false) })); break;
+      case 'line': {
+        const ps = points(cmd, 2);
+        into.push(svgEl('polyline', { points: pts(ps), ...paint(false), stroke: penOnLine(st.pen, ps, st.width, kit) ?? 'none' }));
+        break;
+      }
       case 'triangle': {
         const ps = points(cmd, 3);
         if (ps.length !== 3) fail(cmd);
@@ -373,7 +377,7 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Paint): vo
         if (ps.length > 4) fail(cmd);
         const [p0, ...rest] = ps;
         const path = `M${round(p0![0])},${round(p0![1])} ${rest.length === 2 ? 'Q' : 'C'}${pts(rest)}`;
-        into.push(svgEl('path', { d: path, ...paint(false) }));
+        into.push(svgEl('path', { d: path, ...paint(false), stroke: penOnLine(st.pen, ps, st.width, kit) ?? 'none' }));
         break;
       }
       case 'text': {

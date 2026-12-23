@@ -147,6 +147,12 @@ test('two clips put under different moves share what both cover', async () => {
   assert.ok(a! < 60 && b! < 60 && c! > 200, `both moved: ${a} ${b} ${c}`);
 });
 
+test('a gradient with no points paints a straight line, flat or upright', async () => {
+  const [flat] = await light(16, [[0.5, 0.5]]);
+  const [up] = await light(17, [[0.5, 0.5]]);
+  assert.ok(flat! < 60 && up! < 60, `lines: ${flat} ${up}`);
+});
+
 test('no errors on the page', () => {
   assert.deepEqual(errors, []);
 });

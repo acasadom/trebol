@@ -23,6 +23,8 @@ export interface Paint {
   marks: number;
   /** The canvas's own width and height, when known. */
   view: [number, number] | null;
+  /** The gradients that run across their shape's box, by url: a straight line needs its own copy. */
+  boxed: Map<string, El>;
 }
 
 /** A shadow a shape casts: how far it falls, how blurred, how much bigger, its color, and whether inside. */
@@ -138,8 +140,41 @@ export function readGradient(d: Cell[], at: number, spread: Spread, paint: Paint
     'stop-color': c.color ?? near(k),
     'stop-opacity': String(Math.round(c.shown * 1e4) / 1e4),
   }));
-  paint.defs.push(svgEl(kind === 'linear' ? 'linearGradient' : 'radialGradient', a, stops));
-  return { url: `url(#${a['id']})`, i };
+  const g = svgEl(kind === 'linear' ? 'linearGradient' : 'radialGradient', a, stops);
+  paint.defs.push(g);
+  const url = `url(#${a['id']})`;
+  if (start === null) paint.boxed.set(url, g);
+  return { url, i };
+}
+
+/**
+ * The pen of a line through these points. A gradient across the shape's box is not painted at all on a box
+ * with no width or no height, as a straight flat or upright line has: such a line gets a copy of it laid
+ * across the line's own box, as wide as the line is thick where the box has no size.
+ */
+export function penOnLine(pen: string | null, ps: Array<[number, number]>, width: number, kit: Paint): string | null {
+  const g = pen === null ? undefined : kit.boxed.get(pen);
+  if (g === undefined || ps.length === 0) return pen;
+  const xs = ps.map(p => p[0]);
+  const ys = ps.map(p => p[1]);
+  let [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  if (x1 > x0 && y1 > y0) return pen;
+  const half = Math.max(width, 1) / 2;
+  if (x1 === x0) { x0 -= half; x1 += half; }
+  if (y1 === y0) { y0 -= half; y1 += half; }
+  const key = JSON.stringify(['line', pen, x0, x1, y0, y1]);
+  const made = kit.filters.get(key);
+  if (made !== undefined) return made;
+  const id = `${kit.ids}-${++kit.count}`;
+  // the box's own corners: across it for linear, its middle for radial, as objectBoundingBox would
+  const at: Record<string, number> = g.tag === 'linearGradient'
+    ? { x1: x0, y1: y0, x2: x1, y2: y0 }
+    : { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, r: Math.max(x1 - x0, y1 - y0) / 2 };
+  const copy: Record<string, string | number> = { ...g.attrs, id, gradientUnits: 'userSpaceOnUse', ...at };
+  kit.defs.push(svgEl(g.tag, copy, g.kids.map(k => ({ ...k, attrs: { ...k.attrs } }))));
+  const url = `url(#${id})`;
+  kit.filters.set(key, url);
+  return url;
 }
 
 /**

@@ -61,10 +61,27 @@ describe('draw gradients', () => {
 
   test('a gradient pen draws lines and text; each gradient has its own id, from the one the canvas gives', () => {
     const r = draw('pen linear red blue line 0x0 10x0 fill-pen radial red blue text 0x0 "a" pen linear blue red text 0x0 "b"', undefined, 'c3');
-    assert.deepEqual(r.kids[0]!.kids.map(g => g.attrs['id']), ['c3-1', 'c3-2', 'c3-3']);
-    assert.equal(r.kids[1]!.attrs['stroke'], 'url(#c3-1)');
+    // the flat line gets its own copy (c3-2): a gradient across a box with no height paints nothing
+    assert.deepEqual(r.kids[0]!.kids.map(g => g.attrs['id']), ['c3-1', 'c3-2', 'c3-3', 'c3-4']);
+    assert.equal(r.kids[1]!.attrs['stroke'], 'url(#c3-2)');
     assert.equal(r.kids[2]!.attrs['fill'], 'url(#c3-1)');
-    assert.equal(r.kids[3]!.attrs['fill'], 'url(#c3-3)');
+    assert.equal(r.kids[3]!.attrs['fill'], 'url(#c3-4)');
+  });
+
+  test('a straight flat or upright line gets the gradient across its own box, as thick as the line', () => {
+    const flat = draw('pen linear red blue line-width 4 line 0x10 10x10 line 0x10 10x10').kids;
+    const copy = flat[0]!.kids[1]!;
+    assert.equal(copy.tag, 'linearGradient');
+    assert.deepEqual([copy.attrs['gradientUnits'], copy.attrs['x1'], copy.attrs['x2'], copy.attrs['y1'], copy.attrs['y2']], ['userSpaceOnUse', '0', '10', '8', '8']);
+    assert.equal(copy.kids.length, 2);
+    // the same line again shares the copy
+    assert.equal(flat[2]!.attrs['stroke'], flat[1]!.attrs['stroke']);
+    const up = draw('pen radial red blue line 5x0 5x20').kids[0]!.kids[1]!;
+    assert.deepEqual([up.attrs['cx'], up.attrs['cy'], up.attrs['r']], ['5', '10', '10']);
+    // a sloped line, a curve with a box, or a gradient between points: as given
+    assert.equal(draw('pen linear red blue line 0x0 10x10').kids[1]!.attrs['stroke'], 'url(#tb-draw-1)');
+    assert.equal(draw('pen linear red blue 0x0 10x0 line 0x0 10x0').kids[1]!.attrs['stroke'], 'url(#tb-draw-1)');
+    assert.equal(draw('pen linear red blue curve 0x0 5x0 10x0').kids[1]!.attrs['stroke'], 'url(#tb-draw-2)');
   });
 
   test('text after a gradient is the command when a point and a string follow it, else a color', () => {
