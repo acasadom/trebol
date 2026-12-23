@@ -9,7 +9,7 @@
 // keeps its shape for a move.
 
 import { K, I64, spell, type Cell, type WordCell } from '../core/index.ts';
-import { svgEl, drawColor, seeThrough, DrawError, DRAW_COMMANDS, type El, type Spread } from './draw.ts';
+import { svgEl, drawColor, DrawError, DRAW_COMMANDS, type El, type Spread } from './draw.ts';
 
 /** What a drawing paints with beyond plain colors: the defs it makes, and how it names them. */
 export interface Paint {
@@ -46,7 +46,9 @@ export function readGradient(d: Cell[], at: number, spread: Spread, paint: Paint
     throw new DrawError(`draw: a gradient is written ${form}`);
   };
   // the colors, each maybe seen through and maybe with where it stands, 0 to 1
-  const colors: string[] = [];
+  // each color as itself and how much of it shows: a stop's color never mixes with transparent, which SVG
+  // would blend through black
+  const colors: Array<{ color: string | null; shown: number }> = [];
   const offsets: Array<number | null> = [];
   for (;;) {
     const w = word(d[i]);
@@ -56,12 +58,12 @@ export function readGradient(d: Cell[], at: number, spread: Spread, paint: Paint
     if (w === 'text' && d[i + 1]?.t === K.Pair && d[i + 2]?.t === K.String) break;
     i++;
     const part = d[i];
-    let shown = color ?? 'transparent';
+    let shown = color === null ? 0 : 1;
     if (part !== undefined && part.t === K.Percent) {
-      if (color !== null) shown = seeThrough(color, part.v);
+      if (color !== null) shown = Math.max(0, Math.min(1, part.v));
       i++;
     }
-    colors.push(shown);
+    colors.push({ color, shown });
     const o = num(d[i]);
     if (o !== null) i++;
     offsets.push(o === null ? null : Math.max(0, Math.min(1, o)));
@@ -99,7 +101,17 @@ export function readGradient(d: Cell[], at: number, spread: Spread, paint: Paint
     if (how !== 'pad') a['spreadMethod'] = how;
   }
   const at01 = evenly(offsets);
-  const stops = colors.map((c, k) => svgEl('stop', { offset: String(Math.round(at01[k]! * 1e4) / 1e4), 'stop-color': c }));
+  // off takes the color beside it, the one before or else the one after, showing none of it
+  const near = (k: number): string => {
+    for (let j = k - 1; j >= 0; j--) if (colors[j]!.color !== null) return colors[j]!.color!;
+    for (let j = k + 1; j < colors.length; j++) if (colors[j]!.color !== null) return colors[j]!.color!;
+    return 'black';
+  };
+  const stops = colors.map((c, k) => svgEl('stop', {
+    offset: String(Math.round(at01[k]! * 1e4) / 1e4),
+    'stop-color': c.color ?? near(k),
+    'stop-opacity': String(Math.round(c.shown * 1e4) / 1e4),
+  }));
   paint.defs.push(svgEl(kind === 'linear' ? 'linearGradient' : 'radialGradient', a, stops));
   return { url: `url(#${a['id']})`, i };
 }

@@ -25,8 +25,8 @@ describe('draw gradients', () => {
     const r = draw('pen off fill-pen linear red blue green box 0x0 10x10');
     assert.equal(r.error, null);
     assert.equal(show(r.kids),
-      'defs[]{linearGradient[id=tb-draw-1]{stop[offset=0 stop-color=var(--tb-c-red)] stop[offset=0.5 stop-color=var(--tb-c-blue)] '
-      + 'stop[offset=1 stop-color=var(--tb-c-green)]}} '
+      'defs[]{linearGradient[id=tb-draw-1]{stop[offset=0 stop-color=var(--tb-c-red) stop-opacity=1] '
+      + 'stop[offset=0.5 stop-color=var(--tb-c-blue) stop-opacity=1] stop[offset=1 stop-color=var(--tb-c-green) stop-opacity=1]}} '
       + `rect[x=0 y=0 width=10 height=10 fill=url(#tb-draw-1) stroke=none ${STROKE}]`);
   });
 
@@ -40,7 +40,7 @@ describe('draw gradients', () => {
   test('a percent after a stop\'s color shows that much of it', () => {
     const r = draw('fill-pen linear primary 40% off box 0x0 1x1');
     assert.equal(show(r.kids[0]!.kids[0]!.kids),
-      'stop[offset=0 stop-color=color-mix(in oklch, var(--tb-primary) 40%, transparent)] stop[offset=1 stop-color=transparent]');
+      'stop[offset=0 stop-color=var(--tb-primary) stop-opacity=0.4] stop[offset=1 stop-color=var(--tb-primary) stop-opacity=0]');
   });
 
   test('with points it runs between them in the canvas\'s space, spread when stretched, and may repeat or reflect', () => {
