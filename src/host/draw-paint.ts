@@ -82,6 +82,7 @@ export function readGradient(d: Cell[], at: number, spread: Spread, paint: Paint
       Object.assign(a, { x1: start[0], y1: start[1], x2: end[0], y2: end[1] });
     } else {
       const r = num(d[i]) ?? fail();
+      if (r < 0) throw new DrawError(`draw: a gradient's radius is 0 or more: ${form}`);
       i++;
       Object.assign(a, { cx: start[0], cy: start[1], r });
       const focal = point();
