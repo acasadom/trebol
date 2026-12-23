@@ -177,6 +177,19 @@ spread are in the drawing's own space: they turn, grow and move with `rotate`, `
 shape does, but a canvas drawn wider than its size does not stretch them. A word after the offset that is no
 number, color or `inset` ends the shadow and is read as the next command.
 
+(draw-clip)=
+## clip
+
+Written `clip top-left bottom-right [replace | intersect | union | xor | exclude] [commands]`.
+
+Shows the shapes drawn after it only inside a box: `clip 10x10 90x50`, two corners in the canvas's own space.
+Then, optional, how the box joins the clip in force: `replace` (the default) starts over, `intersect` keeps
+what both share, `union` both together, `xor` what only one of them covers and `exclude` the clip in force
+without the box. With a block after it, only the block is clipped; without one, the rest of the drawing,
+and a `push` keeps its own. The box stays where it was put when a `translate`, `rotate` or `scale` comes
+after it. Red can also clip to a shape; Trebol has no shape sub-dialect yet, so a block right after `clip`
+says so. The pointer finds a clipped shape only where it shows.
+
 (draw-push)=
 ## push
 
