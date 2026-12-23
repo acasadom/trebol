@@ -98,4 +98,11 @@ test('the canvas takes the focus; the arrows go to on-key and do not scroll the 
   assert.equal(await page.evaluate(() => scrollY), before);
 });
 
+test('a canvas that takes the focus is named by its text, with keys for itself when it has on-key', async () => {
+  assert.equal(await page.getByRole('application', { name: 'Pad', exact: true }).count(), 1);
+  assert.equal(await page.getByRole('group', { name: 'Tap', exact: true }).count(), 1);
+  // the drawing inside is not read a second time
+  assert.equal(await page.getByRole('img', { name: 'Pad' }).count(), 0);
+});
+
 test('no errors on the page', () => assert.deepEqual(errors, []));

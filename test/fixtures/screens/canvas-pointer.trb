@@ -13,4 +13,5 @@ view [
     on-over [over/text: rejoin [event/offset " " event/shape " " event/down? " " event/away?]]
     on-key [said/text: rejoin ["key " event/key]]
     canvas 10x2000 []
+    canvas 40x40 "Tap" [box 10x10 30x30] on-down [said/text: "tap"]
 ]
