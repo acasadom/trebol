@@ -30,7 +30,8 @@ export function listen(m: Mounted, style: string): void {
   const left = (ev: FocusEvent): boolean => !node.contains(ev.relatedTarget as Node | null);
   if (handlerFor(f, 'on-focus')) node.addEventListener('focusin', ev => { if (left(ev)) fireEvent(f, 'on-focus'); });
   if (handlerFor(f, 'on-unfocus')) node.addEventListener('focusout', ev => { if (left(ev)) fireEvent(f, 'on-unfocus'); });
-  if (handlerFor(f, 'on-over')) {
+  // a canvas tells where the pointer is on it as it moves (canvas-events.ts)
+  if (handlerFor(f, 'on-over') && style !== 'canvas') {
     // as in Red, event/away? is true when the pointer leaves
     node.addEventListener('pointerenter', () => fireEvent(f, 'on-over', [['away?', FALSE]]));
     node.addEventListener('pointerleave', () => fireEvent(f, 'on-over', [['away?', TRUE]]));

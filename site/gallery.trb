@@ -117,6 +117,84 @@ sample "Drawing" "Red's draw dialect, drawn as lines: sharp at any size, in the 
     ]
 ]
 
+sample/data "A drawing you can touch" "The pointer and the arrows say where, in the canvas's own units, and which shape is under it." [
+    global spot: text ""
+    global slide: canvas 220x60 "Volume" []
+        on-down [knob-to event/offset/x event/shape]
+        on-over [if event/down? [knob-to event/offset/x 'knob]]
+        on-key [
+            if event/key = 'left [knob-to knob-x - 10 'knob]
+            if event/key = 'right [knob-to knob-x + 10 'knob]
+        ]
+] [
+    knob-to: func [x shape /local at] [
+        knob-x: min 200 max 20 x
+        slide/draw: compose [
+            pen off fill-pen border bar: box 20x26 200x34 4
+            fill-pen primary 30% box 20x26 (as-pair knob-x 34) 4
+            fill-pen primary knob: circle (as-pair knob-x 30) 12
+        ]
+        at: round/to knob-x - 20 / 1.8 1
+        spot/text: rejoin [at "%, on the " any [shape "canvas"]]
+    ]
+    knob-to 110 'knob
+]
+
+sample/data "A drawing that moves" "A new drawing of the same shape moves there from the one on show." [
+    global week: canvas 210x130 "Bikes a day" []
+    button #refresh "Another week" [week/draw: bars-of a-week]
+] [
+    a-week: does [collect [loop 5 [keep random 11]]]
+    bars-of: function [counts] [
+        out: copy [pen off]
+        repeat i length? counts [
+            x: i - 1 * 40 + 10
+            h: 10 * pick counts i
+            append out compose [
+                fill-pen (either h > 80 ['accent] ['primary])
+                box (as-pair x 120 - h) (as-pair x + 28 120) 3
+            ]
+        ]
+        out
+    ]
+    week/draw: bars-of [6 9 4 11 8]
+]
+
+sample/data "Faces that come and go" "Faces put in fade in, those taken out fade away, the rest glide; a card that changes lanes travels." [
+    row [
+        button #plus "Arrives" [insert queue/pane a-bike]
+        button #minus "Leaves" [remove back tail queue/pane]
+        button "Turn" [reverse queue/pane]
+    ]
+    global queue: column []
+    global board bikes by stage [
+        waiting "Waiting" doing "Repairing" done "Ready"
+    ] card [title "Bike"]
+    button "Next stage" [next-stage]
+] [
+    arrived: 0
+    a-bike: does [
+        arrived: arrived + 1
+        layout/only compose [text (join "Bike " arrived)]
+    ]
+    loop 2 [append queue/pane a-bike]
+    stages: [waiting doing done]
+    next-stage: does [
+        foreach b bikes/data [
+            if b/stage <> 'done [
+                b/stage: select stages b/stage
+                break
+            ]
+        ]
+        bikes/data: bikes/data
+    ]
+    bikes/data: [
+        #(id: 1 title: "Road" stage: waiting)
+        #(id: 2 title: "City" stage: waiting)
+        #(id: 3 title: "Mountain" stage: doing)
+    ]
+]
+
 sample/data "A tree" "Branches open on a click, and can be filled only when they are opened." [
     global tree places [name] on-select [toast row/name]
 ] [

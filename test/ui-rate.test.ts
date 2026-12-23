@@ -44,7 +44,7 @@ describe('rate', () => {
 
   test('fires on-time while on the page, again when changed, and stops when none or taken off', async () => {
     const face = await run(`n: 0  root: view [text "t" rate 0:00:00.02 on-time [n: n + 1]]  first root/pane`) as ObjectCell;
-    const el = { isConnected: true } as unknown as HTMLElement;
+    const el = { isConnected: true, closest: () => null } as unknown as HTMLElement;
     const m = { face, el } as unknown as Mounted;
     syncRate(m);
     assert.equal(tickingFaces(), 1);

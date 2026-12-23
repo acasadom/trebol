@@ -9,6 +9,7 @@ import { devLog } from '../devlog.ts';
 import { faceRef } from '../devtools.ts';
 import { get, str, flag, word, children, iconName, icon, paneFaces, drawnStyle } from './faces.ts';
 import { listen } from './events.ts';
+import { canvasEvents } from './canvas-events.ts';
 import { buildInput, buildCheck, buildSlider, buildRadio, buildProgress } from './fields.ts';
 import { buildUpload, buildPhoto } from './uploads.ts';
 import { buildDevice } from './device.ts';
@@ -347,6 +348,7 @@ export function build(face: ObjectCell): HTMLElement {
     newReactor = true;
   }
   listen(m, style);
+  if (style === 'canvas') canvasEvents(m);
   sync(m);
   return node;
 }

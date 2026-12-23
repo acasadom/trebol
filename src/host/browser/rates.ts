@@ -1,5 +1,6 @@
 // rate: a face that ticks. As in R2 and Red, `rate 2` is twice a second and `rate 0:00:30` once every half
-// minute; each tick fires the face's on-time while its node is on the page. Changing the rate starts the
+// minute; each tick fires the face's on-time while its node is on the page (not while it fades away after it
+// was taken out). Changing the rate starts the
 // ticks again, none stops them, and a face taken off the page stops: after each round of changes
 // `sweepRates` lets go of every node that was on the page and is no longer, as sweepSizes does. A text with
 // `ago` says again how long ago its date was at each tick, with no on-time.
@@ -8,7 +9,7 @@ import { K, I64, type Cell } from '../../core/index.ts';
 import { get, flag } from './faces.ts';
 import { type Mounted } from './mount.ts';
 import { fireEvent } from './events.ts';
-import { sync } from './sync.ts';
+import { sync, onPage } from './sync.ts';
 import { repeat } from '../timers.ts';
 
 interface Ticking { ms: number; stop: () => void; m: Mounted; seen: boolean }
@@ -37,7 +38,7 @@ export function syncRate(m: Mounted): void {
   if (now !== undefined) stop(node);
   if (ms === null) return;
   const t: Ticking = { ms, m, seen: node.isConnected, stop: repeat(ms, () => {
-    if (!node.isConnected) return;
+    if (!onPage(node)) return;
     if (flag(t.m.face, 'ago')) sync(t.m);
     fireEvent(t.m.face, 'on-time');
   }) };
@@ -54,7 +55,7 @@ function stop(node: Element): void {
 /** Stops the faces that were on the page and have left it; `kept` says which are only set aside. */
 export function sweepRates(kept: (node: Element) => boolean = () => false): void {
   for (const [node, t] of ticking) {
-    if (node.isConnected) t.seen = true;
+    if (onPage(node)) t.seen = true;
     else if (t.seen && !kept(node)) stop(node);
   }
 }

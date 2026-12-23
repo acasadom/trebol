@@ -62,7 +62,12 @@ week/draw: bars
 ```
 
 The canvas starts empty, and setting its `draw` draws it: every time it is set, so `every` and a new block
-animate it. (In the dialect, a word after `canvas` would be read as a word of the dialect, not as the value
+animate it. A new drawing of the same shape as the one on show, the same commands with other numbers, colors
+or texts, moves there: its points, sizes and angles run from the old to the new over the theme's time, its
+colors blend, and a color that was or becomes `off` fades: one more bike on Thursday and its bar grows. A
+change while it moves starts from where it is. A drawing of another shape is drawn at once, and so is anything the pointer
+is dragging, so it stays under the pointer. A user who asks the system for less motion sees each drawing at
+once, and so does a canvas marked `still` or a theme with `motion: off`. (In the dialect, a word after `canvas` would be read as a word of the dialect, not as the value
 it holds; `compose` is the other way to put a block in.)
 
 ## As wide as it can be
@@ -109,6 +114,75 @@ week/draw: compose [
 The canvas is 100 units wide, so the six days sit 20 apart, and on a wide card they sit further apart. The
 last dot has a ring of `raised`, the color of the card under it, so it stands out from the line. Make the
 window narrower and the line follows it.
+
+## A drawing you can touch
+
+A canvas answers the pointer as a face in Red does. `on-down` runs when a button goes down on it and `on-up`
+when it comes up; `event/offset` says where, in the canvas's own space: `50x20` is the same spot however wide the
+canvas is drawn. A set-word in the draw block names the shape after it, and `event/shape` is the name of the
+shape under the pointer, or `none`; a shape with no name drawn over it, as a label, does not hide it. This shop floor has three bays, and a click on one sends the bike there:
+
+```trebol-ui
+floor: function [picked] [
+    paint: func [bay] [either bay = picked [[primary 30%]] [[surface]]]
+    compose/deep [
+        pen border-strong
+        fill-pen (paint 'front) front: box 10x10 105x60 6
+        fill-pen (paint 'back) back: box 115x10 210x60 6
+        fill-pen (paint 'yard) yard: box 10x70 210x120 6
+        push [pen text text 18x18 "Front" text 123x18 "Back" text 18x78 "Yard"]
+    ]
+]
+
+view [
+    global bay: text "Click a bay"
+    global shop: canvas 220x130 "Shop floor" [] on-down [
+        if event/shape [
+            bay/text: rejoin ["The bike goes to the " event/shape " bay"]
+            shop/draw: floor event/shape
+        ]
+    ]
+]
+
+shop/draw: floor none
+```
+
+The names are only names: unlike Red, the words are not set. A name before `push` or a transform names
+everything drawn inside it; a name used twice names both shapes.
+
+`on-over` runs when the pointer comes onto the canvas and when it leaves (`event/away?` is `true` then), and at
+every move while a button is down, with `event/down?` true: the canvas keeps the pointer until the button comes
+up, so a drag goes on outside it, and on a touch screen it moves on the canvas, not the page. With `all-over` it
+runs at every move. A canvas with `on-down`, `on-up` or `on-key` takes the focus, and its `on-key` gets the
+arrows without the page scrolling, so what the pointer does, the keys can do too:
+
+```trebol-ui
+saddle: function [x] [
+    compose [
+        pen border-strong line-width 4 line-cap round line 10x20 190x20
+        pen raised line-width 2 fill-pen primary circle (as-pair x 20) 9
+    ]
+]
+spot: 110
+move-to: func [x] [
+    spot: max 10 min 190 x
+    height/text: rejoin ["Saddle at " spot - 10 / 2 " cm"]
+    rail/draw: saddle spot
+]
+
+view [
+    global height: text "Saddle at 50 cm"
+    global rail: canvas 200x40 "Saddle height" []
+        on-down [move-to event/offset/x]
+        on-over [if event/down? [move-to event/offset/x]]
+        on-key [
+            if event/key = 'left [move-to spot - 2]
+            if event/key = 'right [move-to spot + 2]
+        ]
+]
+
+rail/draw: saddle spot
+```
 
 ## A chart
 

@@ -33,6 +33,8 @@ stylize [
         extent: [pair!] "the size of its drawing space"
         draw: block "what it draws, in the draw dialect"
         stretch: 'stretch "as wide as it can be and as tall as its extent: its points spread across, its lines and dots keep their size"
+        all-over: 'all-over "on-over at every move of the pointer, not only when it comes and goes"
+        on: [on-down on-up]
     ]]
     chart: face [style: 'chart  kind: 'bar  takes: [
         kind: first one-of chart-kinds "the kind of chart"

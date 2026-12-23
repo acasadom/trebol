@@ -7,6 +7,7 @@ import { get, str, own, flag } from './faces.ts';
 import { type Mounted, host, fire, el } from './mount.ts';
 import { SVG_NS, svgNode } from './drawings.ts';
 import { watchSize } from './sizes.ts';
+import { mayMove } from '../motion.ts';
 
 export interface OrbitVis {
   key: string;
@@ -259,7 +260,7 @@ export function orbitRender(m: Mounted, st: OrbitState): void {
   orbitDressAll(m, st, st.camTo.s);
   st.bubbles.append(...lay.placed.map(p => st.vis.get(p.key)!.g));
   st.picked = null;
-  orbitAnimate(st, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 900);
+  orbitAnimate(st, mayMove(m.el) ? 900 : 0);
   if (st.byKey) {
     st.byKey = false;
     st.svg.focus();

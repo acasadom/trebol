@@ -18,6 +18,7 @@ ui-define/abstract 'face none [takes: [
     hidden: 'hidden "not shown"
     disabled: 'disabled "shown, but it cannot be used"
     inert: 'inert "shown as it is, but neither it nor what it holds can be used"
+    still: 'still "neither it nor what it holds ever moves"
     narrow-only: 'narrow-only "shown only on a narrow screen"
     wide-only: 'wide-only "hidden on a narrow screen"
     drag: 'drag "can be dragged"

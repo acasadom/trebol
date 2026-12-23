@@ -111,6 +111,13 @@ Shown as it is, but neither it nor its children can be used. With `on-select`, a
 under the pointer, as on a designer's canvas: `preview: column inert on-select [pick-face event/face] [...]`.
 The face chosen is its `selected`, and is marked; setting `selected` marks another.
 
+## still
+
+Neither it nor anything it holds ever moves: faces put in or taken out show and go at once, rows do not glide,
+a folder opens without unfolding and a drawing changes without moving there. For a face that changes all the
+time, or a screen where motion gets in the way: `panel still [...]`. The theme's `motion: off` does it for
+every face.
+
 ## narrow-only
 
 Shown only on a narrow screen.
@@ -189,6 +196,11 @@ in 2 days. With `rate` it says it again at each tick, with no `on-time`: `text a
 
 A canvas as wide as it can be and as tall as its extent: `canvas 100x32 stretch [line 0x28 50x10 100x4]`. It is
 drawn again at each width; its points spread across it, while its lines, dots and text keep their size.
+
+## all-over
+
+A canvas whose `on-over` runs at every move of the pointer over it, not only when the pointer comes and goes,
+as Red's `all-over` flag: `canvas 200x100 all-over [...] on-over [print event/offset]`.
 
 ## rail
 
@@ -467,6 +479,11 @@ When a dialog closes.
 
 When it is double-clicked.
 
+## on-down
+
+When a button goes down on a canvas: `event/offset` is where, in the canvas's own space, and `event/shape` the
+name of the shape under the pointer, or `none`. A canvas with it takes the focus.
+
 ## on-drop
 
 When something is dropped on it: `event/dropped` is what, `event/source` the face it came from, and
@@ -513,7 +530,9 @@ When an item of its menu is chosen: `event/picked` is its word.
 
 ## on-over
 
-When the pointer goes over it.
+When the pointer goes over it, and `event/away?` is `true` when it leaves. On a canvas also at every move while a
+button is down (`event/down?`), or at every move with `all-over`, with `event/offset` and `event/shape` as for
+`on-down`.
 
 ## on-reorder
 
@@ -540,3 +559,8 @@ At each tick of its `rate`.
 ## on-unfocus
 
 When it loses the focus.
+
+## on-up
+
+When the button that went down on a canvas comes up, even outside it: `event/offset` and `event/shape` as for
+`on-down`.

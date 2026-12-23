@@ -23,6 +23,14 @@ function show(els: El[]): string {
 const draw = (src: string) => drawSvg(load(`[${src}]`).s.data[0]!);
 
 describe('draw', () => {
+  test('a set-word names the shapes of the command after it, as in Red, and only those', () => {
+    const r = draw('sun: circle 50x50 20 box 0x0 4x4 ground: push [line 0x0 1x1 box 0x0 2x2] hill: translate 5x5 box 0x0 1x1');
+    assert.equal(r.error, null);
+    const names = (els: El[]): string[] => els.map(e => `${e.tag}:${e.attrs['data-shape'] ?? '-'}${e.kids.length > 0 ? `{${names(e.kids).join(' ')}}` : ''}`);
+    assert.deepEqual(names(r.kids), ['circle:sun', 'rect:-', 'g:ground{polyline:- rect:-}', 'g:hill{rect:-}']);
+    assert.match(draw('box 0x0 1x1 sun:').error ?? '', /sun: names the command after it/);
+  });
+
   test('shapes take the pen and fill-pen in force, as in Red', () => {
     const r = draw('fill-pen primary circle 60x60 50 pen off fill-pen red box 0x0 10x20 4');
     assert.equal(r.error, null);
@@ -195,6 +203,11 @@ describe('canvas and chart in the dialect', () => {
     assert.equal(await ev('c: first (layout/only [canvas 120x80 "Logo" [circle 60x40 30]]) reduce [c/style c/extent c/text c/draw]'),
       '[canvas 120x80 "Logo" [circle 60x40 30]]');
     assert.equal(await ev('c: first layout/only [canvas [line 0x0 1x1]] c/extent'), '300x150');
+  });
+
+  test('a canvas takes all-over, on-down and on-up', async () => {
+    assert.equal(await ev('c: first layout/only [canvas 10x10 all-over [] on-down [1] on-up [2]] reduce [c/all-over c/events]'),
+      '[true [on-down [1] on-up [2]]]');
   });
 
   test('a canvas takes stretch', async () => {

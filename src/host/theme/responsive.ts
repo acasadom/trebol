@@ -98,6 +98,8 @@ export const RESPONSIVE = String.raw`
 :root[dir="rtl"] { --tb-travel-x: -32px; }
 .tb-leaving { pointer-events: none; z-index: 1; }
 @media (pointer: coarse) { :root { --tb-control: 44px; } }
+[data-tb-still], [data-tb-still] * { transition: none !important; animation: none !important; }
+[data-tb-still].tb-indeterminate .tb-progress-bar, [data-tb-still] .tb-indeterminate .tb-progress-bar { width: 100%; opacity: 0.35; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
   .tb-indeterminate .tb-progress-bar { width: 100%; opacity: 0.35; }

@@ -33,6 +33,10 @@ export const MEDIA = String.raw`
 /* stretched: as wide as it can be and as tall as its extent, drawn again at each width */
 .tb-canvas.tb-stretch { width: 100%; min-width: 0; }
 .tb-canvas.tb-stretch > svg { width: 100%; max-width: none; }
+/* a canvas that answers the pointer: a drag on a touch screen moves on it, not the page */
+.tb-canvas.tb-pointer { touch-action: none; user-select: none; -webkit-user-select: none; }
+.tb-canvas:focus-visible { outline: none; }
+.tb-canvas:focus-visible > svg { border-radius: var(--tb-radius); box-shadow: 0 0 0 3px var(--tb-focus-ring); }
 .tb-chart { display: flex; flex-direction: column; gap: var(--tb-space-2); align-self: stretch; width: 100%; margin: 0; min-width: 0; }
 .tb-chart-caption { font-weight: 600; }
 .tb-chart-plot { position: relative; width: 100%; min-width: 0; }

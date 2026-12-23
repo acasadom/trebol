@@ -6,7 +6,7 @@
 /** The theme's time for a change of place, in ms, read from the page once. */
 let moveMs = -1;
 
-function duration(): number {
+export function duration(): number {
   if (moveMs < 0) {
     const v = getComputedStyle(document.documentElement).getPropertyValue('--tb-move').trim();
     moveMs = v.endsWith('ms') ? parseFloat(v) : v.endsWith('s') ? parseFloat(v) * 1000 : 220;
@@ -22,8 +22,13 @@ export function themeMoved(): void {
 
 const EASE = 'cubic-bezier(0.2, 0, 0, 1)';
 
-/** Whether the page may move now: the browser can, the user has not asked for less, the page is on show. */
-export function mayMove(): boolean {
+/**
+ * Whether the page may move now: the browser can, the user has not asked for less, the
+ * theme has not turned motion off, the page is on show, and `el`, if given, is not inside
+ * a face marked `still`.
+ */
+export function mayMove(el?: Element | null): boolean {
+  if (el?.closest('[data-tb-still]')) return false;
   if (typeof matchMedia !== 'function' || typeof Element.prototype.animate !== 'function') return false;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
   return document.visibilityState !== 'hidden' && duration() > 0;
@@ -52,7 +57,7 @@ export function changeScreen(box: HTMLElement, coming: HTMLElement, swap: () => 
   const way = travel;
   travel = 'on';
   if (swapping) return;
-  if (box.childElementCount === 0 || typeof doc.startViewTransition !== 'function' || !mayMove()) return swap();
+  if (box.childElementCount === 0 || typeof doc.startViewTransition !== 'function' || !mayMove(box)) return swap();
   swapping = true;
   const root = document.documentElement;
   root.dataset['tbTravel'] = way;
@@ -119,23 +124,29 @@ export function rowPlaces(rows: Iterable<HTMLElement>): Map<HTMLElement, DOMRect
   return at;
 }
 
+/** A face that stayed glides from where it was to where it is now. */
+export function glide(e: HTMLElement, from: DOMRect): void {
+  const to = e.getBoundingClientRect();
+  const dx = from.left - to.left;
+  const dy = from.top - to.top;
+  if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
+  e.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: duration(), easing: EASE });
+}
+
+/** A face that came fades in. */
+export function appear(e: HTMLElement): void {
+  e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: duration(), easing: EASE });
+}
+
 /**
  * After the rows changed: those that stayed glide from where they were to where
  * they are, the new ones fade in.
  */
 export function moveRows(rows: Iterable<HTMLElement>, was: Map<HTMLElement, DOMRect>): void {
-  const ms = duration();
   for (const r of rows) {
     const from = was.get(r);
-    if (from === undefined) {
-      r.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, easing: EASE });
-      continue;
-    }
-    const to = r.getBoundingClientRect();
-    const dx = from.left - to.left;
-    const dy = from.top - to.top;
-    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue;
-    r.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: ms, easing: EASE });
+    if (from === undefined) appear(r);
+    else glide(r, from);
   }
 }
 
@@ -149,13 +160,24 @@ export function leaveRow(r: HTMLElement, at: DOMRect): void {
     c.style.width = `${widths[i]}px`;
     c.style.boxSizing = 'border-box';
   });
-  r.classList.add('tb-leaving');
-  r.setAttribute('aria-hidden', 'true');
-  r.removeAttribute('tabindex');
-  Object.assign(r.style, { position: 'fixed', top: `${at.top}px`, left: `${at.left}px`, width: `${at.width}px`, height: `${at.height}px`, margin: '0' });
-  const a = r.animate([{ opacity: 1 }, { opacity: 0 }], { duration: duration() * 0.7, easing: EASE });
-  a.onfinish = () => r.remove();
-  a.oncancel = () => r.remove();
+  leave(r, at);
+}
+
+/**
+ * A face that went fades where it stood, out of the flow so the others close the gap,
+ * and then leaves the page; it can no longer be reached, by the mouse, the keyboard or a reader.
+ * One already going goes at once.
+ */
+export function leave(e: HTMLElement, at: DOMRect): void {
+  if (e.classList.contains('tb-leaving')) return e.remove();
+  e.classList.add('tb-leaving');
+  e.setAttribute('aria-hidden', 'true');
+  e.removeAttribute('tabindex');
+  e.inert = true;
+  Object.assign(e.style, { position: 'fixed', top: `${at.top}px`, left: `${at.left}px`, width: `${at.width}px`, height: `${at.height}px`, margin: '0', boxSizing: 'border-box' });
+  const a = e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: duration() * 0.7, easing: EASE });
+  a.onfinish = () => e.remove();
+  a.oncancel = () => e.remove();
 }
 
 // --- shown and hidden --------------------------------------------------------------

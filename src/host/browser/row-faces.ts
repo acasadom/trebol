@@ -7,6 +7,7 @@ import { K } from '../../core/index.ts';
 import { get, str, flag, children } from './faces.ts';
 import { type Mounted, byCtx, newId, fire, el, build } from './mount.ts';
 import { required } from './fields.ts';
+import { placesOf, moveFaces } from './moves.ts';
 
 export function buildRowsField(m: Mounted): HTMLElement {
   const id = `tb-${newId()}`;
@@ -94,6 +95,8 @@ export function placeEntries(m: Mounted): void {
   const faces = children(m.face);
   const active = document.activeElement;
   const fresh: HTMLElement[] = [];
+  // an entry added fades in, one removed fades where it stood, the others glide
+  const was = placesOf(box);
   const nodes = faces.map(c => {
     const old = byCtx.get(c.ctx);
     if (old !== undefined && old.el.parentElement === box) return old.el;
@@ -111,6 +114,7 @@ export function placeEntries(m: Mounted): void {
     box.removeChild(cursor);
     cursor = next;
   }
+  if (was !== null) moveFaces(box, was);
   const add = nodes[nodes.length - 1];
   // the button pressed went away with its row, or a row was just added
   if (active !== null && active !== document.body && !active.isConnected) (add as HTMLElement | undefined)?.focus();

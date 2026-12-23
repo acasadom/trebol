@@ -30,6 +30,7 @@ face: make object! [
     disabled: false
     readonly: false     ; shown and sent, but the user cannot change it, and no rule applies
     inert: false        ; shown as it is, but neither it nor its children can be used
+    still: false        ; neither it nor anything inside it ever moves: no fading, gliding, folding or tweening
     linked: false       ; a tile that stands for something kept elsewhere: marked with an arrow
     mark: none          ; a tile: a second, small icon on its own (#list), and what it says (mark-text)
     mark-text: none
@@ -100,6 +101,7 @@ face: make object! [
     draw: none          ; a canvas: the block of the draw dialect it shows
     extent: none        ; a canvas: the size of its drawing space, a pair
     stretch: false      ; a canvas: as wide as it can be, as tall as its extent; its points spread, its sizes stay
+    all-over: false     ; a canvas: on-over at every move of the pointer, not only when it comes and goes
     form: none          ; the enclosing form, if any
     root: none          ; the view this face belongs to
     place: none         ; where the face was written, file:line:col; none if made at run time

@@ -28,6 +28,7 @@ import { syncRich } from './richtext.ts';
 import { syncRows, morphName } from './tables.ts';
 import { menuButton } from './events.ts';
 import { syncTree } from './trees.ts';
+import { placesOf, moveFaces } from './moves.ts';
 import { syncToolbar, syncBreadcrumb } from './toolbars.ts';
 import { syncDialog, syncTabs, syncSteps, syncSplit } from './dialogs.ts';
 import { comingScreen, enteredScreen, setComingScreen } from './screens.ts';
@@ -41,7 +42,7 @@ import { dirtySeries, watchShown, watchChanged, ownersOf } from './inplace.ts';
 
 /** Whether a mounted face is on the page, or on the screen coming. */
 function shown(m: Mounted): boolean {
-  return m.el.isConnected || comingScreen?.contains(m.el) === true;
+  return onPage(m.el) || comingScreen?.contains(m.el) === true;
 }
 
 /** Draws the face from its fields, and watches what they hold for changes in place. */
@@ -58,9 +59,11 @@ function draw(m: Mounted): void {
   const hidden = flag(f, 'hidden');
   const err = str(f, 'error');
   const cls: string[] = [];
+  // a still face, and all it holds, never moves
+  m.el.toggleAttribute('data-tb-still', flag(f, 'still'));
   // a face shown or hidden after it was first on the page unfolds or folds away
   const wasHidden = m.el.classList.contains('tb-hidden');
-  const turned = style !== 'dialog' && hidden !== wasHidden && m.el.dataset['tb'] !== undefined && m.el.isConnected && mayMove();
+  const turned = style !== 'dialog' && hidden !== wasHidden && m.el.dataset['tb'] !== undefined && m.el.isConnected && mayMove(m.el);
   if (hidden && style !== 'dialog' && !(turned || isFolding(m.el))) cls.push('tb-hidden');
   if (flag(f, 'fill')) cls.push('tb-fill');
   if (flag(f, 'narrow-only')) cls.push('tb-narrow-only');
@@ -317,8 +320,11 @@ function draw(m: Mounted): void {
     if (style === 'screens') placeScreen(m, box);
     else {
       const keep = box.querySelector(':scope > .tb-panel-title');
+      // faces that stay glide to their new places, new ones fade in, those taken out fade away
+      const was = placesOf(box);
       box.replaceChildren(...(keep ? [keep] : []));
       appendChildren(box, f, style);
+      if (was !== null) moveFaces(box, was);
     }
     if (style === 'grid') placeResize(box);
     // let the dialect link the new faces to their view and form
@@ -400,8 +406,13 @@ export function setExtra(e: HTMLElement, cls: string[]): void {
  * Runs the reactions whose facets changed in this round, at once, so the repaint
  * that follows shows them: ui-react, given the faces on the page that have any.
  */
+/** Whether a face is on the page and stays: one fading away after it was taken out is gone. */
+export function onPage(e: Element): boolean {
+  return e.isConnected && e.closest('.tb-leaving') === null;
+}
+
 export function react(): void {
-  for (const m of reactors) if (!m.el.isConnected && comingScreen?.contains(m.el) !== true) reactors.delete(m);
+  for (const m of reactors) if (!onPage(m.el) && comingScreen?.contains(m.el) !== true) reactors.delete(m);
   sweepSizes(n => comingScreen?.contains(n) === true);
   sweepRates(n => comingScreen?.contains(n) === true);
   laterMarkScrollers();
