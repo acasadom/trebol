@@ -72,7 +72,7 @@ function sameKeys(a: Record<string, string>, b: Record<string, string>): boolean
   return ka.length === Object.keys(b).length && ka.every(k => k in b);
 }
 
-const COLORS = ['fill', 'stroke'];
+const COLORS = ['fill', 'stroke', 'stop-color'];
 
 /** A color as it blends: none is a color that shows nothing, so a shape fades in or out. */
 const blendable = (c: string): string => (c === 'none' ? 'transparent' : c);
@@ -91,7 +91,9 @@ export function blendColors(frame: El[], from: El[], to: El[], part: number): El
       const x = a.attrs[c];
       const y = b.attrs[c];
       if (x === undefined || y === undefined || x === y) continue;
-      f.attrs[c] = part >= 1 ? y : `color-mix(in oklch, ${blendable(y)} ${Math.round(part * 1000) / 10}%, ${blendable(x)})`;
+      // a gradient does not blend with a color: one takes the other's place halfway
+      if (x.startsWith('url(') || y.startsWith('url(')) f.attrs[c] = part < 0.5 ? x : y;
+      else f.attrs[c] = part >= 1 ? y : `color-mix(in oklch, ${blendable(y)} ${Math.round(part * 1000) / 10}%, ${blendable(x)})`;
     }
     blendColors(f.kids, a.kids, b.kids, part);
   }
@@ -107,6 +109,8 @@ export interface Tween {
   to: BlockCell;
   toEls: El[];
   spread: Spread;
+  /** What the ids of its gradients start with. */
+  ids: string;
 }
 
 /**
@@ -114,18 +118,18 @@ export interface Tween {
  * same shape (then it is drawn at once). What shows is a block and its picture: the last
  * drawn, or where a move under way has got to.
  */
-export function tweenTo(shown: Cell, shownEls: El[], next: Cell, spread: Spread): Tween | null {
+export function tweenTo(shown: Cell, shownEls: El[], next: Cell, spread: Spread, ids = 'tb-draw'): Tween | null {
   if (!alike(shown, next)) return null;
-  const { kids, error } = drawSvg(next, spread);
+  const { kids, error } = drawSvg(next, spread, ids);
   if (error !== null || !sameShape(shownEls, kids)) return null;
-  return { from: shown as BlockCell, fromEls: shownEls, to: next as BlockCell, toEls: kids, spread };
+  return { from: shown as BlockCell, fromEls: shownEls, to: next as BlockCell, toEls: kids, spread, ids };
 }
 
 /** The block and picture of a move part of the way, 0 to 1. */
 export function tweenAt(t: Tween, part: number): { block: BlockCell; els: El[] } {
   if (part >= 1) return { block: t.to, els: t.toEls };
   const b = between(t.from, t.to, part);
-  const { kids, error } = drawSvg(b, t.spread);
+  const { kids, error } = drawSvg(b, t.spread, t.ids);
   // a picture part of the way that cannot be drawn, or comes out of another shape: the new one at once
   if (error !== null || !sameShape(kids, t.toEls)) return { block: t.to, els: t.toEls };
   return { block: b, els: blendColors(kids, t.fromEls, t.toEls, part) };

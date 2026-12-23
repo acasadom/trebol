@@ -9,6 +9,7 @@
 // so the tests run it in Node; the browser host turns the tree into nodes.
 
 import { K, I64, spell, text, type Cell, type BlockCell, type WordCell, type StringCell } from '../core/index.ts';
+import { readGradient, isGradient, type Paint } from './draw-paint.ts';
 
 /** An SVG element to make: its tag, attributes, children and text. */
 export interface El {
@@ -61,8 +62,8 @@ export const DRAW_COLORS: Record<string, { h: number; c: number; light: number; 
 
 /** The commands of the dialect, and how each is written. */
 export const DRAW_COMMANDS: Record<string, string> = {
-  pen: 'pen color [percent]',
-  'fill-pen': 'fill-pen color [percent]',
+  pen: 'pen color [percent], or pen linear | radial color color ...',
+  'fill-pen': 'fill-pen color [percent], or fill-pen linear | radial color color ...',
   'line-width': 'line-width number',
   'line-cap': 'line-cap flat | square | round',
   'line-join': 'line-join miter | round | bevel',
@@ -109,7 +110,7 @@ export function seeThrough(color: string, part: number): string {
   return p >= 1 ? color : `color-mix(in oklch, ${color} ${round(p * 100)}%, transparent)`;
 }
 
-class DrawError extends Error {}
+export class DrawError extends Error {}
 
 /**
  * How far a stretched drawing spreads its points: x and y times the canvas's own space. Only where things are
@@ -117,20 +118,26 @@ class DrawError extends Error {}
  */
 export interface Spread { x: number; y: number }
 
-/** The SVG elements of a draw block, and what was wrong with it, if anything. Drawing stops at the first error. */
-export function drawSvg(block: Cell, spread: Spread = { x: 1, y: 1 }): { kids: El[]; error: string | null } {
+/**
+ * The SVG elements of a draw block, and what was wrong with it, if anything. Drawing stops at the first error.
+ * What shapes paint with (gradients) comes first, in a defs, with ids made from `ids`: one per canvas on a page.
+ */
+export function drawSvg(block: Cell, spread: Spread = { x: 1, y: 1 }, ids = 'tb-draw'): { kids: El[]; error: string | null } {
   const out: El[] = [];
   if (block.t !== K.Block) return { kids: out, error: block.t === K.None ? null : 'draw takes a block' };
+  const paint: Paint = { defs: [], ids, count: 0 };
+  let error: string | null = null;
   try {
-    run(block as BlockCell, { ...START }, out, spread);
-    return { kids: out, error: null };
+    run(block as BlockCell, { ...START }, out, spread, paint);
   } catch (e) {
-    if (e instanceof DrawError) return { kids: out, error: e.message };
-    throw e;
+    if (!(e instanceof DrawError)) throw e;
+    error = e.message;
   }
+  if (paint.defs.length > 0) out.unshift(svgEl('defs', {}, paint.defs));
+  return { kids: out, error };
 }
 
-function run(b: BlockCell, st: State, out: El[], spread: Spread): void {
+function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Paint): void {
   const d = b.s.data;
   let i = b.i;
   let into = out;
@@ -207,9 +214,16 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread): void {
     switch (cmd) {
       case 'pen': case 'fill-pen': {
         const w = word(d[i]);
+        if (isGradient(w)) {
+          const g = readGradient(d, i, spread, kit);
+          i = g.i;
+          if (cmd === 'pen') st.pen = g.url;
+          else st.fill = g.url;
+          break;
+        }
         const color = w === null ? undefined : drawColor(w);
         if (color === undefined) {
-          throw new DrawError(`draw: ${cmd} takes a role (${DRAW_ROLES.join(' ')}), a color (${Object.keys(DRAW_COLORS).join(' ')}) or off`);
+          throw new DrawError(`draw: ${cmd} takes a role (${DRAW_ROLES.join(' ')}), a color (${Object.keys(DRAW_COLORS).join(' ')}), off, or a gradient: linear or radial`);
         }
         i++;
         // a percent after the color: that much of it, the rest of what is under it showing through
@@ -342,7 +356,7 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread): void {
         i++;
         const g = svgEl('g');
         into.push(g);
-        run(inner as BlockCell, { ...st }, g.kids, spread);
+        run(inner as BlockCell, { ...st }, g.kids, spread, kit);
         break;
       }
     }

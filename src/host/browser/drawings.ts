@@ -45,6 +45,15 @@ export function buildCanvas(m: Mounted): HTMLElement {
   return node;
 }
 
+/** What the gradients of each canvas are named after: one name per canvas, so two on a page never share an id. */
+const canvasIds = new WeakMap<Mounted, string>();
+let canvases = 0;
+const idsOf = (m: Mounted): string => {
+  let ids = canvasIds.get(m);
+  if (ids === undefined) canvasIds.set(m, (ids = `tb-draw${++canvases}`));
+  return ids;
+};
+
 /** What a canvas shows: the draw block and its picture, and the move under way, if any. */
 const shows = new WeakMap<Mounted, { block: Cell; els: El[]; frame: number; to: Cell | null }>();
 
@@ -89,12 +98,12 @@ export function syncCanvas(m: Mounted, resized = false): void {
   // drawn again with the drawing it is moving to: the move goes on
   if (was !== undefined && was.frame !== 0 && !resized && was.to !== null && strictEqual(was.to, draw)) return;
   if (was !== undefined) cancelAnimationFrame(was.frame);
-  const tween = was !== undefined && !resized && mayMove(m.el) && !followsPointer(m) ? tweenTo(was.block, was.els, draw, spread) : null;
+  const tween = was !== undefined && !resized && mayMove(m.el) && !followsPointer(m) ? tweenTo(was.block, was.els, draw, spread, idsOf(m)) : null;
   if (tween !== null && !sameDrawing(tween)) {
     move(m, svg, tween);
     return;
   }
-  const { kids, error } = drawSvg(draw, spread);
+  const { kids, error } = drawSvg(draw, spread, idsOf(m));
   if (error !== null) console.warn(`Trebol: ${error}`);
   shows.set(m, { block: draw, els: kids, frame: 0, to: null });
   svg.replaceChildren(...kids.map(svgNode));

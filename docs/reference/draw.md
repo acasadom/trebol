@@ -20,18 +20,27 @@ See [drawings and charts](../ui/10-charts.md).
 (draw-pen)=
 ## pen
 
-Written `pen color [percent]`. A color is a role of the theme (`primary`, `accent`, `danger`, `success`, `warning`, `muted`, `text`, `border`, `border-strong`, `surface`, `raised`, `bg`), one of Red's color words (`red`, `maroon`, `orange`, `brown`, `gold`, `yellow`, `olive`, `green`, `teal`, `aqua`, `cyan`, `sky`, `blue`, `navy`, `violet`, `purple`, `magenta`, `pink`, `silver`, `gray`, `black`, `white`), or `off`.
+Written `pen color [percent], or pen linear | radial color color ...`. A color is a role of the theme (`primary`, `accent`, `danger`, `success`, `warning`, `muted`, `text`, `border`, `border-strong`, `surface`, `raised`, `bg`), one of Red's color words (`red`, `maroon`, `orange`, `brown`, `gold`, `yellow`, `olive`, `green`, `teal`, `aqua`, `cyan`, `sky`, `blue`, `navy`, `violet`, `purple`, `magenta`, `pink`, `silver`, `gray`, `black`, `white`), or `off`.
 
 The color of lines, outlines and text from here on; `pen off` draws none. A percent after the color draws that
-much of it, with what is under it showing through: `pen primary 40%`.
+much of it, with what is under it showing through: `pen primary 40%`. `linear` or `radial` and two colors or
+more make a gradient instead, as for `fill-pen`.
 
 (draw-fill-pen)=
 ## fill-pen
 
-Written `fill-pen color [percent]`. A color is a role of the theme (`primary`, `accent`, `danger`, `success`, `warning`, `muted`, `text`, `border`, `border-strong`, `surface`, `raised`, `bg`), one of Red's color words (`red`, `maroon`, `orange`, `brown`, `gold`, `yellow`, `olive`, `green`, `teal`, `aqua`, `cyan`, `sky`, `blue`, `navy`, `violet`, `purple`, `magenta`, `pink`, `silver`, `gray`, `black`, `white`), or `off`.
+Written `fill-pen color [percent], or fill-pen linear | radial color color ...`. A color is a role of the theme (`primary`, `accent`, `danger`, `success`, `warning`, `muted`, `text`, `border`, `border-strong`, `surface`, `raised`, `bg`), one of Red's color words (`red`, `maroon`, `orange`, `brown`, `gold`, `yellow`, `olive`, `green`, `teal`, `aqua`, `cyan`, `sky`, `blue`, `navy`, `violet`, `purple`, `magenta`, `pink`, `silver`, `gray`, `black`, `white`), or `off`.
 
 The color inside the shapes drawn from here on; `fill-pen off` leaves them empty. A line or a curve is never
 filled. As with `pen`, `fill-pen primary 14%` lets what is under the shape show through.
+
+A gradient runs from color to color: `fill-pen linear primary accent`, `fill-pen radial white sky`. Each color
+may take a percent, how much of it shows, then a number from 0 to 1, where it stands; the colors with none
+spread evenly between the ones that have one. With no points, a linear gradient runs across the shape from
+left to right and a radial one from its middle to its edge. Points place it in the canvas instead: `linear ...
+start end`, `radial ... center radius [focal]`, spread with the rest when the canvas is stretched. Last,
+`pad` (the default) keeps the end colors past the ends, `repeat` starts again and `reflect` runs back. Red's
+`diamond` gradient has no SVG equivalent, and is an error.
 
 (draw-line-width)=
 ## line-width
