@@ -9,7 +9,7 @@
 // keeps its shape for a move.
 
 import { K, I64, spell, type Cell, type WordCell } from '../core/index.ts';
-import { svgEl, drawColor, seeThrough, DrawError, type El, type Spread } from './draw.ts';
+import { svgEl, drawColor, seeThrough, DrawError, DRAW_COMMANDS, type El, type Spread } from './draw.ts';
 
 /** What a drawing paints with beyond plain colors: the defs it makes, and how it names them. */
 export interface Paint {
@@ -65,6 +65,10 @@ export function readGradient(d: Cell[], at: number, spread: Spread, paint: Paint
     const o = num(d[i]);
     if (o !== null) i++;
     offsets.push(o === null ? null : Math.max(0, Math.min(1, o)));
+  }
+  if (colors.length < 2) {
+    const next = word(d[i]);
+    if (next !== null && !(next in DRAW_COMMANDS)) throw new DrawError(`draw: ${next} is not a color: ${form}`);
   }
   if (colors.length < 2) throw new DrawError(`draw: a gradient takes two colors or more: ${form}`);
   const point = (): [number, number] | null => {
