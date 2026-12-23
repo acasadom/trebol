@@ -390,9 +390,11 @@ export function themeCss(t: ThemeParams): string {
   else if (t.mode === 'dark') colors = `:root {\n${dark}\n}`;
   // an embedding page (the documentation's live examples) may force one: <html data-tb-scheme="dark">
   else colors = `:root {\n${light}\n}\n@media (prefers-color-scheme: dark) {\n:root:not([data-tb-scheme="light"]) {\n${dark}\n}\n}\n:root[data-tb-scheme="dark"] {\n${dark}\n}`;
-  // a bar that only says it is busy, standing still, fills and fades, as with less motion asked
+  // only Trebol's own elements and what is inside them stand still: the page around them (the documentation's
+  // live examples) keeps its motion. A bar that only says it is busy, standing still, fills and fades.
+  const ours = ':is([class^="tb-"], [class*=" tb-"])';
   const still = Math.round(t.motion) === 0
-    ? '* { transition: none !important; animation: none !important; }\n.tb-indeterminate .tb-progress-bar { width: 100%; opacity: 0.35; }\n'
+    ? `${ours}, ${ours} * { transition: none !important; animation: none !important; }\n.tb-indeterminate .tb-progress-bar { width: 100%; opacity: 0.35; }\n`
     : '';
   return `:root {\n${sizeVars(t)}\n}\n${colors}\n${COMPONENTS}${SKINS[t.skin]}${still}`;
 }

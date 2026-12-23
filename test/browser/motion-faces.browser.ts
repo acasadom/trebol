@@ -309,6 +309,23 @@ test('a theme with motion off moves nothing', async () => {
   await page.close();
 });
 
+test('a theme with motion off leaves the page around Trebol moving', async () => {
+  const page = await open('no-preference');
+  await page.evaluate(() => {
+    const style = document.createElement('style');
+    style.textContent = '@keyframes host-spin { to { rotate: 1turn; } } #host-spinner { animation: host-spin 1s linear infinite; }';
+    const spinner = document.createElement('div');
+    spinner.id = 'host-spinner';
+    document.head.append(style);
+    document.body.append(spinner);
+  });
+  await page.getByRole('button', { name: 'Motion off', exact: true }).click();
+  await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue('--tb-move').trim() === '0ms');
+  assert.equal(await page.evaluate(() => document.getElementById('host-spinner')!.getAnimations().length), 1);
+  assert.deepEqual(await busyBar(page, 'Busy wait'), { part: 1, moving: false });
+  await page.close();
+});
+
 test('a theme gives the time a change of place takes', async () => {
   const page = await open('no-preference');
   await page.getByRole('button', { name: 'Motion slow', exact: true }).click();

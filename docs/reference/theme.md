@@ -104,7 +104,8 @@ Without it, `0:00:00.24`.
 
 How long a face takes to come, go or change places, as a time: `motion: 0:00:00.4` is slower,
 `motion: 0:00:00.12` brisker. `motion: off` moves nothing at all: faces, rows and drawings change at once, as
-they do for a person who asks their system for less motion. One face can stay still with `still`.
+they do for a person who asks their system for less motion. It stills the app only, not the page around it.
+One face can stay still with `still`.
 
 (theme-skin)=
 ## skin
