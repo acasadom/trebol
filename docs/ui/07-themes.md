@@ -93,7 +93,7 @@ These are the words a theme takes:
 | `mode` | light or dark | `light`, `dark`, `auto` (follows the system) |
 | `density` | the room around things | `compact`, `normal`, `comfortable` |
 | `radius` | corners | `sharp`, `soft`, `round` |
-| `font` | the font of everything | `inter`, `system`, `sans`, `serif`, `mono`, `noto`, `segoe`, or a font's name as a string |
+| `font` | the font of everything | `inter`, `system`, `sans`, `serif`, `mono`, `noto`, `segoe`, or a font's name as a string (letters, digits, spaces, `_`, `.` and `-`; other characters are dropped) |
 | `headings` | the font of titles | the same names as `font` |
 | `line` | the weight of borders | 1 or 2 |
 | `depth` | shadows | `flat`, `soft`, `lifted` |

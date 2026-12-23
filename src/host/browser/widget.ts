@@ -74,6 +74,9 @@ export function buildWidget(face: ObjectCell, m: Mounted): HTMLElement {
   return wrap;
 }
 
+/** Properties of an element that take HTML or change what it is: props may come from data the app does not trust. */
+const NO_PROPS = new Set(['innerhtml', 'outerhtml', 'srcdoc', 'insertadjacenthtml', '__proto__', 'constructor', 'prototype']);
+
 export function syncWidget(m: Mounted, err: string | null): void {
   const f = m.face;
   const t = str(f, 'text') ?? '';
@@ -85,7 +88,9 @@ export function syncWidget(m: Mounted, err: string | null): void {
   const props = get(f, 'props');
   const propsJson = props.t === K.Object || props.t === K.Map ? toJson(props) : '{}';
   if (propsJson !== set.props) {
-    Object.assign(node, JSON.parse(propsJson) as object);
+    for (const [k, v] of Object.entries(JSON.parse(propsJson) as Record<string, unknown>)) {
+      if (!NO_PROPS.has(k.toLowerCase())) (node as unknown as Record<string, unknown>)[k] = v;
+    }
     set.props = propsJson;
   }
   const valueJson = toJson(get(f, 'value'));

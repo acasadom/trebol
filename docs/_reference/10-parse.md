@@ -15,7 +15,7 @@ alternatives, tried in order. These words do the rest:
 | `opt rule` | the rule, or nothing |
 | `some rule` | the rule once or more, as many times as it can |
 | `any rule` | the rule as many times as it can, none included |
-| `while rule` | like `any`, but goes on even when a turn matches without moving, so the rule must stop it |
+| `while rule` | like `any`, but goes on even when a turn matches without moving, so the rule must stop it; a turn that moves nothing, edits nothing and runs no paren would repeat forever, so it stops there |
 | `3 rule`, `2 4 rule` | the rule exactly 3 times, from 2 to 4 times |
 | `skip` | any one value |
 | `to rule`, `thru rule` | everything up to the rule; up to and including it |

@@ -330,6 +330,11 @@ stylize [
 view [geo-map place "Where" zoom 12]
 ```
 
+The `props` of a widget are set on its element as properties, and they may come from data the app does not
+trust. The ones that take HTML or change what the element is (`innerHTML`, `outerHTML`, `srcdoc`,
+`insertAdjacentHTML`, `__proto__`, `constructor`) are left out; an element that needs HTML makes its own property
+and cleans what it receives.
+
 ## The view is a style too
 
 `view` is a style made from `container`, and the words before its first face are read by what it takes. A
