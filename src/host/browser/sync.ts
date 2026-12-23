@@ -42,7 +42,7 @@ import { dirtySeries, watchShown, watchChanged, ownersOf } from './inplace.ts';
 
 /** Whether a mounted face is on the page, or on the screen coming. */
 function shown(m: Mounted): boolean {
-  return m.el.isConnected || comingScreen?.contains(m.el) === true;
+  return onPage(m.el) || comingScreen?.contains(m.el) === true;
 }
 
 /** Draws the face from its fields, and watches what they hold for changes in place. */
@@ -404,8 +404,13 @@ export function setExtra(e: HTMLElement, cls: string[]): void {
  * Runs the reactions whose facets changed in this round, at once, so the repaint
  * that follows shows them: ui-react, given the faces on the page that have any.
  */
+/** Whether a face is on the page and stays: one fading away after it was taken out is gone. */
+function onPage(e: HTMLElement): boolean {
+  return e.isConnected && e.closest('.tb-leaving') === null;
+}
+
 export function react(): void {
-  for (const m of reactors) if (!m.el.isConnected && comingScreen?.contains(m.el) !== true) reactors.delete(m);
+  for (const m of reactors) if (!onPage(m.el) && comingScreen?.contains(m.el) !== true) reactors.delete(m);
   sweepSizes(n => comingScreen?.contains(n) === true);
   sweepRates(n => comingScreen?.contains(n) === true);
   laterMarkScrollers();

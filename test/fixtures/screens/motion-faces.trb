@@ -20,6 +20,12 @@ view [
     global files: tree [name]
     button "Bin a file" [remove back tail files/data  files/data: files/data]
     panel inert [global shelf: tree [name]]
+    global gauges: column []
+    button "Gauge out" [remove gauges/pane]
+    button "Bump" [bumped/text: "bumped"]
+    button "Tell runs" [told/text: form runs]
+    global bumped: text ""
+    global told: text ""
 
 ]
 
@@ -28,6 +34,8 @@ jobs/data: [
     #(id: 1 title: "Fix brakes" status: todo)
     #(id: 2 title: "True wheel" status: todo)
 ]
+runs: 0
+gauges/pane: layout/only [text "Gauge" react [runs: runs + 1  face/hint: bumped/text]  text "Spare"]
 shelf/data: [#(id: 1 name: "Shelf file")]
 files/data: [
     #(id: 1 name: "Docs" children: [#(id: 11 name: "Letter") #(id: 12 name: "Invoice")])

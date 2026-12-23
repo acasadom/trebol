@@ -211,6 +211,35 @@ test('a tree in an inert face still shows its rows', async () => {
   await page.close();
 });
 
+test('a face fading away after it was taken out no longer reacts', async () => {
+  const page = await open('no-preference');
+  await page.getByRole('button', { name: 'Tell runs' }).click();
+  const told = page.locator('.tb-text').filter({ hasText: /^\d+$/ });
+  const before = Number(await told.textContent());
+  // while the gauge still fades, a change runs the reactions again
+  const fading = await page.evaluate(() => new Promise<boolean>(done => {
+    const button = (name: string): HTMLElement => Array.from(document.querySelectorAll<HTMLElement>('button')).find(b => b.textContent!.trim() === name)!;
+    button('Gauge out').click();
+    const wait = (): void => {
+      const gone = Array.from(document.querySelectorAll('.tb-leaving')).some(e => e.textContent!.includes('Gauge'));
+      if (!gone) return void requestAnimationFrame(wait);
+      button('Bump').click();
+      requestAnimationFrame(() => requestAnimationFrame(() =>
+        done(Array.from(document.querySelectorAll('.tb-leaving')).some(e => e.textContent!.includes('Gauge')))));
+    };
+    requestAnimationFrame(wait);
+  }));
+  assert.ok(fading, 'the gauge was still fading when the bump came');
+  assert.equal(await page.getByText('bumped').count(), 1);
+  await page.waitForTimeout(400);
+  await page.getByRole('button', { name: 'Tell runs' }).click();
+  await page.waitForTimeout(50);
+  const after = Number(await told.textContent());
+  // the bump, which came while it faded, did not run its reaction
+  assert.equal(after, before);
+  await page.close();
+});
+
 test('a user who asks for less motion sees faces come and go at once', async () => {
   const page = await open('reduce');
   const came = await follow(page, 'Note in', '.tb-text', 'Third note', 200);
