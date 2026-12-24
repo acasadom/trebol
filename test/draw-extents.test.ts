@@ -60,6 +60,42 @@ describe('a line whose height rounds away', () => {
   });
 });
 
+describe('a gradient pen on a flat arc or curve', () => {
+  test('a flat arc gets the gradient across the stroke it draws, not its whole ellipse', () => {
+    const els = draw('pen linear red blue arc 50x50 40x0 0 90');
+    const [x0, x1] = spanX(penOf(els, shapes(els)[0]!));
+    near(x0, 50, 'start'); near(x1, 90, 'end');
+  });
+
+  test('a flat arc that sweeps past a side reaches that side', () => {
+    const els = draw('pen linear red blue arc 50x50 40x0 -45 270');
+    const [x0, x1] = spanX(penOf(els, shapes(els)[0]!));
+    near(x0, 10, 'start'); near(x1, 90, 'end');
+  });
+
+  test('a closed flat arc reaches its middle too', () => {
+    const els = draw('pen linear red blue arc 50x50 40x0 0 45 closed');
+    const [x0, x1] = spanX(penOf(els, shapes(els)[0]!));
+    near(x0, 50, 'start'); near(x1, 90, 'end');
+  });
+
+  test('a flat curve gets the gradient across the stroke it draws, not its control points', () => {
+    const els = draw('pen linear red blue curve 0x0 200x0 100x0');
+    const [x0, x1] = spanX(penOf(els, shapes(els)[0]!));
+    near(x0, 0, 'start'); near(x1, 400 / 3, 'end');
+  });
+
+  test('a flat curve through four points too', () => {
+    const els = draw('pen linear red blue curve 0x0 -100x0 200x0 100x0');
+    const [x0, x1] = spanX(penOf(els, shapes(els)[0]!));
+    // where the curve itself reaches, sampled finely
+    const at = (t: number) => -300 * t * (1 - t) ** 2 + 600 * t * t * (1 - t) + 100 * t ** 3;
+    let lo = 0, hi = 0;
+    for (let k = 0; k <= 10000; k++) { const v = at(k / 10000); lo = Math.min(lo, v); hi = Math.max(hi, v); }
+    near(x0, lo, 'start'); near(x1, hi, 'end');
+  });
+});
+
 describe('a line through very many points', () => {
   test('a gradient line through 150000 points draws without an error', () => {
     const pairs = Array.from({ length: 150000 }, (_, k) => `${k}x0`).join(' ');

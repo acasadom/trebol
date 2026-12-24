@@ -9,6 +9,7 @@
 // so the tests run it in Node; the browser host turns the tree into nodes.
 
 import { K, I64, spell, text, type Cell, type BlockCell, type WordCell, type StringCell } from '../core/index.ts';
+import { arcExtent, curveExtent } from './draw-extent.ts';
 import { readGradient, isGradient, penOnLine, readShadow, shadowFilter, SHADOW_FORM, type Paint, type Shadow } from './draw-paint.ts';
 import { times, translated, rotated, scaled, IDENTITY, type Matrix } from './draw-matrix.ts';
 import { readClip, clipAttr, CLIP_FORM, type Region } from './draw-clip.ts';
@@ -383,7 +384,7 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Paint): vo
         const sweep = number(cmd);
         const closed = word(d[i]) === 'closed';
         if (closed) i++;
-        const stroke = penOnLine(st.pen, [[cx - rx, cy - ry], [cx + rx, cy + ry]], st.width, kit) ?? 'none';
+        const stroke = penOnLine(st.pen, arcExtent(cx, cy, rx, ry, begin, sweep, closed), st.width, kit) ?? 'none';
         into.push(svgEl('path', { d: arcPath(cx, cy, rx, ry, begin, sweep, closed), ...paint(closed), stroke }));
         break;
       }
@@ -392,7 +393,7 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Paint): vo
         if (ps.length > 4) fail(cmd);
         const [p0, ...rest] = ps;
         const path = `M${round(p0![0])},${round(p0![1])} ${rest.length === 2 ? 'Q' : 'C'}${pts(rest)}`;
-        into.push(svgEl('path', { d: path, ...paint(false), stroke: penOnLine(st.pen, ps, st.width, kit) ?? 'none' }));
+        into.push(svgEl('path', { d: path, ...paint(false), stroke: penOnLine(st.pen, curveExtent(ps), st.width, kit) ?? 'none' }));
         break;
       }
       case 'text': {
