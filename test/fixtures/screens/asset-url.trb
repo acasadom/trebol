@@ -2,6 +2,7 @@ Trebol [title: "Pictures and videos go through the host's asset hook"]
 
 view [
     image %pics/one.svg "One" 40x40
+    image %"pics/a b#1.svg" "Hash" 10x10
     video %clips/a.webm "A clip" poster %pics/poster.svg
     panel [
         backdrop %pics/back.svg

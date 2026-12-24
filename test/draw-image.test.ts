@@ -96,4 +96,9 @@ describe('draw image', () => {
     assert.equal(mid.attrs['width'], '64');
     assert.equal(mid.attrs['x'], '15');
   });
+
+  test('a file with a hash or a space in its name asks for that file; a url is used as written', () => {
+    assert.equal(drawSvg(b('image %"pics/a b#1.png" 0x0 10x10')).kids[0]!.attrs['href'], 'pics/a%20b%231.png');
+    assert.equal(drawSvg(b('image http://example.com/a.png?s=2 0x0 10x10')).kids[0]!.attrs['href'], 'http://example.com/a.png?s=2');
+  });
 });

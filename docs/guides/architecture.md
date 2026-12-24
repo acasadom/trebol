@@ -132,7 +132,8 @@ itself. So every address Trebol gives to an `image`, a column of images, a `phot
 globalThis.__trebol_asset = url => fetch(url).then(r => r.blob()).then(URL.createObjectURL);
 ```
 
-It gets the address as the app wrote it and answers the address to use, or a promise of it; the element holds the
+It gets the address as the app wrote it (a file's name escaped, so `%"a b#1.png"` comes as `a%20b%231.png`, a
+file and not a fragment) and answers the address to use, or a promise of it; the element holds the
 old address until the answer comes, and an answer for an address that has changed since is dropped. Each
 address is asked once: what the function answered is kept, so an element made again (a canvas drawn anew, a
 table's rows) shows it at once; a promise that fails is forgotten, and the next use asks again. With no

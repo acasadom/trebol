@@ -9,6 +9,7 @@ import { get, str, own, flag, word, icon } from './faces.ts';
 import { type Mounted, host, newId, fire, el } from './mount.ts';
 import { int } from './drag.ts';
 import { setAsset, assetOf } from './assets.ts';
+import { address } from '../address.ts';
 import { fraction, required } from './fields.ts';
 
 export function buildUpload(face: ObjectCell, m: Mounted): HTMLElement {
@@ -115,18 +116,18 @@ export function syncSent(m: Mounted): void {
 /** A video's captions as [language, address] pairs: a file alone is in the active language. */
 export function captionTracks(f: ObjectCell): [string, string][] {
   const c = get(f, 'captions');
-  if (c.t === K.File || c.t === K.Url || c.t === K.String) return [[activeLanguage(host.rt), form(c)]];
+  if (c.t === K.File || c.t === K.Url || c.t === K.String) return [[activeLanguage(host.rt), address(c)!]];
   if (c.t !== K.Block) return [];
   const d = c.s.data.slice(c.i);
   const out: [string, string][] = [];
-  for (let i = 0; i + 1 < d.length; i += 2) out.push([form(d[i]!), form(d[i + 1]!)]);
+  for (let i = 0; i + 1 < d.length; i += 2) out.push([form(d[i]!), address(d[i + 1]!)!]);
   return out;
 }
 
 export function syncMedia(m: Mounted): void {
   const f = m.face;
   const media = m.el as HTMLMediaElement;
-  const src = str(f, 'value') ?? '';
+  const src = address(get(f, 'value')) ?? '';
   setAsset(media, 'src', src);
   const t = str(f, 'text');
   if (t !== null) media.setAttribute('aria-label', t);
@@ -137,7 +138,7 @@ export function syncMedia(m: Mounted): void {
   media.muted = flag(f, 'silent') || auto;
   media.autoplay = auto;
   if (!(media instanceof HTMLVideoElement)) return;
-  const poster = str(f, 'poster') ?? '';
+  const poster = address(get(f, 'poster')) ?? '';
   setAsset(media, 'poster', poster);
   const lang = activeLanguage(host.rt);
   const tracks = captionTracks(f);
@@ -228,7 +229,7 @@ export function photoSrc(frame: HTMLElement, v: Cell): string | null {
     shownUrls.set(frame, { blob: file, url });
     return url;
   }
-  return v.t === K.String || v.t === K.Url || v.t === K.File ? form(v) : null;
+  return v.t === K.String || v.t === K.Url || v.t === K.File ? address(v) : null;
 }
 
 export function syncPhoto(m: Mounted, err: string | null): void {

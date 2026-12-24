@@ -9,8 +9,9 @@
 // `image` face. Red's key color (a color made transparent) has no exact SVG filter, and Red's four-point
 // form (a skewed picture) is not drawn by Red either: both are errors that say so.
 
-import { K, form, getWord, spell, type Cell, type WordCell } from '../core/index.ts';
+import { K, getWord, spell, type Cell, type WordCell } from '../core/index.ts';
 import { svgEl, DrawError, type El, type Spread } from './draw.ts';
+import { address } from './address.ts';
 
 export const IMAGE_FORM = 'image file | url | word [top-left [bottom-right]] [crop offset size] [percent]';
 
@@ -23,10 +24,10 @@ const fail = (why = ''): never => {
 /** The address of the picture: a file, a url, or a word set to one. */
 function source(c: Cell | undefined): string {
   if (c === undefined) return fail();
-  if (c.t === K.File || c.t === K.Url) return form(c);
+  if (c.t === K.File || c.t === K.Url) return address(c)!;
   if (c.t === K.Word) {
     const v = getWord(c as WordCell);
-    if (v !== null && (v.t === K.File || v.t === K.Url)) return form(v);
+    if (v !== null && (v.t === K.File || v.t === K.Url)) return address(v)!;
     throw new DrawError(`draw: image ${spell((c as WordCell).sym)} is not set to a file or a url`);
   }
   return fail();

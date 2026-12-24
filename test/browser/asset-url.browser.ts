@@ -45,7 +45,7 @@ const open = async (hook: boolean): Promise<Page> => {
     });
   }
   await page.goto(`http://localhost:${dev.port}/`);
-  await page.locator('img.tb-image').waitFor({ state: 'attached', timeout: 5000 });
+  await page.locator('img.tb-image').first().waitFor({ state: 'attached', timeout: 5000 });
   return page;
 };
 
@@ -57,7 +57,7 @@ const held = (page: Page) => page.evaluate(() => {
   walk(document);
   const one = (sel: string): Element => all.find(e => e.matches(sel))!;
   return {
-    img: one('img.tb-image').getAttribute('src'),
+    img: one('img.tb-image[alt="One"]').getAttribute('src'),
     poster: one('video').getAttribute('poster'),
     video: one('video').getAttribute('src'),
     back: all.map(e => (e as HTMLElement).style?.backgroundImage ?? '').find(s => s !== '') ?? '',
@@ -67,14 +67,14 @@ const held = (page: Page) => page.evaluate(() => {
 
 test('every address of an image, video, poster and backdrop goes through the hook, once', async () => {
   const page = await open(true);
-  await page.waitForFunction(() => document.querySelector('img.tb-image')?.getAttribute('src')?.startsWith('data:'));
+  await page.waitForFunction(() => document.querySelector('img.tb-image[alt="One"]')?.getAttribute('src')?.startsWith('data:'));
   await page.waitForTimeout(200);
   const h = await held(page);
   assert.ok(h.img?.endsWith('#pics/one.svg'), String(h.img));
   assert.ok(h.poster?.endsWith('#pics/poster.svg'), String(h.poster));
   assert.ok(h.video?.endsWith('#clips/a.webm'), String(h.video));
   assert.ok(h.back.includes('#pics/back.svg'), h.back);
-  assert.deepEqual([...h.asked].sort(), ['clips/a.webm', 'pics/back.svg', 'pics/one.svg', 'pics/poster.svg']);
+  assert.deepEqual([...h.asked].sort(), ['clips/a.webm', 'pics/a%20b%231.svg', 'pics/back.svg', 'pics/one.svg', 'pics/poster.svg']);
   await page.close();
 });
 
@@ -103,6 +103,8 @@ test('without a hook the address is used as it is', async () => {
   const page = await open(false);
   const h = await held(page);
   assert.equal(h.img, 'pics/one.svg');
+  // a file's name is all of it: a space and a hash are escaped, not read as the end of the address
+  assert.equal(await page.evaluate(() => document.querySelector('img.tb-image[alt="Hash"]')?.getAttribute('src')), 'pics/a%20b%231.svg');
   assert.equal(h.poster, 'pics/poster.svg');
   assert.equal(h.video, 'clips/a.webm');
   assert.ok(h.back.includes('pics/back.svg'), h.back);
