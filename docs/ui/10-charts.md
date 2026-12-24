@@ -115,6 +115,50 @@ The canvas is 100 units wide, so the six days sit 20 apart, and on a wide card t
 last dot has a ring of `raised`, the color of the card under it, so it stands out from the line. Make the
 window narrower and the line follows it.
 
+## Colors that run into each other
+
+After `pen` or `fill-pen`, `linear` or `radial` and two colors or more paint a gradient instead of one color.
+With nothing more, a linear one runs across the shape from its left side to its right, and a radial one
+spreads from its middle to its edge:
+
+```trebol-ui
+view [
+    row [
+        canvas 220x80 "Cog & Chain badge" [
+            pen off
+            fill-pen linear primary accent
+            box 0x0 220x80 16
+            fill-pen radial white 60% white 0%
+            circle 40x40 28
+            pen white font [size: 18 bold]
+            text 80x28 "Cog & Chain"
+        ]
+    ]
+]
+```
+
+Each color may take a percent, how much of it shows, and a number from `0` to `1`, where it stands along the
+way: `fill-pen linear primary success 0.8 danger` holds green until most of the way, then turns red. The
+colors with no number spread evenly between the ones that have one. Points after the colors place the
+gradient in the canvas instead of the shape: a linear one runs from the first point to the second, a radial
+one spreads from a center over a radius, from a focal point if a third is given. Past its ends a gradient
+keeps its last colors, or with `repeat` starts again and with `reflect` runs back, so a few units make stripes:
+
+```trebol-ui
+view [
+    canvas 240x24 "Under construction" [
+        pen off
+        fill-pen linear warning 0.5 text 0.5 0x0 12x12 repeat
+        box 0x0 240x24 4
+    ]
+]
+```
+
+A drawing that changes into one of the same shape moves its gradients too: their colors blend (in OKLCH, the
+way the theme mixes its colors), and where they
+stand runs from the old place to the new. Red also has a `diamond` gradient; SVG, which draws the canvas, has
+none, so a drawing that asks for one says so.
+
 ## A drawing you can touch
 
 A canvas answers the pointer as a face in Red does. `on-down` runs when a button goes down on it and `on-up`

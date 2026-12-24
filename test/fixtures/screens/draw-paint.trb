@@ -1,0 +1,8 @@
+Trebol [title: "A drawing with paint"]
+
+view [
+    canvas 200x60 "Fade" [pen off fill-pen linear black white box 0x0 200x60]
+    canvas 200x60 "Again" [pen off fill-pen linear white black box 0x0 200x60]
+    canvas 100x100 "Glow" [pen off fill-pen radial white black circle 50x50 50]
+    canvas 200x20 "Band" [pen off fill-pen linear black 0.5 white 0.5 0x0 20x0 repeat box 0x0 200x20]
+]

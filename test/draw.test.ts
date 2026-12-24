@@ -76,7 +76,7 @@ describe('draw', () => {
     assert.equal(draw('box 0x0').error, 'draw: box is written box top-left bottom-right [corner-radius]');
     assert.equal(draw('splat 1').error, 'draw: unknown command splat');
     assert.equal(draw('"hi"').error, 'draw: a command was expected, not a string');
-    assert.match(draw('pen 255.0.0').error!, /^draw: pen takes a role \(primary .*\), a color \(red .*\) or off$/);
+    assert.match(draw('pen 255.0.0').error!, /^draw: pen takes a role \(primary .*\), a color \(red .*\), off, or a gradient: linear or radial$/);
     // what came before the error is still drawn
     assert.equal(draw('circle 1x1 1 line').kids.length, 1);
   });
