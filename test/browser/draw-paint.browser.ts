@@ -1,5 +1,5 @@
 // What a drawing paints with beyond one color, drawn by headless Chromium in a built app: gradients across a
-// shape or between points, each canvas's own even with two on a page, and shadows.
+// shape or between points, each canvas's own even with two on a page, shadows, and clips.
 
 import assert from 'node:assert/strict';
 import { copyFile, mkdtemp, mkdir, rm } from 'node:fs/promises';
@@ -28,7 +28,7 @@ before(async () => {
   page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.text()); });
   page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`http://localhost:${dev.port}/`);
-  await page.locator('.tb-canvas svg').nth(5).locator('rect').waitFor({ state: 'attached', timeout: 5000 });
+  await page.locator('.tb-canvas svg').nth(9).locator('rect').last().waitFor({ state: 'attached', timeout: 5000 });
 });
 
 after(async () => {
@@ -77,6 +77,32 @@ test('a shadow falls under its shape, outside it; an inset one inside it, over i
   assert.ok(under! < 60 && past! > 200 && box! > 200, `lifted: under ${under}, past ${past}, box ${box}`);
   const [edge, mid] = await light(5, [[0.5, 0.03], [0.5, 0.5]]);
   assert.ok(edge! < 60 && mid! > 200, `pressed: edge ${edge}, middle ${mid}`);
+});
+
+test('a clip shows only what is inside it; intersect keeps what both share, xor what only one has', async () => {
+  const at: Array<[number, number]> = [[0.1, 0.5], [0.5, 0.5], [0.9, 0.5]];
+  const [l, , r] = await light(6, at);
+  assert.ok(l! < 60 && r! > 200, `clipped: ${l} ${r}`);
+  const shared = await light(7, at);
+  assert.ok(shared[0]! > 200 && shared[1]! < 60 && shared[2]! > 200, `shared: ${shared}`);
+  const either = await light(8, at);
+  assert.ok(either[0]! < 60 && either[1]! > 200 && either[2]! < 60, `either: ${either}`);
+  const framed = await light(10, at);
+  assert.ok(framed[0]! < 60 && framed[1]! > 200 && framed[2]! < 60, `framed: ${framed}`);
+});
+
+test('the pointer finds a clipped shape only where it shows, as event/shape asks', async () => {
+  const hits = await page.locator('.tb-canvas svg').nth(8).evaluate((svg: Element) => {
+    const r = svg.getBoundingClientRect();
+    return [0.1, 0.5].map(x => document.elementsFromPoint(r.left + x * r.width, r.top + r.height / 2).some(e => e.tagName === 'rect' && svg.contains(e)));
+  });
+  assert.deepEqual(hits, [true, false]);
+});
+
+test('a clip stays where it was put when the drawing moves after it', async () => {
+  // the box is drawn on the right half, the clip holds the left: nothing shows
+  const [l, r] = await light(9, [[0.1, 0.5], [0.9, 0.5]]);
+  assert.ok(l! > 200 && r! > 200, `moved: ${l} ${r}`);
 });
 
 test('no errors on the page', () => {

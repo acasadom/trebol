@@ -11,6 +11,7 @@
 import { K, I64, spell, text, type Cell, type BlockCell, type WordCell, type StringCell } from '../core/index.ts';
 import { readGradient, isGradient, readShadow, shadowFilter, SHADOW_FORM, type Paint, type Shadow } from './draw-paint.ts';
 import { times, translated, rotated, scaled, IDENTITY, type Matrix } from './draw-matrix.ts';
+import { readClip, clipAttr, CLIP_FORM, type Region } from './draw-clip.ts';
 
 /** An SVG element to make: its tag, attributes, children and text. */
 export interface El {
@@ -27,6 +28,12 @@ export const svgEl = (tag: string, attrs: Record<string, string | number> = {}, 
 };
 
 const round = (n: number): string => String(Math.round(n * 100) / 100);
+/** A factor as near as 7 significant digits or 2 decimals get: a scale of 0.001 stays one, never 0. */
+const fine = (n: number): string => {
+  // seven significant digits keep a tiny number, two decimals a huge one: whichever is nearer
+  const a = Number(n.toPrecision(7)), b = Math.round(n * 100) / 100;
+  return String(Math.abs(a - n) <= Math.abs(b - n) ? a : b);
+};
 
 /** Theme roles a drawing may use as colors. */
 export const DRAW_ROLES = ['primary', 'accent', 'danger', 'success', 'warning', 'muted', 'text', 'border', 'border-strong', 'surface', 'raised', 'bg'] as const;
@@ -82,6 +89,7 @@ export const DRAW_COMMANDS: Record<string, string> = {
   rotate: 'rotate angle [center]',
   scale: 'scale x y',
   shadow: SHADOW_FORM,
+  clip: CLIP_FORM,
   push: 'push [commands]',
 };
 
@@ -95,6 +103,8 @@ interface State {
   bold: boolean;
   italic: boolean;
   shadows: Shadow[];
+  /** The part of the canvas shapes show in, null for all of it. */
+  clip: Region | null;
   /** Where the space shapes are drawn in sits on the canvas. */
   m: Matrix;
   /**
@@ -106,7 +116,7 @@ interface State {
   space: number;
 }
 
-const START: State = { pen: 'var(--tb-text)', fill: null, width: 1, cap: 'butt', join: 'miter', size: 15, bold: false, italic: false, shadows: [], m: IDENTITY, cast: 0, space: 0 };
+const START: State = { pen: 'var(--tb-text)', fill: null, width: 1, cap: 'butt', join: 'miter', size: 15, bold: false, italic: false, shadows: [], clip: null, m: IDENTITY, cast: 0, space: 0 };
 
 /** A color word as CSS; null for off, undefined when it is no color. */
 export function drawColor(w: string): string | null | undefined {
@@ -202,9 +212,13 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Paint): vo
     if (ps.length < least) fail(cmd);
     return ps;
   };
-  // the shadows in force, on what a shape is drawn with
+  // the shadows and the clip in force, on what a shape is drawn with
   const shade = (a: Record<string, string | number>): Record<string, string | number> => {
     if (st.shadows.length > 0) a['filter'] = shadowFilter(st.shadows, st.m, `${st.cast} ${st.space}`, kit);
+    if (st.clip !== null) {
+      const [k, v] = clipAttr(st.clip, st.m, st.space, kit);
+      a[k] = v;
+    }
     return a;
   };
   const paint = (closed: boolean): Record<string, string | number> => shade({
@@ -262,6 +276,19 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Paint): vo
         i = r.i;
         st.shadows = r.shadow === null ? [] : [...st.shadows, r.shadow];
         st.cast = ++kit.marks;
+        break;
+      }
+      case 'clip': {
+        const r = readClip(d, i, spread, st.clip, st.m, ++kit.marks);
+        i = r.i;
+        if (r.block === null) {
+          st.clip = r.region;
+          break;
+        }
+        // with commands, only they are clipped, as a push: what they set ends with them
+        const g = svgEl('g');
+        into.push(g);
+        run(r.block as BlockCell, { ...st, clip: r.region }, g.kids, spread, kit);
         break;
       }
       case 'line-width': st.width = Math.max(0, number(cmd)); break;
@@ -376,7 +403,7 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Paint): vo
         } else {
           const x = number(cmd);
           const y = optNumber() ?? x;
-          t = `scale(${round(x)} ${round(y)})`;
+          t = `scale(${fine(x)} ${fine(y)})`;
           st.m = times(st.m, scaled(x, y));
           st.space = ++kit.marks;
         }

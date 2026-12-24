@@ -17,7 +17,7 @@ export interface Paint {
   defs: El[];
   ids: string;
   count: number;
-  /** The filters made so far, by where their shadows and space come from: shapes under the same ones share one. */
+  /** The filters and clips made so far, by where their shadows and space come from or what the clip says: shapes under the same ones share one. */
   filters: Map<string, string>;
   /** How many shadow and transform commands the block has run so far, to number them. */
   marks: number;

@@ -118,6 +118,18 @@ spread are in the drawing's own space: they turn, grow and move with `rotate`, `
 shape does, but a canvas drawn wider than its size does not stretch them. A word after the offset that is no
 number, color or `inset` ends the shadow and is read as the next command.
 
+## clip
+
+Shows the shapes drawn after it only inside a box: `clip 10x10 90x50`, two corners in the canvas's own space.
+Then, optional, how the box joins the clip in force: `replace` (the default) starts over, `intersect` keeps
+what both share, `union` both together, `xor` what only one of them covers and `exclude` the clip in force
+without the box. With a block after it, only the block is clipped; without one, the rest of the drawing,
+and a `push` keeps its own. The box stays where it was put when a `translate`, `rotate` or `scale` comes
+after it, and moves with one that came before it, as a shape does. A word after the corners that is no mode
+is read as the next command. With a block, what the block sets ends with it, as in a `push`. Red can also clip
+to a shape; Trebol has no shape sub-dialect yet, so a block right after `clip` says so. The pointer finds a
+clipped shape only where it shows.
+
 ## push
 
 Draws a block with its own pen, fill, font and transforms, so what it changes ends with it.

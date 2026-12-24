@@ -185,6 +185,32 @@ Shadows add up: a second `shadow` before `shadow off` casts both, the first on t
 shadow close to the shape and a soft one further away. A shadow that changes in a drawing that moves runs from
 its old offset, blur and color to the new ones.
 
+## Only part of it
+
+`clip` shows what is drawn after it only inside a box, given by two corners. A word after the corners says
+how it joins the clip already in force: `replace`, the default, starts over; `intersect` keeps what both
+share; `union` takes both; `xor` what only one covers; `exclude` takes the box away. With a block after it,
+only that block is clipped:
+
+```trebol-ui
+view [
+    canvas 300x120 "A window" [
+        pen off fill-pen linear sky navy 0x0 0x120 box 0x0 300x120
+        fill-pen gold circle 230x40 26
+        clip 20x20 280x100 exclude [
+            fill-pen raised box 0x0 300x120
+        ]
+        clip 20x20 140x100 [
+            fill-pen white 40% circle 90x110 60
+        ]
+    ]
+]
+```
+
+The frame is a box with the window taken out of it, and the light on the glass stays inside the left pane.
+A clip keeps the place it was given when a `translate` or `rotate` comes after it, and a clip that moves in
+a drawing that changes slides from its old box to the new one.
+
 ## A drawing you can touch
 
 A canvas answers the pointer as a face in Red does. `on-down` runs when a button goes down on it and `on-up`
