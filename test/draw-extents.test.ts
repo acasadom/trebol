@@ -39,6 +39,27 @@ function spanX(g: El): [number, number] {
 
 const near = (got: number, want: number, what: string) => assert.ok(Math.abs(got - want) <= 0.05, `${what}: ${got}, should be ${want}`);
 
+describe('a line whose height rounds away', () => {
+  test('a line far flatter than the picture shows gets a gradient along it, as a flat one does', () => {
+    const els = draw('pen linear red blue line 0x0 100x0.004');
+    const line = shapes(els)[0]!;
+    assert.equal(line.attrs['points'], '0,0 100,0');
+    const [x0, x1] = spanX(penOf(els, line));
+    near(x0, 0, 'start'); near(x1, 100, 'end');
+  });
+
+  test('a box and an ellipse far flatter than the picture shows are drawn, their pen along them', () => {
+    for (const src of ['pen linear red blue box 0x0 100x0.004', 'pen linear red blue ellipse 0x0 100x0.004']) {
+      const els = draw(src);
+      const s = shapes(els)[0]!;
+      const h = s.tag === 'rect' ? s.attrs['height'] : s.attrs['ry'];
+      assert.ok(Number(h) > 0, `${src}: has a height to draw (${h})`);
+      const [x0, x1] = spanX(penOf(els, s));
+      near(x0, 0, `${src}: start`); near(x1, 100, `${src}: end`);
+    }
+  });
+});
+
 describe('a line through very many points', () => {
   test('a gradient line through 150000 points draws without an error', () => {
     const pairs = Array.from({ length: 150000 }, (_, k) => `${k}x0`).join(' ');

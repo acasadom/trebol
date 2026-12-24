@@ -159,7 +159,9 @@ export function penOnLine(pen: string | null, ps: Array<[number, number]>, width
   if (g === undefined || ps.length === 0) return pen;
   // a loop, as spreading a hundred thousand points into Math.min overflows the stack
   let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
-  for (const [x, y] of ps) {
+  // on the numbers the picture shows, to 2 decimals: a line flatter than that is drawn flat
+  for (const [px, py] of ps) {
+    const x = Math.round(px * 100) / 100, y = Math.round(py * 100) / 100;
     if (x < x0) x0 = x;
     if (x > x1) x1 = x;
     if (y < y0) y0 = y;

@@ -37,10 +37,11 @@ const fine = (n: number): string => {
 };
 
 /**
- * A side of a box or a radius of an ellipse, never quite 0: SVG paints nothing of a rect or an ellipse with no
- * width or no height, where its pen still draws a line, as Red draws it.
+ * A side of a box or a radius of an ellipse, never quite 0 once rounded to the 2 decimals a picture shows: SVG
+ * paints nothing of a rect or an ellipse with no width or no height, where its pen still draws a line, as Red
+ * draws it.
  */
-const thin = (n: number): number => (n === 0 ? 0.01 : n);
+const thin = (n: number): number => (Math.round(n * 100) === 0 ? 0.01 : n);
 
 /** Theme roles a drawing may use as colors. */
 export const DRAW_ROLES = ['primary', 'accent', 'danger', 'success', 'warning', 'muted', 'text', 'border', 'border-strong', 'surface', 'raised', 'bg'] as const;
