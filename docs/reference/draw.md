@@ -88,7 +88,7 @@ A line through two points or more.
 Written `box top-left bottom-right [corner-radius]`.
 
 A rectangle from its top-left corner to its bottom-right one, with round corners of the given radius. A box
-with no height or no width is still drawn by its pen, as a line.
+with no height or no width is still drawn by its pen, as a line; with `pen off` it draws nothing.
 
 (draw-triangle)=
 ## triangle
@@ -117,7 +117,7 @@ A circle by its center and radius; with a second radius, an ellipse.
 Written `ellipse top-left size`.
 
 An ellipse inside the box of the given top-left corner and size. One with no height or no width is still drawn
-by its pen, as a line.
+by its pen, as a line; with `pen off` it draws nothing.
 
 (draw-arc)=
 ## arc

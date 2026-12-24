@@ -39,9 +39,9 @@ const fine = (n: number): string => {
 /**
  * A side of a box or a radius of an ellipse, never quite 0 once rounded to the 2 decimals a picture shows: SVG
  * paints nothing of a rect or an ellipse with no width or no height, where its pen still draws a line, as Red
- * draws it.
+ * draws it. With no pen there is no line, and nothing of it is drawn.
  */
-const thin = (n: number): number => (Math.round(n * 100) === 0 ? 0.01 : n);
+const thin = (n: number, pen: string | null): number => (pen !== null && Math.round(n * 100) === 0 ? 0.01 : n);
 
 /** Theme roles a drawing may use as colors. */
 export const DRAW_ROLES = ['primary', 'accent', 'danger', 'success', 'warning', 'muted', 'text', 'border', 'border-strong', 'surface', 'raised', 'bg'] as const;
@@ -352,7 +352,7 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Paint): vo
         const [x2, y2] = point(cmd);
         const r = optNumber();
         const a: Record<string, string | number> = {
-          x: Math.min(x1, x2), y: Math.min(y1, y2), width: thin(Math.abs(x2 - x1)), height: thin(Math.abs(y2 - y1)), ...paint(true),
+          x: Math.min(x1, x2), y: Math.min(y1, y2), width: thin(Math.abs(x2 - x1), st.pen), height: thin(Math.abs(y2 - y1), st.pen), ...paint(true),
           stroke: penOnLine(st.pen, [[x1, y1], [x2, y2]], st.width, kit) ?? 'none',
         };
         if (r !== null) a['rx'] = r;
@@ -366,14 +366,14 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Paint): vo
         const stroke = penOnLine(st.pen, [[cx - r, cy - (ry ?? r)], [cx + r, cy + (ry ?? r)]], st.width, kit) ?? 'none';
         into.push(ry === null
           ? svgEl('circle', { cx, cy, r, ...paint(true), stroke })
-          : svgEl('ellipse', { cx, cy, rx: thin(r), ry: thin(ry), ...paint(true), stroke }));
+          : svgEl('ellipse', { cx, cy, rx: thin(r, st.pen), ry: thin(ry, st.pen), ...paint(true), stroke }));
         break;
       }
       case 'ellipse': {
         const [x, y] = point(cmd);
         const [w, h] = size(cmd);
         const stroke = penOnLine(st.pen, [[x, y], [x + w, y + h]], st.width, kit) ?? 'none';
-        into.push(svgEl('ellipse', { cx: x + w / 2, cy: y + h / 2, rx: thin(w / 2), ry: thin(h / 2), ...paint(true), stroke }));
+        into.push(svgEl('ellipse', { cx: x + w / 2, cy: y + h / 2, rx: thin(w / 2, st.pen), ry: thin(h / 2, st.pen), ...paint(true), stroke }));
         break;
       }
       case 'arc': {

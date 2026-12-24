@@ -69,3 +69,16 @@ describe('a line through very many points', () => {
   });
 });
 
+describe('a box or an ellipse with no height and no pen', () => {
+  test('draws nothing of its fill, stretched or not', () => {
+    for (const src of [
+      'fill-pen red pen off box 0x0 100x0', 'fill-pen red pen off scale 1 10000 box 0x0 100x0',
+      'fill-pen red pen off ellipse 0x0 100x0', 'fill-pen red pen off scale 1 10000 ellipse 0x0 0x100',
+      'fill-pen red pen off circle 50x50 40 0',
+    ]) {
+      const s = all(shapes(draw(src))).find(e => e.tag === 'rect' || e.tag === 'ellipse')!;
+      const sides = s.tag === 'rect' ? [s.attrs['width'], s.attrs['height']] : [s.attrs['rx'], s.attrs['ry']];
+      assert.ok(sides.includes('0'), `${src}: no side to fill (${sides})`);
+    }
+  });
+});
