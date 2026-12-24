@@ -17,8 +17,10 @@ export interface Paint {
   defs: El[];
   ids: string;
   count: number;
-  /** The filters made so far, by the shadows they cast: shapes with the same shadows share one. */
+  /** The filters made so far, by where their shadows and space come from: shapes under the same ones share one. */
   filters: Map<string, string>;
+  /** How many shadow and transform commands the block has run so far, to number them. */
+  marks: number;
   /** The canvas's own width and height, when known. */
   view: [number, number] | null;
 }
@@ -201,14 +203,14 @@ export function readShadow(d: Cell[], at: number): { shadow: Shadow | null; i: n
 
 /**
  * The filter that casts these shadows, as a paint url: made the first time a shape casts them, the same one
- * after. The shadows under the shape come first in the list, the first on top, then the shape, then the
+ * for every shape after it under the same shadow command and transform, `from`. The shadows under the shape come first in the list, the first on top, then the shape, then the
  * inset ones over it, as CSS stacks a box's shadows.
  */
-export function shadowFilter(shadows: Shadow[], m: Matrix, kit: Paint): string {
-  const region = shadowRoom(m, kit.view);
-  const key = JSON.stringify([shadows, region]);
+export function shadowFilter(shadows: Shadow[], m: Matrix, from: string, kit: Paint): string {
+  const key = `shadow ${from}`;
   const made = kit.filters.get(key);
   if (made !== undefined) return made;
+  const region = shadowRoom(m, kit.view);
   const id = `${kit.ids}-${++kit.count}`;
   const steps: El[] = [];
   const under: string[] = [];

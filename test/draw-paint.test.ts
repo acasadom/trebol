@@ -197,3 +197,25 @@ describe('draw paint: fading from off and room under transforms', () => {
     assert.deepEqual([small['x'], small['width']], ['-400', '1200']);
   });
 });
+
+describe('draw shadows: filters by where they come from', () => {
+  const moves = (from: string, to: string): boolean => {
+    const was = b(from);
+    const t = tweenTo(was, drawSvg(was, { x: 1, y: 1, view: [100, 100] }).kids, b(to), { x: 1, y: 1, view: [100, 100] });
+    return t !== null && [0.25, 0.5, 0.75].every(p => tweenAt(t, p).els !== t.toEls);
+  };
+
+  test('a drawing whose shadows change moves however their values meet or part', () => {
+    assert.ok(moves('shadow 0x4 box 0x0 9x9 shadow 0x4 box 0x0 9x9', 'shadow 0x4 box 0x0 9x9 shadow 0x8 box 0x0 9x9'));
+    assert.ok(moves('push [shadow 0x4 box 0x0 9x9] push [shadow 0x4 box 0x0 9x9]', 'push [shadow 0x4 box 0x0 9x9] push [shadow 0x9 box 0x0 9x9]'));
+    assert.ok(moves('push [translate 0x0 shadow 0x4 box 0x0 9x9] push [translate 0x0 shadow 0x4 box 0x0 9x9]',
+      'push [translate 0x0 shadow 0x4 box 0x0 9x9] push [translate 50x0 shadow 0x4 box 0x0 9x9]'));
+    // two shadows that cross: halfway they say the same
+    assert.ok(moves('shadow 0x2 box 0x0 9x9 shadow 0x6 box 0x0 9x9', 'shadow 0x6 box 0x0 9x9 shadow 0x2 box 0x0 9x9'));
+  });
+
+  test('shapes under one shadow command share its filter, push and transforms after it included', () => {
+    const r = draw('shadow 0x4 box 0x0 1x1 push [box 0x0 1x1] box 0x0 1x1');
+    assert.equal(r.kids[0]!.kids.length, 1);
+  });
+});
