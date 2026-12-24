@@ -11,7 +11,7 @@ const hook = (): Hook | undefined => (globalThis as { __trebol_asset?: Hook })._
 const mark = (what: string): string => `data-tb-asset-${what}`;
 
 /** The number of the latest request of each element and attribute. An answer is used only if its number is
- * still the latest: the address cannot tell, because A, then B, then A again has two requests for A. */
+ * still the latest: the address cannot tell, because with A, then B, then A again, B's answer may come last. */
 const latest = new WeakMap<Element, Map<string, number>>();
 let counter = 0;
 const begin = (el: Element, what: string): number => {
