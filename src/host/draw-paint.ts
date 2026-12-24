@@ -26,7 +26,9 @@ export interface Shadow {
   dy: number;
   blur: number;
   grow: number;
+  /** The color, and how much of it shows, 0 to 1: off shows none of black. */
   color: string;
+  shown: number;
   inset: boolean;
 }
 
@@ -173,21 +175,25 @@ export function readShadow(d: Cell[], at: number): { shadow: Shadow | null; i: n
   if (blur !== null) i++;
   const grow = blur === null ? null : num(d[i]);
   if (grow !== null) i++;
-  // black, a third of it showing, as a shadow on a page: the theme's shadows are drawn the same way
-  let color = seeThrough('var(--tb-c-black)', 0.3);
+  // black, a third of it showing, as a shadow on a page: the theme's shadows are drawn the same way.
+  // How much shows is its own number, as on a gradient's colors, so a shadow that changes color never
+  // blends through gray.
+  let color = 'var(--tb-c-black)';
+  let shown = 0.3;
   const c = colorAt(d, i);
   if (c !== undefined) {
     i++;
-    color = c ?? 'transparent';
+    color = c ?? color;
+    shown = c === null ? 0 : 1;
     const part = d[i];
     if (part !== undefined && part.t === K.Percent) {
-      if (c !== null) color = seeThrough(c, part.v);
+      if (c !== null) shown = Math.max(0, Math.min(1, part.v));
       i++;
     }
   }
   const inset = word(d[i]) === 'inset';
   if (inset) i++;
-  return { shadow: { dx: off.x, dy: off.y, blur: Math.max(0, Math.min(470, blur ?? 0)), grow: grow ?? 0, color, inset }, i };
+  return { shadow: { dx: off.x, dy: off.y, blur: Math.max(0, Math.min(470, blur ?? 0)), grow: grow ?? 0, color, shown: Math.round(shown * 1e4) / 1e4, inset }, i };
 }
 
 /**
@@ -217,7 +223,7 @@ export function shadowFilter(shadows: Shadow[], kit: Paint): string {
     // Red's blur is a distance; SVG's is the spread of a bell curve, about half of it
     steps.push(svgEl('feGaussianBlur', { in: `m${n}`, stdDeviation: sh.blur / 1.88, result: `b${n}` }));
     steps.push(svgEl('feOffset', { in: `b${n}`, dx: sh.dx, dy: sh.dy, result: `o${n}` }));
-    steps.push(svgEl('feFlood', { 'flood-color': sh.color, result: `c${n}` }));
+    steps.push(svgEl('feFlood', { 'flood-color': sh.color, 'flood-opacity': String(sh.shown), result: `c${n}` }));
     steps.push(svgEl('feComposite', { in: `c${n}`, in2: `o${n}`, operator: 'in', result: sh.inset ? `i${n}` : `s${n}` }));
     if (sh.inset) steps.push(svgEl('feComposite', { in: `i${n}`, in2: 'SourceAlpha', operator: 'in', result: `s${n}` }));
     (sh.inset ? over : under).unshift(`s${n}`);

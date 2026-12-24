@@ -120,7 +120,8 @@ describe('draw shadows', () => {
     assert.equal(at('feMorphology')['radius'], '1');
     assert.equal(at('feGaussianBlur')['stdDeviation'], '2.13');
     assert.deepEqual([at('feOffset')['dx'], at('feOffset')['dy']], ['2', '3']);
-    assert.equal(at('feFlood')['flood-color'], 'color-mix(in oklch, var(--tb-c-navy) 50%, transparent)');
+    assert.equal(at('feFlood')['flood-color'], 'var(--tb-c-navy)');
+    assert.equal(at('feFlood')['flood-opacity'], '0.5');
     // the shadow under, the shape over it
     assert.deepEqual(f!.kids.at(-1)!.kids.map(k => k.attrs['in']), ['s1', 'SourceGraphic']);
     assert.equal(r.kids[1]!.attrs['filter'], 'url(#tb-draw-1)');
@@ -129,7 +130,8 @@ describe('draw shadows', () => {
 
   test('with no color it is black, a third of it showing; a negative grow shrinks it', () => {
     const f = filters(draw('shadow 0x2 4 -2 box 0x0 10x10').kids)[0]!;
-    assert.equal(f.kids.find(k => k.tag === 'feFlood')!.attrs['flood-color'], 'color-mix(in oklch, var(--tb-c-black) 30%, transparent)');
+    const flood = f.kids.find(k => k.tag === 'feFlood')!.attrs;
+    assert.deepEqual([flood['flood-color'], flood['flood-opacity']], ['var(--tb-c-black)', '0.3']);
     assert.deepEqual(f.kids[0]!.attrs, { in: 'SourceAlpha', operator: 'erode', radius: '2', result: 'm1' });
   });
 
