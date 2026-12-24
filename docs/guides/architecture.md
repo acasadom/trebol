@@ -126,12 +126,15 @@ built with a bundler, `import 'trebol/browser'` does what the CDN script does: i
 `fetch`, `XMLHttpRequest` and `WebSocket` can be replaced by the host that shows the page (a desktop window whose
 server runs in the same process, say). Pictures, sounds, videos and backdrops cannot: the browser loads them by
 itself. So every address Trebol gives to an `image`, a column of images, a `photo`, a `video` or `audio` (its
-`poster` and captions too) and a `backdrop` goes first through one function, if the page defines it:
+`poster` and captions too), a `backdrop` and a picture in a drawing goes first through one function, if the page defines it:
 
 ```js
 globalThis.__trebol_asset = url => fetch(url).then(r => r.blob()).then(URL.createObjectURL);
 ```
 
-It gets the address as the app wrote it and answers the address to use, or a promise of it; the element holds the
-old address until the answer comes, and an answer for an address that has changed since is dropped. With no
+It gets the address as the app wrote it (a file's name escaped, so `%"a b#1.png"` comes as `a%20b%231.png`, a
+file and not a fragment) and answers the address to use, or a promise of it; the element holds the
+old address until the answer comes, and an answer for an address that has changed since is dropped. Each
+address is asked once: what the function answered is kept, so an element made again (a canvas drawn anew, a
+table's rows) shows it at once; a promise that fails is forgotten, and the next use asks again. With no
 function, addresses are used as they are. Links (`link`) are not assets: they are navigation.

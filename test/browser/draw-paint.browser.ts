@@ -1,8 +1,8 @@
 // What a drawing paints with beyond one color, drawn by headless Chromium in a built app: gradients across a
-// shape or between points, each canvas's own even with two on a page, shadows, and clips.
+// shape or between points, each canvas's own even with two on a page, shadows, clips and pictures.
 
 import assert from 'node:assert/strict';
-import { copyFile, mkdtemp, mkdir, rm } from 'node:fs/promises';
+import { copyFile, mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
@@ -21,6 +21,9 @@ before(async () => {
   const src = join(dir, 'src');
   await mkdir(src, { recursive: true });
   await copyFile(new URL('../fixtures/screens/draw-paint.trb', import.meta.url), join(src, 'app.trb'));
+  // a picture 40x20: black on the left half, grey on the right
+  await writeFile(join(src, 'half.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20" viewBox="0 0 40 20">'
+    + '<rect width="20" height="20" fill="#000"/><rect x="20" width="20" height="20" fill="#808080"/></svg>');
   await buildApp(src, join(dir, 'site'));
   dev = await startDev({ root: join(dir, 'site'), port: 0 });
   browser = await chromium.launch();
@@ -28,7 +31,7 @@ before(async () => {
   page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.text()); });
   page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`http://localhost:${dev.port}/`);
-  await page.locator('.tb-canvas svg').nth(9).locator('rect').last().waitFor({ state: 'attached', timeout: 5000 });
+  await page.locator('.tb-canvas > svg').nth(9).locator('rect').last().waitFor({ state: 'attached', timeout: 5000 });
 });
 
 after(async () => {
@@ -39,7 +42,7 @@ after(async () => {
 
 /** How light the pixels of a canvas are at the given points, each as a part of its width and height: 0 to 255. */
 async function light(n: number, at: Array<[number, number]>): Promise<number[]> {
-  const svg = page.locator('.tb-canvas svg').nth(n);
+  const svg = page.locator('.tb-canvas > svg').nth(n);
   const png = (await svg.screenshot({ animations: 'disabled' })).toString('base64');
   return page.evaluate(async ([png, at]) => {
     const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
@@ -92,7 +95,7 @@ test('a clip shows only what is inside it; intersect keeps what both share, xor 
 });
 
 test('the pointer finds a clipped shape only where it shows, as event/shape asks', async () => {
-  const hits = await page.locator('.tb-canvas svg').nth(8).evaluate((svg: Element) => {
+  const hits = await page.locator('.tb-canvas > svg').nth(8).evaluate((svg: Element) => {
     const r = svg.getBoundingClientRect();
     return [0.1, 0.5].map(x => document.elementsFromPoint(r.left + x * r.width, r.top + r.height / 2).some(e => e.tagName === 'rect' && svg.contains(e)));
   });
@@ -103,6 +106,39 @@ test('a clip stays where it was put when the drawing moves after it', async () =
   // the box is drawn on the right half, the clip holds the left: nothing shows
   const [l, r] = await light(9, [[0.1, 0.5], [0.9, 0.5]]);
   assert.ok(l! > 200 && r! > 200, `moved: ${l} ${r}`);
+});
+
+/** The light at the points once the canvas's picture has come: a picture loads after the page shows. */
+async function loaded(n: number, at: Array<[number, number]>, ready: (l: number[]) => boolean): Promise<number[]> {
+  let l = await light(n, at);
+  for (let k = 0; k < 40 && !ready(l); k++) {
+    await page.waitForTimeout(50);
+    l = await light(n, at);
+  }
+  return l;
+}
+
+test('a picture fills the box of its two corners', async () => {
+  const [left, right] = await loaded(11, [[0.25, 0.5], [0.75, 0.5]], ([a]) => a! < 60);
+  assert.ok(left! < 60 && right! > 100 && right! < 160, `stretched: ${left} ${right}`);
+});
+
+test('a picture at one point is its own size, and its address went through the asset hook', async () => {
+  // 40x20 at 10x10: black from 10 to 30, grey to 50, then the canvas
+  const [black, grey, none] = await loaded(12, [[0.2, 0.33], [0.4, 0.33], [0.7, 0.33]], ([a]) => a! < 60);
+  assert.ok(black! < 60 && grey! > 100 && grey! < 160 && none! > 200, `own size: ${black} ${grey} ${none}`);
+  const img = page.locator('.tb-canvas > svg').nth(12).locator('image');
+  assert.equal(await img.getAttribute('data-tb-asset-href'), 'half.svg');
+});
+
+test('crop shows only the part cut, stretched to the box', async () => {
+  const [left, right] = await loaded(13, [[0.1, 0.5], [0.9, 0.5]], ([a]) => a! < 160);
+  assert.ok(left! > 100 && left! < 160 && right! > 100 && right! < 160, `cut: ${left} ${right}`);
+});
+
+test('a percent shows that much of the picture', async () => {
+  const [left] = await loaded(14, [[0.25, 0.5]], ([a]) => a! < 200);
+  assert.ok(left! > 90 && left! < 170, `faint: ${left}`);
 });
 
 test('no errors on the page', () => {

@@ -130,6 +130,25 @@ is read as the next command. With a block, what the block sets ends with it, as 
 to a shape; Trebol has no shape sub-dialect yet, so a block right after `clip` says so. The pointer finds a
 clipped shape only where it shows.
 
+## image
+
+Draws a picture: a file, a url or a word set to one, `image %logo.png 10x10 90x70`. With two corners it is
+stretched to their box; with one it is its own size there; with none, its own size at `0x0`. Then, optional,
+`crop offset size` shows only that part of it, in its own pixels, and a percent shows that much of it.
+Shadows, clips and transforms apply to it as to a shape, and its address goes through the same asset hook as
+the `image` face's. Red's key color has no exact SVG filter and its four-corner form skews the picture, which
+Red does not draw either: both are errors that say so.
+
+The two corners may be given in any order: the picture fills the box between them, and two corners in the same
+place draw nothing. With `crop`, the part keeps its own size in pixels when there is one corner or none, and is
+stretched to the box when there are two; a size of `0x0` or less is an error, and a part outside the picture
+shows nothing. The percent goes from `0%` (not seen) to `100%`; more counts as `100%` and less than `0%` as
+`0%`. A word that is not set to a file or a url is an error that names the word. A canvas with `stretch`
+spreads the corners as it spreads any point; a picture's own size and the part `crop` cuts stay in its own
+pixels. A set-word before it names it as a shape, and the pointer finds it anywhere in its box where a clip
+lets it show. Drawn again with other corners or another percent, it moves there as a shape does; another file, or another
+part cut by `crop`, shows at once.
+
 ## push
 
 Draws a block with its own pen, fill, font and transforms, so what it changes ends with it.

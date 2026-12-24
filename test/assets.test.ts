@@ -1,5 +1,6 @@
 // A host's __trebol_asset may answer later and in any order. An answer counts only for the latest address an
-// element was given: with A, then B, then A again, the first answer for A must not win over the last request.
+// element was given: with A, then B, then A again, a late answer for B must not win over the A given last.
+// Each address is asked once per hook; what it answered is kept, and a failure is forgotten.
 
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
@@ -22,33 +23,71 @@ const manual = () => {
 };
 const tick = () => new Promise(r => setTimeout(r, 0));
 
-test('A, B, A answered out of order: the first answer for A is dropped', async () => {
+test('A, B, A: A is asked once, and B answered late does not win over the A given last', async () => {
   const pending = manual();
   const el = new Fake();
   setAsset(el as unknown as Element, 'src', 'a');
   setAsset(el as unknown as Element, 'src', 'b');
   setAsset(el as unknown as Element, 'src', 'a');
-  assert.deepEqual(pending.map(p => p.url), ['a', 'b', 'a']);
-  pending[2]!.ok('blob:a-new');
+  assert.deepEqual(pending.map(p => p.url), ['a', 'b']);
+  pending[0]!.ok('blob:a');
   await tick();
-  pending[0]!.ok('blob:a-old');
   pending[1]!.ok('blob:b');
   await tick();
-  assert.equal(el.getAttribute('src'), 'blob:a-new');
+  assert.equal(el.getAttribute('src'), 'blob:a');
   assert.equal(assetOf(el as unknown as Element, 'src'), 'a');
 });
 
-test('a failed old request does not replace the current address either', async () => {
+test('a failed request for an address no longer given does not replace the current one', async () => {
   const pending = manual();
   const el = new Fake();
   setAsset(el as unknown as Element, 'src', 'a');
   setAsset(el as unknown as Element, 'src', 'b');
   setAsset(el as unknown as Element, 'src', 'a');
-  pending[2]!.ok('blob:a-new');
+  pending[0]!.ok('blob:a');
   await tick();
+  pending[1]!.fail();
+  await tick();
+  assert.equal(el.getAttribute('src'), 'blob:a');
+});
+
+test('an element made again gets an address already answered at once, with no new request', async () => {
+  const pending = manual();
+  setAsset(new Fake() as unknown as Element, 'src', 'a');
+  pending[0]!.ok('blob:a');
+  await tick();
+  const again = new Fake();
+  setAsset(again as unknown as Element, 'src', 'a');
+  assert.equal(again.getAttribute('src'), 'blob:a');
+  assert.equal(pending.length, 1);
+});
+
+test('two elements given the same address while it is asked share the one request', async () => {
+  const pending = manual();
+  const x = new Fake();
+  const y = new Fake();
+  setAsset(x as unknown as Element, 'src', 'a');
+  setAsset(y as unknown as Element, 'src', 'a');
+  assert.equal(pending.length, 1);
+  pending[0]!.ok('blob:a');
+  await tick();
+  assert.equal(x.getAttribute('src'), 'blob:a');
+  assert.equal(y.getAttribute('src'), 'blob:a');
+});
+
+test('a request that failed is forgotten: the next element asks again', async () => {
+  const pending = manual();
+  const x = new Fake();
+  setAsset(x as unknown as Element, 'src', 'a');
   pending[0]!.fail();
   await tick();
-  assert.equal(el.getAttribute('src'), 'blob:a-new');
+  assert.equal(x.getAttribute('src'), 'a');
+  const y = new Fake();
+  setAsset(y as unknown as Element, 'src', 'a');
+  assert.equal(pending.length, 2);
+  pending[1]!.ok('blob:a');
+  await tick();
+  assert.equal(y.getAttribute('src'), 'blob:a');
 });
 
 test('the same address again makes no new request', () => {
@@ -71,21 +110,22 @@ test('attributes of one element are independent', async () => {
   assert.equal(el.getAttribute('poster'), 'blob:p');
 });
 
-test('backdrop A, B, A out of order; clearing drops an answer that is still on its way', async () => {
+test('backdrop A, B, A: B answered late does not win; clearing drops an answer that is still on its way', async () => {
   const pending = manual();
   const el = new Fake();
   const e = el as unknown as HTMLElement;
   setBackdrop(e, 'a');
   setBackdrop(e, 'b');
   setBackdrop(e, 'a');
-  pending[2]!.ok('blob:a-new');
+  assert.deepEqual(pending.map(p => p.url), ['a', 'b']);
+  pending[0]!.ok('blob:a');
   await tick();
-  pending[0]!.ok('blob:a-old');
+  pending[1]!.ok('blob:b');
   await tick();
-  assert.ok(el.style.backgroundImage.includes('a-new'), el.style.backgroundImage);
+  assert.ok(el.style.backgroundImage.includes('blob:a'), el.style.backgroundImage);
   setBackdrop(e, 'c');
   setBackdrop(e, null);
-  pending[3]!.ok('blob:c');
+  pending[2]!.ok('blob:c');
   await tick();
   assert.equal(el.style.backgroundImage, '');
 });

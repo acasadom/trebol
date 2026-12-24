@@ -14,12 +14,19 @@ import { type Mounted, host, el } from './mount.ts';
 import { columns, cellText } from './tables.ts';
 import { watchSize } from './sizes.ts';
 import { followsPointer } from './canvas-events.ts';
+import { setAsset } from './assets.ts';
 
 export const SVG_NS = 'http://www.w3.org/2000/svg';
 
+/** Sets an attribute of a drawn node; a picture's address goes through the asset hook, as the image face's. */
+function setAttr(n: Element, k: string, v: string): void {
+  if (k === 'href' && n.localName === 'image') setAsset(n, 'href', v);
+  else n.setAttribute(k, v);
+}
+
 export function svgNode(e: El): SVGElement {
   const n = document.createElementNS(SVG_NS, e.tag);
-  for (const [k, v] of Object.entries(e.attrs)) n.setAttribute(k, v);
+  for (const [k, v] of Object.entries(e.attrs)) setAttr(n, k, v);
   if (e.text !== undefined) n.textContent = e.text;
   for (const k of e.kids) n.append(svgNode(k));
   return n;
@@ -143,7 +150,7 @@ function repaint(parent: Element, was: El[], now: El[]): boolean {
     const a = was[k]!;
     const b = now[k]!;
     if (n.localName !== b.tag) return false;
-    for (const [key, v] of Object.entries(b.attrs)) if (a.attrs[key] !== v) n.setAttribute(key, v);
+    for (const [key, v] of Object.entries(b.attrs)) if (a.attrs[key] !== v) setAttr(n, key, v);
     if (b.text !== undefined && a.text !== b.text) n.textContent = b.text;
     if (b.kids.length > 0 || a.kids.length > 0) {
       if (!repaint(n, a.kids, b.kids)) return false;

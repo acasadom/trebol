@@ -12,6 +12,7 @@ import { K, I64, spell, text, type Cell, type BlockCell, type WordCell, type Str
 import { readGradient, isGradient, readShadow, shadowFilter, SHADOW_FORM, type Paint, type Shadow } from './draw-paint.ts';
 import { times, translated, rotated, scaled, IDENTITY, type Matrix } from './draw-matrix.ts';
 import { readClip, clipAttr, CLIP_FORM, type Region } from './draw-clip.ts';
+import { readImage, IMAGE_FORM } from './draw-image.ts';
 
 /** An SVG element to make: its tag, attributes, children and text. */
 export interface El {
@@ -90,6 +91,7 @@ export const DRAW_COMMANDS: Record<string, string> = {
   scale: 'scale x y',
   shadow: SHADOW_FORM,
   clip: CLIP_FORM,
+  image: IMAGE_FORM,
   push: 'push [commands]',
 };
 
@@ -385,6 +387,12 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Paint): vo
         if (st.bold) a['font-weight'] = 'bold';
         if (st.italic) a['font-style'] = 'italic';
         into.push(svgEl('text', shade(a), [], text(s as StringCell)));
+        break;
+      }
+      case 'image': {
+        const r = readImage(d, i, spread, shade);
+        i = r.i;
+        into.push(r.el);
         break;
       }
       case 'translate': case 'rotate': case 'scale': {

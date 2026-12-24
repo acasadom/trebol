@@ -211,6 +211,34 @@ The frame is a box with the window taken out of it, and the light on the glass s
 A clip keeps the place it was given when a `translate` or `rotate` comes after it, and a clip that moves in
 a drawing that changes slides from its old box to the new one.
 
+## Pictures in a drawing
+
+`image` draws a picture: a file, an address, or a word set to one. With two corners it fills their box; with
+one, it sits there at its own size; with none, at the top-left corner. Shadows, clips and transforms reach it
+as they reach any shape, and a percent after it shows that much of it:
+
+```trebol-ui
+view [
+    canvas 300x120 "A badge" [
+        pen off fill-pen linear raised surface box 0x0 300x120 12
+        shadow 0x3 6 0 black 25%
+        image %ada.svg 20x20 100x100
+        shadow off
+        image %ada.svg 254x76 288x110 30%
+        pen text font [size: 18 bold] text 120x36 "Ada Lovelace"
+        pen muted font [size: 13] text 120x64 "Analytical engines"
+    ]
+]
+```
+
+`crop` shows only a part of the picture, an offset and a size in the picture's own pixels, stretched to the
+corners if there are two: `image %icons.png 10x10 crop 32x0 32x32` draws the second 32-pixel icon of a strip.
+A picture's own size is the one its file says; an SVG with only a `viewBox` says none, so give it two corners.
+Its address goes where the `image` face's does, so a desktop app finds its pictures too.
+
+Red's other forms are errors that say why: a key color (one color made transparent) has no exact SVG filter,
+so use a picture with transparent parts; four corners would skew it, and Red does not draw that either.
+
 ## A drawing you can touch
 
 A canvas answers the pointer as a face in Red does. `on-down` runs when a button goes down on it and `on-up`
