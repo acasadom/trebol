@@ -1,0 +1,52 @@
+Trebol [title: "Pictures"]
+
+; pic.svg is 40x20: black on its left half, red on its right half; blue.svg is 40x20, all blue
+logo: %pic.svg
+many: copy []
+repeat i 1000 [append many compose [image %pic.svg (as-pair (i - 1) // 50 * 2 0) (as-pair (i - 1) // 50 * 2 + 2 100)]]
+
+view [
+    global said: text "-"
+    canvas 100x100 "stretched" [image %pic.svg 0x0 100x100]
+    canvas 100x100 "reversed" [image %pic.svg 100x100 0x0]
+    canvas 100x100 "own" [image %pic.svg 10x10]
+    canvas 100x100 "none" [image %pic.svg]
+    canvas 100x100 "equal" [image %pic.svg 50x50 50x50]
+    canvas 100x100 "crop-own" [image %pic.svg 10x10 crop 15x0 10x20]
+    canvas 100x100 "crop-none" [image %pic.svg crop 20x0 20x20]
+    canvas 100x100 "crop-box" [image %pic.svg 0x0 100x100 crop 20x0 20x20]
+    canvas 100x100 "crop-out" [image %pic.svg 0x0 100x100 crop 100x100 10x10]
+    canvas 100x100 "faint" [image %pic.svg 0x0 100x100 50%]
+    canvas 100x100 "over" [image %pic.svg 0x0 100x100 150%]
+    canvas 100x100 "under" [image %pic.svg 0x0 100x100 -20%]
+    canvas 100x100 "word" [image logo 0x0 100x100]
+    canvas 100x100 "moved" [translate 50x0 image %pic.svg 0x0 50x100]
+    canvas 100x100 "rotated" [rotate 180 50x50 image %pic.svg 0x0 100x100]
+    canvas 100x100 "scaled" [scale 2 image %pic.svg 0x0 50x50]
+    canvas 100x100 "after" [image %pic.svg 0x0 100x100 translate 50x0]
+    canvas 100x100 "clipped" [clip 0x0 50x100 image %pic.svg 0x0 100x100]
+    canvas 100x100 "push" [push [translate 50x0 image %pic.svg 0x0 50x50] image %pic.svg 0x50 50x100]
+    canvas 100x100 "shadow" [shadow 20x20 0 0 black 100% image %pic.svg 10x10 40x40]
+    canvas 100x20 stretch "wide" [image %pic.svg 0x0 50x20]
+    canvas 100x20 stretch "wide-crop" [image %pic.svg 10x0 crop 0x0 20x20]
+    canvas 100x100 "pointer" [
+        pen off fill-pen yellow back: box 0x0 100x100
+        pic: image %pic.svg 20x20 80x80
+    ] on-down [said/text: rejoin ["shape " event/shape]]
+    canvas 100x100 "pointer-own" [
+        pen off fill-pen yellow back: box 0x0 100x100
+        pic: image %pic.svg 10x10
+    ] on-down [said/text: rejoin ["shape " event/shape]]
+    canvas 100x100 "pointer-clip" [
+        pen off fill-pen yellow back: box 0x0 100x100
+        clip 0x0 50x100 [pic: image %pic.svg 0x0 100x100]
+    ] on-down [said/text: rejoin ["shape " event/shape]]
+    global m: canvas 100x100 "moving" [image %pic.svg 0x0 20x100]
+    global s: canvas 100x100 "swap" [image %pic.svg 0x0 100x100]
+    global lots: canvas 100x100 "many" []
+    canvas 100x100 "control" [pen off fill-pen black box 0x0 100x100]
+    button "Slide" [m/draw: [image %pic.svg 0x0 100x100]]
+    button "Swap" [s/draw: [image %blue.svg 0x0 100x100]]
+]
+
+lots/draw: many
