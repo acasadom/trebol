@@ -182,7 +182,7 @@ export function readShadow(d: Cell[], at: number): { shadow: Shadow | null; i: n
   // How much shows is its own number, as on a gradient's colors, so a shadow that changes color never
   // blends through gray.
   let color = 'var(--tb-c-black)';
-  let shown = 0.3;
+  let shown = 1 / 3;
   const c = colorAt(d, i);
   if (c !== undefined) {
     i++;

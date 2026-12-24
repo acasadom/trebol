@@ -131,7 +131,7 @@ describe('draw shadows', () => {
   test('with no color it is black, a third of it showing; a negative grow shrinks it', () => {
     const f = filters(draw('shadow 0x2 4 -2 box 0x0 10x10').kids)[0]!;
     const flood = f.kids.find(k => k.tag === 'feFlood')!.attrs;
-    assert.deepEqual([flood['flood-color'], flood['flood-opacity']], ['var(--tb-c-black)', '0.3']);
+    assert.deepEqual([flood['flood-color'], flood['flood-opacity']], ['var(--tb-c-black)', '0.3333']);
     assert.deepEqual(f.kids[0]!.attrs, { in: 'SourceAlpha', operator: 'erode', radius: '2', result: 'm1' });
   });
 
@@ -168,5 +168,32 @@ describe('draw shadows', () => {
     const f = tweenAt(t!, 0.5).els[0]!.kids[0]!;
     assert.equal(f.kids.find(k => k.tag === 'feOffset')!.attrs['dy'], '6');
     assert.equal(f.kids.find(k => k.tag === 'feFlood')!.attrs['flood-color'], 'color-mix(in oklch, var(--tb-c-navy) 50%, var(--tb-c-black))');
+  });
+});
+
+describe('draw paint: fading from off and room under transforms', () => {
+  test('a gradient color that was off fades in, its own color all the way, how much shows on its way', () => {
+    const was = b('fill-pen linear red off box 0x0 10x10');
+    const t = tweenTo(was, drawSvg(was).kids, b('fill-pen linear red blue box 0x0 10x10'), { x: 1, y: 1 });
+    assert.notEqual(t, null);
+    const stop = tweenAt(t!, 0.5).els[0]!.kids[0]!.kids[1]!.attrs;
+    assert.deepEqual([stop['stop-color'], stop['stop-opacity']], ['var(--tb-c-blue)', '0.5']);
+  });
+
+  test('a shadow fading out to off keeps its color', () => {
+    const was = b('shadow 0x4 0 0 red box 0x0 10x10');
+    const t = tweenTo(was, drawSvg(was).kids, b('shadow 0x4 0 0 off box 0x0 10x10'), { x: 1, y: 1 });
+    const flood = tweenAt(t!, 0.25).els[0]!.kids[0]!.kids.find(k => k.tag === 'feFlood' && k.attrs['flood-color'] !== 'black')!.attrs;
+    assert.deepEqual([flood['flood-color'], flood['flood-opacity']], ['var(--tb-c-red)', '0.75']);
+  });
+
+  test('with the canvas size known, a shadow has room across the canvas as seen from a moved or scaled space', () => {
+    const room = (src: string) => draw(src, { x: 1, y: 1, view: [100, 50] }).kids[0]!.kids[0]!.attrs;
+    const plain = room('shadow 0x2 box 0x0 10x10');
+    assert.deepEqual([plain['x'], plain['y'], plain['width'], plain['height']], ['-100', '-50', '300', '150']);
+    const moved = room('translate 300x300 shadow 0x2 box -290x-290 -250x-250');
+    assert.deepEqual([moved['x'], moved['y']], ['-400', '-350']);
+    const small = room('scale 0.25 shadow 0x2 box 0x0 240x240');
+    assert.deepEqual([small['x'], small['width']], ['-400', '1200']);
   });
 });

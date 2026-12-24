@@ -74,6 +74,9 @@ function sameKeys(a: Record<string, string>, b: Record<string, string>): boolean
 
 const COLORS = ['fill', 'stroke', 'stop-color', 'flood-color'];
 
+/** The attribute that says how much of a color shows, for those that have their own. */
+const OPACITY: Record<string, string | undefined> = { 'stop-color': 'stop-opacity', 'flood-color': 'flood-opacity' };
+
 /** A color as it blends: none is a color that shows nothing, so a shape fades in or out. */
 const blendable = (c: string): string => (c === 'none' ? 'transparent' : c);
 
@@ -91,9 +94,20 @@ export function blendColors(frame: El[], from: El[], to: El[], part: number): El
       const x = a.attrs[c];
       const y = b.attrs[c];
       if (x === undefined || y === undefined || x === y) continue;
+      // a color that shows none of itself takes the other's, so it fades in or out and never runs through it
+      const seen = OPACITY[c];
+      if (seen !== undefined && a.attrs[seen] === '0') { f.attrs[c] = y; continue; }
+      if (seen !== undefined && b.attrs[seen] === '0') { f.attrs[c] = x; continue; }
       // a gradient does not blend with a color: one takes the other's place halfway
       if (x.startsWith('url(') || y.startsWith('url(')) f.attrs[c] = part < 0.5 ? x : y;
       else f.attrs[c] = part >= 1 ? y : `color-mix(in oklch, ${blendable(y)} ${Math.round(part * 1000) / 10}%, ${blendable(x)})`;
+    }
+    // how much shows runs between too: a color that was off has no number in the block to run from
+    for (const o of Object.values(OPACITY)) {
+      const x = a.attrs[o!];
+      const y = b.attrs[o!];
+      if (x === undefined || y === undefined || x === y) continue;
+      f.attrs[o!] = part >= 1 ? y : String(Math.round((Number(x) + (Number(y) - Number(x)) * part) * 1e4) / 1e4);
     }
     blendColors(f.kids, a.kids, b.kids, part);
   }
