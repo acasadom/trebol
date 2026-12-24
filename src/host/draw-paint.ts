@@ -10,6 +10,7 @@
 
 import { K, I64, spell, type Cell, type WordCell } from '../core/index.ts';
 import { svgEl, drawColor, DrawError, DRAW_COMMANDS, type El, type Spread } from './draw.ts';
+import { inverse, type Matrix } from './draw-matrix.ts';
 
 /** What a drawing paints with beyond plain colors: the defs it makes, and how it names them. */
 export interface Paint {
@@ -18,6 +19,8 @@ export interface Paint {
   count: number;
   /** The filters made so far, by the shadows they cast: shapes with the same shadows share one. */
   filters: Map<string, string>;
+  /** The canvas's own width and height, when known. */
+  view: [number, number] | null;
 }
 
 /** A shadow a shape casts: how far it falls, how blurred, how much bigger, its color, and whether inside. */
@@ -201,8 +204,9 @@ export function readShadow(d: Cell[], at: number): { shadow: Shadow | null; i: n
  * after. The shadows under the shape come first in the list, the first on top, then the shape, then the
  * inset ones over it, as CSS stacks a box's shadows.
  */
-export function shadowFilter(shadows: Shadow[], kit: Paint): string {
-  const key = JSON.stringify(shadows);
+export function shadowFilter(shadows: Shadow[], m: Matrix, kit: Paint): string {
+  const region = shadowRoom(m, kit.view);
+  const key = JSON.stringify([shadows, region]);
   const made = kit.filters.get(key);
   if (made !== undefined) return made;
   const id = `${kit.ids}-${++kit.count}`;
@@ -229,9 +233,27 @@ export function shadowFilter(shadows: Shadow[], kit: Paint): string {
     (sh.inset ? over : under).unshift(`s${n}`);
   });
   steps.push(svgEl('feMerge', {}, [...under, 'SourceGraphic', ...over].map(r => svgEl('feMergeNode', { in: r }))));
-  // room around the canvas for what falls outside a shape, and for a line, which has no height
-  kit.defs.push(svgEl('filter', { id, filterUnits: 'userSpaceOnUse', x: '-100%', y: '-100%', width: '300%', height: '300%' }, steps));
+  kit.defs.push(svgEl('filter', { id, filterUnits: 'userSpaceOnUse', ...region }, steps));
   const url = `url(#${id})`;
   kit.filters.set(key, url);
   return url;
+}
+
+/**
+ * Where a filter may paint, in the space of the shapes it is on: the canvas and as much again on each side, for
+ * what falls outside a shape and for a line, which has no height. The canvas seen from that space, so a shape
+ * drawn small, moved or turned still casts its shadow across all of it. With no size known, the canvas's own,
+ * as parts of it, which hold while nothing is scaled or moved.
+ */
+function shadowRoom(m: Matrix, view: [number, number] | null): Record<string, string | number> {
+  if (view === null) return { x: '-100%', y: '-100%', width: '300%', height: '300%' };
+  const [w, h] = view;
+  const back = inverse(m);
+  const corners = [[-w, -h], [2 * w, -h], [2 * w, 2 * h], [-w, 2 * h]].map(([x, y]) =>
+    [back[0] * x! + back[2] * y! + back[4], back[1] * x! + back[3] * y! + back[5]] as const);
+  const xs = corners.map(c => c[0]);
+  const ys = corners.map(c => c[1]);
+  const x = Math.min(...xs);
+  const y = Math.min(...ys);
+  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
 }
