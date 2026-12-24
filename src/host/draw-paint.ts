@@ -157,9 +157,14 @@ export function readGradient(d: Cell[], at: number, spread: Spread, paint: Paint
 export function penOnLine(pen: string | null, ps: Array<[number, number]>, width: number, kit: Paint): string | null {
   const g = pen === null ? undefined : kit.boxed.get(pen);
   if (g === undefined || ps.length === 0) return pen;
-  const xs = ps.map(p => p[0]);
-  const ys = ps.map(p => p[1]);
-  let [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  // a loop, as spreading a hundred thousand points into Math.min overflows the stack
+  let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
+  for (const [x, y] of ps) {
+    if (x < x0) x0 = x;
+    if (x > x1) x1 = x;
+    if (y < y0) y0 = y;
+    if (y > y1) y1 = y;
+  }
   const flat = !(x1 > x0 && y1 > y0);
   const half = Math.max(width, 1) / 2;
   if (x1 === x0) { x0 -= half; x1 += half; }
