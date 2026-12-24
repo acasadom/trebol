@@ -1,158 +1,11 @@
 // Shadows in the draw dialect, tested from what the documentation promises (docs/ui/10-charts.md
 // "Light and shadow" and docs/_reference/21-draw.md "shadow"), on the SVG elements drawSvg returns:
 // the filter each shape is drawn through, read as the SVG filter graph a renderer follows.
+// A drawing that moves is in draw-shadow-tween-spec.test.ts.
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { load } from '../src/core/index.ts';
-import { drawSvg, type El } from '../src/host/draw.ts';
-import { tweenTo, tweenAt } from '../src/host/draw-tween.ts';
-
-type Spread = { x: number; y: number };
-const block = (src: string) => load(`[${src}]`).s.data[0]!;
-const draw = (src: string, spread: Spread = { x: 1, y: 1 }, ids = 'tb-draw') => drawSvg(block(src), spread, ids);
-
-function all(els: El[]): El[] {
-  const out: El[] = [];
-  const walk = (es: El[]): void => { for (const e of es) { out.push(e); walk(e.kids); } };
-  walk(els);
-  return out;
-}
-
-const NOT_SHAPES = ['defs', 'g', 'clipPath', 'filter', 'stop', 'linearGradient', 'radialGradient', 'mask'];
-const shapes = (els: El[]) => all(els).filter(e => !NOT_SHAPES.includes(e.tag) && !e.tag.startsWith('fe'));
-const filters = (els: El[]) => all(els).filter(e => e.tag === 'filter');
-
-function ref(v: string | undefined): string | null {
-  const m = /^url\(#([^)]+)\)$/.exec((v ?? '').trim());
-  return m ? m[1]! : null;
-}
-
-/** The ancestors of an element, outermost first. */
-function path(els: El[], target: El): El[] | null {
-  for (const e of els) {
-    if (e === target) return [];
-    const p = path(e.kids, target);
-    if (p) return [e, ...p];
-  }
-  return null;
-}
-
-/** The filter a shape is drawn through, on itself or a group around it; null when none. */
-function filterOf(els: El[], shape: El): El | null {
-  const chain = [...(path(els, shape) ?? []), shape];
-  const withF = chain.filter(e => ref(e.attrs.filter));
-  if (withF.length === 0) return null;
-  assert.equal(withF.length, 1, 'one filter per shape, not nested ones (they would compound)');
-  const id = ref(withF[0]!.attrs.filter)!;
-  const f = filters(els).find(x => x.attrs.id === id);
-  assert.ok(f, `filter #${id} is defined in the drawing`);
-  return f;
-}
-
-interface Cast {
-  dx: number; dy: number; blur: number;
-  /** + grows (dilate), - shrinks (erode), 0 neither. */
-  spread: number;
-  color: string; alpha: number;
-  inset: boolean;
-}
-
-/** A flood color as meaning: its color and how much of it shows, unwrapping a mix with transparent. */
-function flood(f: El): { color: string; alpha: number } {
-  let color = (f.attrs['flood-color'] ?? 'black').trim();
-  let alpha = f.attrs['flood-opacity'] !== undefined ? Number(f.attrs['flood-opacity']) : 1;
-  const mix = /^color-mix\(\s*in\s+[a-z]+\s*,\s*(.+?)\s+([\d.]+)%\s*,\s*transparent\s*\)$/.exec(color);
-  if (mix) { color = mix[1]!; alpha *= Number(mix[2]) / 100; }
-  return { color, alpha };
-}
-
-/**
- * Reads a filter as what it paints: SourceGraphic in the order of its feMerge, and for every other
- * merged layer, the shadow its primitives make (followed back through in/in2 as SVG does).
- */
-function readFilter(f: El): { layers: (Cast | 'shape')[] } {
-  const prims = f.kids.filter(k => k.tag.startsWith('fe'));
-  const byResult = new Map<string, El>();
-  const prevOf = new Map<El, El | null>();
-  let prev: El | null = null;
-  for (const p of prims) { prevOf.set(p, prev); if (p.attrs.result) byResult.set(p.attrs.result, p); prev = p; }
-  const input = (p: El, name: string | undefined): El | string | null => {
-    if (name === 'SourceGraphic' || name === 'SourceAlpha') return name;
-    if (name !== undefined) { const r = byResult.get(name); assert.ok(r, `filter input ${name} is a result of an earlier primitive`); return r; }
-    return prevOf.get(p) ?? 'SourceGraphic';
-  };
-  const read = (start: El): Cast => {
-    const c: Cast = { dx: 0, dy: 0, blur: 0, spread: 0, color: '', alpha: 1, inset: false };
-    const seen = new Set<El>();
-    let clippedInside = false, flooded = false;
-    const walk = (p: El | string | null): void => {
-      if (p === null || typeof p === 'string' || seen.has(p)) return;
-      seen.add(p);
-      if (p.tag === 'feOffset') { c.dx += Number(p.attrs.dx ?? 0); c.dy += Number(p.attrs.dy ?? 0); }
-      if (p.tag === 'feGaussianBlur') c.blur = Math.max(c.blur, Number((p.attrs.stdDeviation ?? '0').split(/\s+/)[0]));
-      if (p.tag === 'feDropShadow') {
-        c.dx += Number(p.attrs.dx ?? 2); c.dy += Number(p.attrs.dy ?? 2);
-        c.blur = Number(p.attrs.stdDeviation ?? 2);
-        const fl = flood(p); c.color = fl.color; c.alpha = fl.alpha; flooded = true;
-      }
-      if (p.tag === 'feMorphology') {
-        const r = Number(p.attrs.radius ?? 0);
-        c.spread += p.attrs.operator === 'dilate' ? r : -r;
-      }
-      if (p.tag === 'feFlood' && !flooded) {
-        // the flood that colors the shadow: the one with an opacity, or the first met
-        const fl = flood(p);
-        if (c.color === '' || p.attrs['flood-opacity'] !== undefined) { c.color = fl.color; c.alpha = fl.alpha; }
-      }
-      if (p.tag === 'feComposite' && p.attrs.operator === 'in' && p.attrs.in2 === 'SourceAlpha') clippedInside = true;
-      walk(input(p, p.attrs.in));
-      if (p.attrs.in2 !== undefined) walk(input(p, p.attrs.in2));
-    };
-    walk(start);
-    c.inset = clippedInside;
-    return c;
-  };
-  const merge = prims.find(p => p.tag === 'feMerge');
-  if (!merge) {
-    // one primitive chain, e.g. feDropShadow: the shadow under the shape
-    const last = prims[prims.length - 1]!;
-    return { layers: last.tag === 'feDropShadow' ? [read(last), 'shape'] : [read(last)] };
-  }
-  const layers = merge.kids.filter(k => k.tag === 'feMergeNode').map(n => {
-    if (n.attrs.in === 'SourceGraphic') return 'shape' as const;
-    const p = input(merge, n.attrs.in);
-    assert.ok(p && typeof p !== 'string', `merge node ${n.attrs.in} is a shadow`);
-    return read(p);
-  });
-  return { layers };
-}
-
-/** The shadows of a shape, as painted bottom to top, with 'shape' where the shape itself is painted. */
-function castOf(els: El[], shape: El): (Cast | 'shape')[] {
-  const f = filterOf(els, shape);
-  return f ? readFilter(f).layers : ['shape'];
-}
-const casts = (layers: (Cast | 'shape')[]) => layers.filter((l): l is Cast => l !== 'shape');
-
-function ok(src: string, spread?: Spread, ids?: string) {
-  const r = draw(src, spread, ids);
-  assert.equal(r.error, null, `${src} draws without an error: ${r.error}`);
-  return r.kids;
-}
-/** The single shadow on the first shape of a drawing. */
-function one(src: string, spread?: Spread): Cast {
-  const k = ok(src, spread);
-  const c = casts(castOf(k, shapes(k)[0]!));
-  assert.equal(c.length, 1, `${src} casts one shadow`);
-  return c[0]!;
-}
-const near = (a: number, b: number, msg: string, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${msg}: ${a} is not ${b}`);
-/** A color word as the plain fill-pen paints it, so the test learns no CSS name of its own. */
-function plainColor(word: string): string {
-  const k = ok(`fill-pen ${word} box 0x0 1x1`);
-  return shapes(k)[0]!.attrs.fill!;
-}
+import { all, castOf, casts, draw, filterOf, filters, near, ok, one, path, plainColor, ref, shapes, type Cast, type El } from './draw-shadow-helpers.ts';
 
 describe('shadow: what it casts (21-draw.md shadow)', () => {
   test('the reference example: offset 0x4, blur 8, spread 0, black 20%', () => {
@@ -434,12 +287,15 @@ describe('shadow: filters, ids, many shapes and two canvases', () => {
     near(casts(castOf(k, a!))[0]!.dy, 4, 'first'); near(casts(castOf(k, b!))[0]!.dy, 8, 'second');
   });
 
-  test('the same shadows set again share a filter', () => {
+  test('a shadow set again after shadow off casts the same as the first (how filters are shared is not promised)', () => {
     const k = ok('shadow 0x4 box 0x0 1x1 shadow off box 0x0 1x1 shadow 0x4 box 0x0 1x1 push [box 0x0 1x1]');
     const s = shapes(k);
-    assert.equal(filterOf(k, s[0]!)!.attrs.id, filterOf(k, s[2]!)!.attrs.id);
-    assert.equal(filterOf(k, s[0]!)!.attrs.id, filterOf(k, s[3]!)!.attrs.id);
-    assert.equal(filters(k).length, 1);
+    for (const i of [0, 2, 3]) {
+      const c = casts(castOf(k, s[i]!));
+      assert.equal(c.length, 1, `shape ${i} casts one shadow`);
+      near(c[0]!.dy, 4, `shape ${i} dy`);
+    }
+    assert.equal(filterOf(k, s[1]!), null, 'none after shadow off');
   });
 
   test('ids in a drawing are unique, with gradients and shadows together', () => {
@@ -497,116 +353,5 @@ describe('shadow: errors (21-draw.md shadow)', () => {
   test('shadow off then numbers is not read as a shadow', () => {
     const r = draw('shadow off 0x4 box 0x0 1x1');
     assert.ok(r.error, `shadow off takes nothing after it: ${r.error}`);
-  });
-});
-
-describe('shadow: a drawing that moves (10-charts.md "A shadow that changes ... runs from its old offset, blur and color")', () => {
-  /** The frame at a part of the way between two drawings on one canvas, or null if drawn at once. */
-  function frame(from: string, to: string, part: number) {
-    const a = block(from), b = block(to);
-    const ea = drawSvg(a, { x: 1, y: 1 }, 'cv').kids;
-    const t = tweenTo(a, ea, b, { x: 1, y: 1 }, 'cv');
-    return t ? tweenAt(t, part) : null;
-  }
-  function valid(els: El[], what: string) {
-    for (const s of shapes(els)) {
-      const id = ref(s.attrs.filter);
-      if (id) assert.ok(filters(els).some(f => f.attrs.id === id), `${what}: ${s.tag} uses filter #${id}, which is defined`);
-    }
-    const ids = all(els).map(e => e.attrs.id).filter(Boolean);
-    assert.equal(new Set(ids).size, ids.length, `${what}: ids unique`);
-  }
-  const shadowAt = (els: El[]) => casts(castOf(els, shapes(els)[0]!))[0]!;
-
-  test('a shadow that changes runs from its old offset, blur and spread to the new ones', () => {
-    const from = 'shadow 0x0 0 0 black 30% box 0x0 10x10', to = 'shadow 0x10 8 4 navy 100% box 0x0 10x10';
-    const f = frame(from, to, 0.5);
-    assert.ok(f, 'the same shape with other numbers and colors moves');
-    valid(f.els, 'halfway');
-    const c = shadowAt(f.els);
-    near(c.dy, 5, 'dy halfway', 0.01);
-    const b1 = one(to).blur;
-    assert.ok(c.blur > 0 && c.blur < b1, `blur halfway ${c.blur} is between 0 and ${b1}`);
-    assert.ok(c.spread > 0 && c.spread < 4, `spread halfway ${c.spread}`);
-  });
-
-  test('halfway from black 30% to navy 100%: the color is a blend of black and navy, how much shows is between, never through gray', () => {
-    const f = frame('shadow 0x4 0 0 black 30% box 0x0 10x10', 'shadow 0x4 0 0 navy 100% box 0x0 10x10', 0.5)!;
-    assert.ok(f);
-    const c = shadowAt(f.els);
-    assert.ok(!/transparent/.test(c.color), `the color part is not mixed with transparent: ${c.color}`);
-    assert.ok(c.color.includes(plainColor('navy')) && c.color.includes(plainColor('black')), `a blend of navy and black: ${c.color}`);
-    assert.ok(c.alpha > 0.3 && c.alpha < 1, `how much shows is between 30% and 100%: ${c.alpha}`);
-    near(c.alpha, 0.65, 'halfway', 0.02);
-  });
-
-  test('a shadow fading in from off keeps the new color and fades by how much shows (10-charts.md: a color that was off fades)', () => {
-    const f = frame('shadow 0x4 0 0 off box 0x0 10x10', 'shadow 0x4 0 0 red box 0x0 10x10', 0.5);
-    assert.ok(f, 'off to a color is the same shape');
-    valid(f.els, 'halfway');
-    const c = shadowAt(f.els);
-    assert.equal(c.color, plainColor('red'), `the color part is red, not a blend with black: ${c.color}`);
-    assert.ok(c.alpha > 0 && c.alpha < 1, `how much shows is on its way: ${c.alpha}`);
-  });
-
-  test('a shadow fading out to off keeps its color and fades', () => {
-    const f = frame('shadow 0x4 0 0 red box 0x0 10x10', 'shadow 0x4 0 0 off box 0x0 10x10', 0.5)!;
-    assert.ok(f);
-    const c = shadowAt(f.els);
-    assert.equal(c.color, plainColor('red'), `the color part stays red: ${c.color}`);
-    assert.ok(c.alpha > 0 && c.alpha < 1, `fading: ${c.alpha}`);
-  });
-
-  test('0% to 100% of other colors: the color blends, how much shows runs from 0 to 1', () => {
-    const f = frame('shadow 0x4 0 0 red 0% box 0x0 10x10', 'shadow 0x4 0 0 blue 100% box 0x0 10x10', 0.25)!;
-    const c = shadowAt(f.els);
-    assert.ok(!/transparent/.test(c.color), c.color);
-    near(c.alpha, 0.25, 'a quarter of the way', 0.02);
-  });
-
-  test('the ends of a move are the two drawings', () => {
-    const from = 'shadow 2x4 3 1 black 30% box 0x0 10x10', to = 'shadow 6x8 9 3 navy 90% box 0x0 10x10';
-    const at0 = shadowAt(frame(from, to, 0)!.els), at1 = shadowAt(frame(from, to, 1)!.els);
-    const a = one(from), b = one(to);
-    for (const k of ['dx', 'dy', 'blur', 'spread', 'alpha'] as const) {
-      near(at0[k], a[k], `start ${k}`, 0.01); near(at1[k], b[k], `end ${k}`, 0.01);
-    }
-  });
-
-  test('every frame of a move uses filters it defines', () => {
-    const from = 'shadow 0x4 box 0x0 1x1 shadow 2x2 inset circle 5x5 3', to = 'shadow 0x9 box 0x0 1x1 shadow 1x1 inset circle 5x5 3';
-    for (const p of [0, 0.1, 0.5, 0.9, 1]) {
-      const f = frame(from, to, p);
-      assert.ok(f, 'moves');
-      valid(f.els, `at ${p}`);
-    }
-  });
-
-  test('a change while it moves starts from where it is', () => {
-    const a = 'shadow 0x0 0 0 black 30% box 0x0 10x10', b = 'shadow 0x10 0 0 navy 100% box 0x0 10x10', c = 'shadow 10x0 0 0 red 50% box 0x0 10x10';
-    const mid = frame(a, b, 0.5)!;
-    const t = tweenTo(mid.block, mid.els, block(c), { x: 1, y: 1 }, 'cv');
-    assert.ok(t, 'moves on from the frame');
-    const start = tweenAt(t, 0).els;
-    valid(start, 'restart');
-    near(shadowAt(start).dy, 5, 'starts where it was', 0.01);
-    valid(tweenAt(t, 0.5).els, 'restart halfway');
-  });
-
-  test('a shadow added, removed, or turned inset: drawn at once, or every frame stays valid', () => {
-    const pairs = [
-      ['box 0x0 10x10', 'shadow 0x4 box 0x0 10x10'],
-      ['shadow 0x4 box 0x0 10x10', 'box 0x0 10x10'],
-      ['shadow 0x4 box 0x0 10x10', 'shadow 0x4 inset box 0x0 10x10'],
-      ['shadow 0x4 box 0x0 10x10', 'shadow 0x4 shadow 1x1 box 0x0 10x10'],
-      ['shadow 0x4 black box 0x0 10x10', 'shadow 0x4 black 50% box 0x0 10x10'],
-    ];
-    for (const [from, to] of pairs) {
-      ok(to!, undefined, 'cv');
-      for (const p of [0, 0.5, 1]) {
-        const f = frame(from!, to!, p);
-        if (f) valid(f.els, `${from} -> ${to} at ${p}`);
-      }
-    }
   });
 });
