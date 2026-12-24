@@ -187,8 +187,10 @@ Then, optional, how the box joins the clip in force: `replace` (the default) sta
 what both share, `union` both together, `xor` what only one of them covers and `exclude` the clip in force
 without the box. With a block after it, only the block is clipped; without one, the rest of the drawing,
 and a `push` keeps its own. The box stays where it was put when a `translate`, `rotate` or `scale` comes
-after it. Red can also clip to a shape; Trebol has no shape sub-dialect yet, so a block right after `clip`
-says so. The pointer finds a clipped shape only where it shows.
+after it, and moves with one that came before it, as a shape does. A word after the corners that is no mode
+is read as the next command. With a block, what the block sets ends with it, as in a `push`. Red can also clip
+to a shape; Trebol has no shape sub-dialect yet, so a block right after `clip` says so. The pointer finds a
+clipped shape only where it shows.
 
 (draw-push)=
 ## push
