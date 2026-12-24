@@ -68,15 +68,31 @@ export function between(a: BlockCell, b: BlockCell, part: number): BlockCell {
   return block(out);
 }
 
-/** Whether two pictures have the same elements in the same places, each with the same attributes. */
+/**
+ * Whether two pictures have the same elements in the same places, each with the same attributes. How many
+ * gradients their defs hold may differ: every picture of a move is drawn whole, its shapes pointing into its
+ * own defs, and how many a drawing needs can hang on its numbers (a flat line needs its own). Clips and
+ * shadows must be alike.
+ */
 export function sameShape(a: El[], b: El[]): boolean {
   if (a.length !== b.length) return false;
   for (let k = 0; k < a.length; k++) {
     const p = a[k]!;
     const q = b[k]!;
+    if (p.tag === 'defs' && q.tag === 'defs') {
+      if (!sameShape(p.kids.filter(e => !GRADIENTS.has(e.tag)), q.kids.filter(e => !GRADIENTS.has(e.tag)))) return false;
+      continue;
+    }
     if (p.tag !== q.tag || !sameKeys(p.attrs, q.attrs) || !sameShape(p.kids, q.kids)) return false;
   }
   return true;
+}
+
+const GRADIENTS = new Set(['linearGradient', 'radialGradient']);
+
+/** Whether two defs hold the same parts, inside too, so that each stands where the other does. */
+function sameDefs(a: El[], b: El[]): boolean {
+  return a.length === b.length && a.every((p, k) => p.tag === b[k]!.tag && sameKeys(p.attrs, b[k]!.attrs) && sameDefs(p.kids, b[k]!.kids));
 }
 
 function sameKeys(a: Record<string, string>, b: Record<string, string>): boolean {
@@ -102,6 +118,8 @@ export function blendColors(frame: El[], from: El[], to: El[], part: number): El
     const f = frame[k]!;
     const a = from[k]!;
     const b = to[k]!;
+    // defs that do not hold the same parts are other gradients: the picture's own stand, colors and all
+    if (f.tag === 'defs' && !(sameDefs(f.kids, a.kids) && sameDefs(f.kids, b.kids))) continue;
     for (const c of COLORS) {
       const x = a.attrs[c];
       const y = b.attrs[c];
@@ -110,7 +128,9 @@ export function blendColors(frame: El[], from: El[], to: El[], part: number): El
       const seen = OPACITY[c];
       if (seen !== undefined && a.attrs[seen] === '0') { f.attrs[c] = y; continue; }
       if (seen !== undefined && b.attrs[seen] === '0') { f.attrs[c] = x; continue; }
-      // a gradient does not blend with a color: one takes the other's place halfway
+      // one gradient for another: the picture's own, as its defs have it (the two may be numbered apart); a
+      // gradient does not blend with a color: one takes the other's place halfway
+      if (x.startsWith('url(') && y.startsWith('url(')) continue;
       if (x.startsWith('url(') || y.startsWith('url(')) f.attrs[c] = part < 0.5 ? x : y;
       else f.attrs[c] = part >= 1 ? y : `color-mix(in oklch, ${blendable(y)} ${Math.round(part * 1000) / 10}%, ${blendable(x)})`;
     }
