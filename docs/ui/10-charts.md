@@ -159,6 +159,32 @@ way the theme mixes its colors), and where they
 stand runs from the old place to the new. Red also has a `diamond` gradient; SVG, which draws the canvas, has
 none, so a drawing that asks for one says so.
 
+## Light and shadow
+
+`shadow` casts a shadow under every shape drawn after it: an offset, how far it falls, then a blur, how much
+bigger than the shape it is, and a color with how much of it shows. Without a color it is black, a third of it
+showing. `inset` casts it inside the shape instead, over it, as if pressed in. `shadow off` stops them; a
+`push` keeps the ones it casts to itself:
+
+```trebol-ui
+view [
+    canvas 300x120 "Two cards" [
+        pen off fill-pen raised
+        shadow 0x6 14 0 black 18%
+        box 20x20 130x100 12
+        shadow off shadow 0x2 6 0 primary 60% inset
+        box 170x20 280x100 12
+        shadow off pen text font [size: 14]
+        text 40x52 "Lifted"
+        text 190x52 "Pressed"
+    ]
+]
+```
+
+Shadows add up: a second `shadow` before `shadow off` casts both, the first on top, which makes a sharp
+shadow close to the shape and a soft one further away. A shadow that changes in a drawing that moves runs from
+its old offset, blur and color to the new ones.
+
 ## A drawing you can touch
 
 A canvas answers the pointer as a face in Red does. `on-down` runs when a button goes down on it and `on-up`

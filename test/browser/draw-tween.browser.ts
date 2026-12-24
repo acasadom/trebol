@@ -91,11 +91,19 @@ test('a change of color blends from the old to the new', async () => {
 
 test('a change while it moves starts from what shows', async () => {
   const page = await open('no-preference');
-  await page.getByRole('button', { name: 'Big' }).click();
-  await page.waitForTimeout(90);
-  const mid = Number(await dial(page).locator('circle').getAttribute('r'));
+  // in the page, frame by frame: a fixed wait from outside may land after the move ends on a busy machine
+  const mid = await page.evaluate(() => new Promise<number>(done => {
+    const button = (name: string): HTMLElement =>
+      [...document.querySelectorAll<HTMLElement>('button')].find(b => b.textContent?.trim() === name)!;
+    const r = (): number => Number(document.querySelector('.tb-canvas svg circle')?.getAttribute('r'));
+    button('Big').click();
+    const look = (): void => {
+      const now = r();
+      if (now > 12) { button('Small').click(); done(now); } else requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  }));
   assert.ok(mid > 10 && mid < 40, `r ${mid}`);
-  await page.getByRole('button', { name: 'Small' }).click();
   const seen = await radii(page, 600);
   // it turns back before it gets to 40, and does not jump back to 10: it goes down from where it was
   assert.ok(seen.every(r => r < 39.5), `radii ${seen.join(' ')} from ${mid}`);

@@ -104,6 +104,20 @@ Turns the rest of the drawing by the angle, in degrees, around the point given o
 
 Makes the rest of the drawing bigger or smaller, by x and y; with one number, by it in both.
 
+## shadow
+
+A shadow under every shape drawn after it, text too: `shadow 0x4 8 0 black 20%`. The offset is how far it
+falls; then, each optional, how much it is blurred, how much bigger than the shape it is (less than 0 makes it
+smaller), and its color, with a percent for how much of it shows; black, a third of it showing, when no color
+is given. `inset` casts it inside the shape, over it. Each `shadow` adds one to those in force, the first on
+top; `shadow off` takes them all away, and a `push` keeps its own.
+
+A blur below 0 counts as 0 and one above 470 as 470. A percent above 100% shows all of the color and one below 0
+none of it; `off` as the color casts a shadow that shows nothing. A line casts one too. The offset, blur and
+spread are in the drawing's own space: they turn, grow and move with `rotate`, `scale` and `translate`, as the
+shape does, but a canvas drawn wider than its size does not stretch them. A word after the offset that is no
+number, color or `inset` ends the shadow and is read as the next command.
+
 ## push
 
 Draws a block with its own pen, fill, font and transforms, so what it changes ends with it.

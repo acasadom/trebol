@@ -1,5 +1,5 @@
 // What a drawing paints with beyond one color, drawn by headless Chromium in a built app: gradients across a
-// shape or between points, each canvas's own even with two on a page.
+// shape or between points, each canvas's own even with two on a page, and shadows.
 
 import assert from 'node:assert/strict';
 import { copyFile, mkdtemp, mkdir, rm } from 'node:fs/promises';
@@ -28,7 +28,7 @@ before(async () => {
   page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.text()); });
   page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`http://localhost:${dev.port}/`);
-  await page.locator('.tb-canvas svg').nth(3).locator('rect').waitFor({ state: 'attached', timeout: 5000 });
+  await page.locator('.tb-canvas svg').nth(5).locator('rect').waitFor({ state: 'attached', timeout: 5000 });
 });
 
 after(async () => {
@@ -69,6 +69,14 @@ test('a gradient between points repeats past them', async () => {
   // black then white every 20 units, the band 200 long: the same at 5 and 25, the other at 15 and 35
   const [a, b, c, d] = await light(3, [[0.025, 0.5], [0.075, 0.5], [0.125, 0.5], [0.175, 0.5]]);
   assert.ok(a! < 60 && c! < 60 && b! > 200 && d! > 200, `band: ${a} ${b} ${c} ${d}`);
+});
+
+test('a shadow falls under its shape, outside it; an inset one inside it, over it', async () => {
+  // the box ends at 30 and its shadow, 20 lower, at 50
+  const [under, past, box] = await light(4, [[0.5, 0.67], [0.5, 0.92], [0.5, 0.33]]);
+  assert.ok(under! < 60 && past! > 200 && box! > 200, `lifted: under ${under}, past ${past}, box ${box}`);
+  const [edge, mid] = await light(5, [[0.5, 0.03], [0.5, 0.5]]);
+  assert.ok(edge! < 60 && mid! > 200, `pressed: edge ${edge}, middle ${mid}`);
 });
 
 test('no errors on the page', () => {

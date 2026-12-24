@@ -93,7 +93,7 @@ export function syncCanvas(m: Mounted, resized = false): void {
   // a copy: the app may change its block in place, and the next drawing is told from this one
   const given = get(m.face, 'draw');
   const draw = given.t === K.Block ? block(copyDeep(given.s, given.i).data) : given;
-  const spread: Spread = { x: w === 0 ? 1 : wide / w, y: 1 };
+  const spread: Spread = { x: w === 0 ? 1 : wide / w, y: 1, view: [wide, h] };
   const was = shows.get(m);
   // drawn again with the drawing it is moving to: the move goes on
   if (was !== undefined && was.frame !== 0 && !resized && was.to !== null && strictEqual(was.to, draw)) return;

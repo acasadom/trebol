@@ -104,3 +104,118 @@ describe('draw gradients', () => {
     assert.equal(blendColors(el('x'), el('url(#a-1)'), el('var(--tb-c-red)'), 0.6)[0]!.attrs['fill'], 'var(--tb-c-red)');
   });
 });
+
+describe('draw shadows', () => {
+  const filters = (els: El[]): El[] => els[0]?.tag === 'defs' ? els[0].kids.filter(e => e.tag === 'filter') : [];
+  const prims = (f: El): string => f.kids.map(k => k.tag).join(' ');
+
+  test('a shadow falls under every shape after it, by an offset, blurred and grown, in the color given', () => {
+    const r = draw('shadow 2x3 4 1 navy 50% box 0x0 10x10 circle 5x5 2');
+    assert.equal(r.error, null);
+    const [f] = filters(r.kids);
+    assert.equal(f!.attrs['id'], 'tb-draw-1');
+    assert.equal(prims(f!), 'feMorphology feGaussianBlur feOffset feFlood feComposite feMerge');
+    const at = (tag: string) => f!.kids.find(k => k.tag === tag)!.attrs;
+    assert.equal(at('feMorphology')['operator'], 'dilate');
+    assert.equal(at('feMorphology')['radius'], '1');
+    assert.equal(at('feGaussianBlur')['stdDeviation'], '2.13');
+    assert.deepEqual([at('feOffset')['dx'], at('feOffset')['dy']], ['2', '3']);
+    assert.equal(at('feFlood')['flood-color'], 'var(--tb-c-navy)');
+    assert.equal(at('feFlood')['flood-opacity'], '0.5');
+    // the shadow under, the shape over it
+    assert.deepEqual(f!.kids.at(-1)!.kids.map(k => k.attrs['in']), ['s1', 'SourceGraphic']);
+    assert.equal(r.kids[1]!.attrs['filter'], 'url(#tb-draw-1)');
+    assert.equal(r.kids[2]!.attrs['filter'], 'url(#tb-draw-1)');
+  });
+
+  test('with no color it is black, a third of it showing; a negative grow shrinks it', () => {
+    const f = filters(draw('shadow 0x2 4 -2 box 0x0 10x10').kids)[0]!;
+    const flood = f.kids.find(k => k.tag === 'feFlood')!.attrs;
+    assert.deepEqual([flood['flood-color'], flood['flood-opacity']], ['var(--tb-c-black)', '0.3333']);
+    assert.deepEqual(f.kids[0]!.attrs, { in: 'SourceAlpha', operator: 'erode', radius: '2', result: 'm1' });
+  });
+
+  test('shadows add up, the first on top; shadow off takes them away; push keeps its own', () => {
+    const r = draw('shadow 0x1 shadow 0x8 8 box 0x0 1x1 push [shadow off box 0x0 1x1] box 0x0 1x1 shadow off text 0x0 "a"');
+    const fs = filters(r.kids);
+    assert.equal(fs.length, 1);
+    assert.deepEqual(fs[0]!.kids.at(-1)!.kids.map(k => k.attrs['in']), ['s2', 's1', 'SourceGraphic']);
+    assert.equal(r.kids[1]!.attrs['filter'], 'url(#tb-draw-1)');
+    assert.equal(r.kids[2]!.kids[0]!.attrs['filter'], undefined);
+    assert.equal(r.kids[3]!.attrs['filter'], 'url(#tb-draw-1)');
+    assert.equal(r.kids[4]!.attrs['filter'], undefined);
+  });
+
+  test('an inset shadow falls inside the shape, over it', () => {
+    const f = filters(draw('shadow 0x2 3 primary inset box 0x0 10x10').kids)[0]!;
+    assert.equal(prims(f), 'feFlood feComposite feMorphology feGaussianBlur feOffset feFlood feComposite feComposite feMerge');
+    assert.deepEqual(f.kids.at(-1)!.kids.map(k => k.attrs['in']), ['SourceGraphic', 's1']);
+  });
+
+  test('a shadow and a gradient each get their own id', () => {
+    const r = draw('fill-pen linear red blue shadow 1x1 box 0x0 1x1');
+    assert.deepEqual(r.kids[0]!.kids.map(k => `${k.tag}#${k.attrs['id']}`), ['linearGradient#tb-draw-1', 'filter#tb-draw-2']);
+  });
+
+  test('what is wrong says how to write it', () => {
+    assert.match(draw('shadow box 0x0 1x1').error ?? '', /shadow is written shadow offset \[blur\] \[spread\] \[color \[percent\]\] \[inset\], or shadow off/);
+  });
+
+  test('a shadow that changes moves: its offset and blur between, its color blended', () => {
+    const was = b('shadow 0x2 4 black box 0x0 10x10');
+    const t = tweenTo(was, drawSvg(was).kids, b('shadow 0x10 20 navy box 0x0 10x10'), { x: 1, y: 1 });
+    assert.notEqual(t, null);
+    const f = tweenAt(t!, 0.5).els[0]!.kids[0]!;
+    assert.equal(f.kids.find(k => k.tag === 'feOffset')!.attrs['dy'], '6');
+    assert.equal(f.kids.find(k => k.tag === 'feFlood')!.attrs['flood-color'], 'color-mix(in oklch, var(--tb-c-navy) 50%, var(--tb-c-black))');
+  });
+});
+
+describe('draw paint: fading from off and room under transforms', () => {
+  test('a gradient color that was off fades in, its own color all the way, how much shows on its way', () => {
+    const was = b('fill-pen linear red off box 0x0 10x10');
+    const t = tweenTo(was, drawSvg(was).kids, b('fill-pen linear red blue box 0x0 10x10'), { x: 1, y: 1 });
+    assert.notEqual(t, null);
+    const stop = tweenAt(t!, 0.5).els[0]!.kids[0]!.kids[1]!.attrs;
+    assert.deepEqual([stop['stop-color'], stop['stop-opacity']], ['var(--tb-c-blue)', '0.5']);
+  });
+
+  test('a shadow fading out to off keeps its color', () => {
+    const was = b('shadow 0x4 0 0 red box 0x0 10x10');
+    const t = tweenTo(was, drawSvg(was).kids, b('shadow 0x4 0 0 off box 0x0 10x10'), { x: 1, y: 1 });
+    const flood = tweenAt(t!, 0.25).els[0]!.kids[0]!.kids.find(k => k.tag === 'feFlood' && k.attrs['flood-color'] !== 'black')!.attrs;
+    assert.deepEqual([flood['flood-color'], flood['flood-opacity']], ['var(--tb-c-red)', '0.75']);
+  });
+
+  test('with the canvas size known, a shadow has room across the canvas as seen from a moved or scaled space', () => {
+    const room = (src: string) => draw(src, { x: 1, y: 1, view: [100, 50] }).kids[0]!.kids[0]!.attrs;
+    const plain = room('shadow 0x2 box 0x0 10x10');
+    assert.deepEqual([plain['x'], plain['y'], plain['width'], plain['height']], ['-100', '-50', '300', '150']);
+    const moved = room('translate 300x300 shadow 0x2 box -290x-290 -250x-250');
+    assert.deepEqual([moved['x'], moved['y']], ['-400', '-350']);
+    const small = room('scale 0.25 shadow 0x2 box 0x0 240x240');
+    assert.deepEqual([small['x'], small['width']], ['-400', '1200']);
+  });
+});
+
+describe('draw shadows: filters by where they come from', () => {
+  const moves = (from: string, to: string): boolean => {
+    const was = b(from);
+    const t = tweenTo(was, drawSvg(was, { x: 1, y: 1, view: [100, 100] }).kids, b(to), { x: 1, y: 1, view: [100, 100] });
+    return t !== null && [0.25, 0.5, 0.75].every(p => tweenAt(t, p).els !== t.toEls);
+  };
+
+  test('a drawing whose shadows change moves however their values meet or part', () => {
+    assert.ok(moves('shadow 0x4 box 0x0 9x9 shadow 0x4 box 0x0 9x9', 'shadow 0x4 box 0x0 9x9 shadow 0x8 box 0x0 9x9'));
+    assert.ok(moves('push [shadow 0x4 box 0x0 9x9] push [shadow 0x4 box 0x0 9x9]', 'push [shadow 0x4 box 0x0 9x9] push [shadow 0x9 box 0x0 9x9]'));
+    assert.ok(moves('push [translate 0x0 shadow 0x4 box 0x0 9x9] push [translate 0x0 shadow 0x4 box 0x0 9x9]',
+      'push [translate 0x0 shadow 0x4 box 0x0 9x9] push [translate 50x0 shadow 0x4 box 0x0 9x9]'));
+    // two shadows that cross: halfway they say the same
+    assert.ok(moves('shadow 0x2 box 0x0 9x9 shadow 0x6 box 0x0 9x9', 'shadow 0x6 box 0x0 9x9 shadow 0x2 box 0x0 9x9'));
+  });
+
+  test('shapes under one shadow command share its filter, push and transforms after it included', () => {
+    const r = draw('shadow 0x4 box 0x0 1x1 push [box 0x0 1x1] box 0x0 1x1');
+    assert.equal(r.kids[0]!.kids.length, 1);
+  });
+});

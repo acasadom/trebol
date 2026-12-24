@@ -5,4 +5,6 @@ view [
     canvas 200x60 "Again" [pen off fill-pen linear white black box 0x0 200x60]
     canvas 100x100 "Glow" [pen off fill-pen radial white black circle 50x50 50]
     canvas 200x20 "Band" [pen off fill-pen linear black 0.5 white 0.5 0x0 20x0 repeat box 0x0 200x20]
+    canvas 100x60 "Lifted" [pen off fill-pen white shadow 0x20 0 0 black box 20x10 80x30]
+    canvas 100x60 "Pressed" [pen off fill-pen white shadow 0x0 0 8 black inset box 0x0 100x60]
 ]

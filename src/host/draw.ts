@@ -9,7 +9,8 @@
 // so the tests run it in Node; the browser host turns the tree into nodes.
 
 import { K, I64, spell, text, type Cell, type BlockCell, type WordCell, type StringCell } from '../core/index.ts';
-import { readGradient, isGradient, type Paint } from './draw-paint.ts';
+import { readGradient, isGradient, readShadow, shadowFilter, SHADOW_FORM, type Paint, type Shadow } from './draw-paint.ts';
+import { times, translated, rotated, scaled, IDENTITY, type Matrix } from './draw-matrix.ts';
 
 /** An SVG element to make: its tag, attributes, children and text. */
 export interface El {
@@ -80,6 +81,7 @@ export const DRAW_COMMANDS: Record<string, string> = {
   translate: 'translate offset',
   rotate: 'rotate angle [center]',
   scale: 'scale x y',
+  shadow: SHADOW_FORM,
   push: 'push [commands]',
 };
 
@@ -92,9 +94,19 @@ interface State {
   size: number;
   bold: boolean;
   italic: boolean;
+  shadows: Shadow[];
+  /** Where the space shapes are drawn in sits on the canvas. */
+  m: Matrix;
+  /**
+   * Which shadow command, and which transform, the shadows in force and the space come from, numbered in the
+   * order the block runs them: shapes that share both share a filter. Numbers, not values, so two drawings of
+   * the same shape make the same filters whatever their shadows say, and one moves into the other.
+   */
+  cast: number;
+  space: number;
 }
 
-const START: State = { pen: 'var(--tb-text)', fill: null, width: 1, cap: 'butt', join: 'miter', size: 15, bold: false, italic: false };
+const START: State = { pen: 'var(--tb-text)', fill: null, width: 1, cap: 'butt', join: 'miter', size: 15, bold: false, italic: false, shadows: [], m: IDENTITY, cast: 0, space: 0 };
 
 /** A color word as CSS; null for off, undefined when it is no color. */
 export function drawColor(w: string): string | null | undefined {
@@ -116,7 +128,12 @@ export class DrawError extends Error {}
  * How far a stretched drawing spreads its points: x and y times the canvas's own space. Only where things are
  * spreads; sizes (radii, widths of lines, text) stay what they say.
  */
-export interface Spread { x: number; y: number }
+export interface Spread {
+  x: number;
+  y: number;
+  /** The canvas's own width and height, when known: how far a shadow may fall from a shape drawn small. */
+  view?: [number, number];
+}
 
 /**
  * The SVG elements of a draw block, and what was wrong with it, if anything. Drawing stops at the first error.
@@ -125,7 +142,7 @@ export interface Spread { x: number; y: number }
 export function drawSvg(block: Cell, spread: Spread = { x: 1, y: 1 }, ids = 'tb-draw'): { kids: El[]; error: string | null } {
   const out: El[] = [];
   if (block.t !== K.Block) return { kids: out, error: block.t === K.None ? null : 'draw takes a block' };
-  const paint: Paint = { defs: [], ids, count: 0 };
+  const paint: Paint = { defs: [], ids, count: 0, filters: new Map(), view: spread.view ?? null, marks: 0 };
   let error: string | null = null;
   try {
     run(block as BlockCell, { ...START }, out, spread, paint);
@@ -185,7 +202,12 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Paint): vo
     if (ps.length < least) fail(cmd);
     return ps;
   };
-  const paint = (closed: boolean): Record<string, string | number> => ({
+  // the shadows in force, on what a shape is drawn with
+  const shade = (a: Record<string, string | number>): Record<string, string | number> => {
+    if (st.shadows.length > 0) a['filter'] = shadowFilter(st.shadows, st.m, `${st.cast} ${st.space}`, kit);
+    return a;
+  };
+  const paint = (closed: boolean): Record<string, string | number> => shade({
     fill: closed && st.fill !== null ? st.fill : 'none',
     stroke: st.pen ?? 'none',
     'stroke-width': st.width,
@@ -233,6 +255,13 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Paint): vo
         if (part !== undefined && part.t === K.Percent) i++;
         if (cmd === 'pen') st.pen = shown;
         else st.fill = shown;
+        break;
+      }
+      case 'shadow': {
+        const r = readShadow(d, i);
+        i = r.i;
+        st.shadows = r.shadow === null ? [] : [...st.shadows, r.shadow];
+        st.cast = ++kit.marks;
         break;
       }
       case 'line-width': st.width = Math.max(0, number(cmd)); break;
@@ -328,7 +357,7 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Paint): vo
         };
         if (st.bold) a['font-weight'] = 'bold';
         if (st.italic) a['font-style'] = 'italic';
-        into.push(svgEl('text', a, [], text(s as StringCell)));
+        into.push(svgEl('text', shade(a), [], text(s as StringCell)));
         break;
       }
       case 'translate': case 'rotate': case 'scale': {
@@ -336,14 +365,20 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Paint): vo
         if (cmd === 'translate') {
           const [x, y] = point(cmd);
           t = `translate(${round(x)} ${round(y)})`;
+          st.m = times(st.m, translated(x, y));
+          st.space = ++kit.marks;
         } else if (cmd === 'rotate') {
           const a = number(cmd);
           const c = optPoint();
           t = c === null ? `rotate(${round(a)})` : `rotate(${round(a)} ${round(c[0])} ${round(c[1])})`;
+          st.m = times(st.m, rotated(a, c));
+          st.space = ++kit.marks;
         } else {
           const x = number(cmd);
           const y = optNumber() ?? x;
           t = `scale(${round(x)} ${round(y)})`;
+          st.m = times(st.m, scaled(x, y));
+          st.space = ++kit.marks;
         }
         // the rest of this block is drawn inside the transform
         const g = svgEl('g', { transform: t });
