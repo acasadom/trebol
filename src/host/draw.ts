@@ -28,8 +28,12 @@ export const svgEl = (tag: string, attrs: Record<string, string | number> = {}, 
 };
 
 const round = (n: number): string => String(Math.round(n * 100) / 100);
-/** A factor to 7 significant digits: a scale of 0.001 stays one, never 0. */
-const fine = (n: number): string => String(Number(n.toPrecision(7)));
+/** A factor as near as 7 significant digits or 2 decimals get: a scale of 0.001 stays one, never 0. */
+const fine = (n: number): string => {
+  // seven significant digits keep a tiny number, two decimals a huge one: whichever is nearer
+  const a = Number(n.toPrecision(7)), b = Math.round(n * 100) / 100;
+  return String(Math.abs(a - n) <= Math.abs(b - n) ? a : b);
+};
 
 /** Theme roles a drawing may use as colors. */
 export const DRAW_ROLES = ['primary', 'accent', 'danger', 'success', 'warning', 'muted', 'text', 'border', 'border-strong', 'surface', 'raised', 'bg'] as const;

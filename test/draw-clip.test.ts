@@ -82,11 +82,20 @@ describe('draw clip', () => {
   test('what clip cannot take is told', () => {
     assert.match(draw('clip [circle 5x5 5]').error!, /clip takes two corners of a box/);
     assert.match(draw('clip 0x0').error!, /clip is written clip top-left bottom-right/);
+    // one corner, then a block: a corner is missing, not a shape to clip to
+    const one = draw('clip 10x10 [box 0x0 5x5]').error!;
+    assert.match(one, /clip is written clip top-left bottom-right/);
+    assert.doesNotMatch(one, /no shapes to clip to/);
   });
 
   test('a moving clip tweens: the box between where it was and where it goes', () => {
     const t = tweenTo(b('pen off fill-pen black clip 0x0 10x10 box 0x0 40x40'), drawSvg(b('pen off fill-pen black clip 0x0 10x10 box 0x0 40x40')).kids, b('pen off fill-pen black clip 10x0 20x10 box 0x0 40x40'), { x: 1, y: 1 }, 'tb-draw');
     assert.ok(t !== null);
     region(tweenAt(t, 0.5).els, inBox([5, 0], [15, 10]), { to: [40, 40] });
+  });
+
+  test('a clip put down far from where the shape is drawn keeps its box to the unit', () => {
+    region('pen off fill-pen black clip 0x0 50x100 exclude translate 1000000000x0 box -1000000000x0 -999999900x100',
+      p => !inBox([0, 0], [50, 100])(p));
   });
 });

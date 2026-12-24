@@ -39,7 +39,7 @@ export function readClip(d: Cell[], at: number, spread: Spread, held: Region | n
   const point = (): [number, number] => {
     const c = d[i];
     if (c === undefined || c.t !== K.Pair) {
-      if (c !== undefined && c.t === K.Block) {
+      if (i === at && c !== undefined && c.t === K.Block) {
         throw new DrawError(`draw: clip takes two corners of a box: there are no shapes to clip to yet; clip is written ${CLIP_FORM}`);
       }
       throw new DrawError(`draw: clip is written ${CLIP_FORM}`);
@@ -139,8 +139,12 @@ function shapes(r: Region, out: boolean, back: Matrix, space: string, kit: Paint
   }
 }
 
-/** A number as SVG takes it, to 7 significant digits: a box drawn under a tiny or huge scale keeps its size. */
-const fine = (n: number): string => String(Number(n.toPrecision(7)));
+/** A number as SVG takes it, as near as 7 significant digits or 2 decimals get: a box keeps its size and place however far or small. */
+const fine = (n: number): string => {
+  // seven significant digits keep a tiny number, two decimals a huge one: whichever is nearer
+  const a = Number(n.toPrecision(7)), b = Math.round(n * 100) / 100;
+  return String(Math.abs(a - n) <= Math.abs(b - n) ? a : b);
+};
 
 /** The box x0,y0 x1,y1 as a closed path, its corners taken through t. */
 function ring(t: Matrix, [x0, y0, x1, y1]: [number, number, number, number]): string {
