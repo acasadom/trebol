@@ -28,6 +28,8 @@ export const svgEl = (tag: string, attrs: Record<string, string | number> = {}, 
 };
 
 const round = (n: number): string => String(Math.round(n * 100) / 100);
+/** A factor to 7 significant digits: a scale of 0.001 stays one, never 0. */
+const fine = (n: number): string => String(Number(n.toPrecision(7)));
 
 /** Theme roles a drawing may use as colors. */
 export const DRAW_ROLES = ['primary', 'accent', 'danger', 'success', 'warning', 'muted', 'text', 'border', 'border-strong', 'surface', 'raised', 'bg'] as const;
@@ -210,7 +212,7 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Paint): vo
   const shade = (a: Record<string, string | number>): Record<string, string | number> => {
     if (st.shadows.length > 0) a['filter'] = shadowFilter(st.shadows, st.m, `${st.cast} ${st.space}`, kit);
     if (st.clip !== null) {
-      const [k, v] = clipAttr(st.clip, st.m, kit);
+      const [k, v] = clipAttr(st.clip, st.m, st.space, kit);
       a[k] = v;
     }
     return a;
@@ -273,7 +275,7 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Paint): vo
         break;
       }
       case 'clip': {
-        const r = readClip(d, i, spread, st.clip, st.m);
+        const r = readClip(d, i, spread, st.clip, st.m, ++kit.marks);
         i = r.i;
         if (r.block === null) {
           st.clip = r.region;
@@ -397,7 +399,7 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Paint): vo
         } else {
           const x = number(cmd);
           const y = optNumber() ?? x;
-          t = `scale(${round(x)} ${round(y)})`;
+          t = `scale(${fine(x)} ${fine(y)})`;
           st.m = times(st.m, scaled(x, y));
           st.space = ++kit.marks;
         }
