@@ -85,4 +85,15 @@ describe('draw image', () => {
     const other = tweenTo(from, drawSvg(from).kids, b('image %b.png 0x0 10x10'), { x: 1, y: 1 });
     assert.equal(other === null ? 'b.png' : tweenAt(other, 0.1).els[0]!.attrs['href'], 'b.png');
   });
+
+  test('another part of a strip shows at once while the corners move', () => {
+    const from = b('image %icons.png 10x10 crop 0x0 32x32');
+    const to = b('image %icons.png 20x10 crop 32x0 64x32');
+    const t = tweenTo(from, drawSvg(from).kids, to, { x: 1, y: 1 });
+    assert.notEqual(t, null);
+    const mid = tweenAt(t!, 0.5).els[0]!;
+    assert.equal(mid.attrs['viewBox'], '32 0 64 32');
+    assert.equal(mid.attrs['width'], '64');
+    assert.equal(mid.attrs['x'], '15');
+  });
 });

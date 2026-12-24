@@ -5,7 +5,7 @@
 // This module knows nothing of the DOM or of time: it gives the picture at a
 // part of the way, and the browser host draws it at each frame.
 
-import { K, I64, block, decimal, pair, percent, type Cell, type BlockCell } from '../core/index.ts';
+import { K, I64, block, decimal, pair, percent, spell, type Cell, type BlockCell, type WordCell } from '../core/index.ts';
 import { drawSvg, type El, type Spread } from './draw.ts';
 
 const isNumber = (c: Cell): boolean => c.t === K.Integer || c.t === K.Decimal;
@@ -32,14 +32,26 @@ export function alike(a: Cell, b: Cell): boolean {
   return true;
 }
 
-/** The draw block part of the way from a to b, two alike blocks: numbers, pairs and percents between, the rest b's. */
+const isCrop = (c: Cell): boolean => c.t === K.Word && spell((c as WordCell).sym).toLowerCase() === 'crop';
+
+/**
+ * The draw block part of the way from a to b, two alike blocks: numbers, pairs and percents between, the rest b's.
+ * The part of a picture `crop` cuts is b's at once, as another file is: a strip of icons never slides from one to the next.
+ */
 export function between(a: BlockCell, b: BlockCell, part: number): BlockCell {
   const out: Cell[] = [];
   const n = b.s.data.length - b.i;
+  let cut = 0;
   for (let k = 0; k < n; k++) {
     const p = a.s.data[a.i + k]!;
     const q = b.s.data[b.i + k]!;
-    if (isNumber(p) && isNumber(q)) {
+    if (cut > 0) {
+      cut--;
+      out.push(q);
+    } else if (isCrop(q)) {
+      cut = 2;
+      out.push(q);
+    } else if (isNumber(p) && isNumber(q)) {
       const from = toNumber(p);
       const to = toNumber(q);
       out.push(from === to ? q : decimal(from + (to - from) * part));

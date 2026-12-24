@@ -211,8 +211,8 @@ shows nothing. The percent goes from `0%` (not seen) to `100%`; more counts as `
 `0%`. A word that is not set to a file or a url is an error that names the word. A canvas with `stretch`
 spreads the corners as it spreads any point; a picture's own size and the part `crop` cuts stay in its own
 pixels. A set-word before it names it as a shape, and the pointer finds it anywhere in its box where a clip
-lets it show. Drawn again with other corners or another percent, it moves there as a shape does; another file
-shows at once.
+lets it show. Drawn again with other corners or another percent, it moves there as a shape does; another file, or another
+part cut by `crop`, shows at once.
 
 (draw-push)=
 ## push
