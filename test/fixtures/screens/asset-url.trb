@@ -7,4 +7,7 @@ view [
         backdrop %pics/back.svg
         text "Over a backdrop"
     ]
+    pad: canvas 100x40 stretch "Pad" [image %pics/one.svg 0x0 40x40]
+    button "Other" [pad/draw: [box 0x0 5x5 image %pics/one.svg 0x0 40x40]]
+    button "Swap" [pad/draw: [box 0x0 5x5 image %pics/two.svg 0x0 40x40]]
 ]

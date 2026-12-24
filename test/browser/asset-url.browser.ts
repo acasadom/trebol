@@ -78,6 +78,27 @@ test('every address of an image, video, poster and backdrop goes through the hoo
   await page.close();
 });
 
+/** The href of the picture drawn in the canvas, read many times while the canvas is drawn again. */
+const drawn = (page: Page) => page.evaluate(() => document.querySelector('.tb-canvas svg image')?.getAttribute('href') ?? null);
+
+test('a picture in a drawing gets what the hook gave at once when the drawing is made again, with no second ask', async () => {
+  const page = await open(true);
+  await page.waitForFunction(() => document.querySelector('.tb-canvas svg image')?.getAttribute('href')?.startsWith('data:'));
+  const seen: (string | null)[] = [];
+  // a new width draws a stretched canvas anew; a drawing of another shape too
+  await page.setViewportSize({ width: 700, height: 600 });
+  for (let k = 0; k < 5; k++) { seen.push(await drawn(page)); await page.waitForTimeout(10); }
+  await page.getByRole('button', { name: 'Other' }).click();
+  for (let k = 0; k < 5; k++) { seen.push(await drawn(page)); await page.waitForTimeout(10); }
+  assert.ok(seen.every(h => h?.endsWith('#pics/one.svg')), JSON.stringify(seen));
+  const h = await held(page);
+  assert.equal(h.asked.filter(u => u === 'pics/one.svg').length, 1, JSON.stringify(h.asked));
+  // another file in a drawing of the same shape goes through the hook too
+  await page.getByRole('button', { name: 'Swap' }).click();
+  await page.waitForFunction(() => document.querySelector('.tb-canvas svg image')?.getAttribute('href')?.endsWith('#pics/two.svg'));
+  await page.close();
+});
+
 test('without a hook the address is used as it is', async () => {
   const page = await open(false);
   const h = await held(page);
