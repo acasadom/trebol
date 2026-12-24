@@ -193,7 +193,8 @@ and a `push` keeps its own. The box stays where it was put when a `translate`, `
 after it, and moves with one that came before it, as a shape does. A word after the corners that is no mode
 is read as the next command. With a block, what the block sets ends with it, as in a `push`. Red can also clip
 to a shape; Trebol has no shape sub-dialect yet, so a block right after `clip` says so. The pointer finds a
-clipped shape only where it shows.
+clipped shape only where it shows. Chromium cannot clip shapes scaled down below about `scale 0.00002`:
+part of the canvas past the clip shows them wrong, and under `scale 0.000001` they show unclipped.
 
 (draw-image)=
 ## image
