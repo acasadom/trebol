@@ -112,6 +112,12 @@ smaller), and its color, with a percent for how much of it shows; black, a third
 is given. `inset` casts it inside the shape, over it. Each `shadow` adds one to those in force, the first on
 top; `shadow off` takes them all away, and a `push` keeps its own.
 
+A blur below 0 counts as 0 and one above 470 as 470. A percent above 100% shows all of the color and one below 0
+none of it; `off` as the color casts a shadow that shows nothing. A line casts one too. The offset, blur and
+spread are in the drawing's own space: they turn, grow and move with `rotate`, `scale` and `translate`, as the
+shape does, but a canvas drawn wider than its size does not stretch them. A word after the offset that is no
+number, color or `inset` ends the shadow and is read as the next command.
+
 ## push
 
 Draws a block with its own pen, fill, font and transforms, so what it changes ends with it.
