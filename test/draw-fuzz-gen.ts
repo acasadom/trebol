@@ -1,6 +1,7 @@
 // Random draw blocks for the draw fuzz (test/draw-fuzz.test.ts). A block is written from two random streams:
 // one picks its commands and the kind of every value (its shape), the other the values. Two blocks of one shape
-// stream and two value streams are alike, so one moves into the other.
+// stream and two value streams are alike, so one moves into the other. An image is never a word set to a file:
+// a word in a loaded block is set to nothing (test/draw-image-spec.test.ts draws those).
 
 import { DRAW_COLORS, DRAW_ROLES } from '../src/host/draw.ts';
 
@@ -33,6 +34,7 @@ export class Writer {
   private num(min = -Infinity): string {
     const r = this.v();
     let n: number;
+    if (r < 0.02) return this.pickV(min >= 0 ? ['1e15', '1e19', '1e309'] : ['1e15', '1e19', '-1e300', '1e309', '-1e309']);
     if (r < 0.08) n = 0;
     else if (r < 0.12) n = this.pickV([1e-7, 0.004, 0.006, 1e6, 1e12, 123456.789]);
     else if (r < 0.6) n = Math.round(this.v() * 200 - 50);
@@ -51,7 +53,7 @@ export class Writer {
   }
 
   private color(): string {
-    return this.v() < 0.05 ? 'off' : this.pickV(COLORS);
+    return this.v() < 0.05 ? this.pickV(['off', 'none', 'transparent']) : this.pickV(COLORS);
   }
 
   private str(): string {
@@ -63,9 +65,9 @@ export class Writer {
     const parts = [kind];
     const stops = 2 + this.int(3);
     for (let k = 0; k < stops; k++) {
-      // a color word, never off: a gradient's stops are colors
-      parts.push(this.pickV(COLORS));
-      if (this.chance(0.3)) parts.push(String(Math.round(this.v() * 100) / 100));
+      parts.push(this.v() < 0.05 ? 'off' : this.pickV(COLORS));
+      if (this.chance(0.2)) parts.push(this.percent());
+      if (this.chance(0.3)) parts.push(this.v() < 0.1 ? this.num() : String(Math.round(this.v() * 100) / 100));
     }
     if (this.chance(0.5)) {
       parts.push(this.pair());
@@ -91,7 +93,7 @@ export class Writer {
       case 4: return `line-width ${this.num()}`;
       case 5: return `line-cap ${this.pickS(['flat', 'square', 'round'])}`;
       case 6: return `line-join ${this.pickS(['miter', 'round', 'bevel'])}`;
-      case 7: return `font [${this.chance(0.5) ? `size: ${this.num()} ` : ''}${this.chance(0.3) ? 'bold ' : ''}${this.chance(0.3) ? 'italic' : ''}]`;
+      case 7: return `font [${this.chance(0.5) ? `size: ${this.num()} ` : ''}${this.chance(0.3) ? 'bold ' : ''}${this.chance(0.3) ? 'italic ' : ''}${this.chance(0.15) ? 'plain' : ''}]`;
       case 8: return `line ${this.points(2, this.chance(0.05) ? 40 : 4)}`;
       case 9: return `box ${this.pair()} ${this.pair()}${this.chance(0.3) ? ' ' + this.num() : ''}`;
       case 10: return `triangle ${this.points(3, 3)}`;
@@ -143,7 +145,7 @@ export class Writer {
   block(depth = 0): string {
     const n = this.int(depth === 0 ? 10 : 5) + (depth === 0 ? 1 : 0);
     const out: string[] = [];
-    for (let k = 0; k < n; k++) out.push((this.chance(0.1) ? 'part: ' : '') + this.command(depth));
+    for (let k = 0; k < n; k++) out.push((this.chance(0.1) ? this.pickS(['sun: ', 'Bar-2: ', 'x: ', 'text: ']) : '') + this.command(depth));
     return out.join(' ');
   }
 }

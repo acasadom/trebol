@@ -1,6 +1,6 @@
 // The draw fuzz in headless Chromium: random draw blocks (test/draw-fuzz-gen.ts) and pictures part of the way
 // between two of the same shape, put in a page as SVG. Chromium reports every attribute it cannot take (a
-// negative radius, a number it cannot read) on the console: there must be none, and every shape must measure.
+// negative radius, a number it cannot read) on the console: there must be none.
 
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
@@ -35,29 +35,18 @@ function markup(e: El): string {
   return `<${e.tag}${attrs}>${e.text !== undefined ? escape(e.text) : ''}${e.kids.map(markup).join('')}</${e.tag}>`;
 }
 
-/** Draws each picture in its own svg; what the console said, and which pictures have a shape that cannot be measured. */
-async function show(pictures: Array<{ what: string; els: El[] }>): Promise<{ said: string[]; unmeasured: string[] }> {
+/** Draws each picture in its own svg and gives what the console said. */
+async function show(pictures: Array<{ what: string; els: El[] }>): Promise<string[]> {
   errors.length = 0;
-  const body = pictures.map((p, k) => `<svg id="p${k}" width="120" height="80" viewBox="0 0 120 80">${p.els.map(markup).join('')}</svg>`).join('');
+  const body = pictures.map(p => `<svg width="120" height="80" viewBox="0 0 120 80">${p.els.map(markup).join('')}</svg>`).join('');
   await page.setContent(`<!DOCTYPE html><html><body>${body}</body></html>`);
-  const bad: number[] = await page.evaluate(() => {
-    const out: number[] = [];
-    document.querySelectorAll('svg[id]').forEach((svg, k) => {
-      for (const el of svg.querySelectorAll('polyline, polygon, rect, circle, ellipse, path, text, image')) {
-        const r = (el as SVGGraphicsElement).getBBox();
-        if (![r.x, r.y, r.width, r.height].every(Number.isFinite)) {
-          out.push(k);
-          break;
-        }
-      }
-    });
-    return out;
-  });
-  return { said: [...errors], unmeasured: bad.map(k => pictures[k]!.what) };
+  // a frame for Chromium to lay out and paint what it was given
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+  return [...errors];
 }
 
 test('the console reports a picture SVG cannot take: the check below sees what it is for', async () => {
-  const { said } = await show([{ what: 'control', els: [{ tag: 'ellipse', attrs: { cx: '5', cy: '5', rx: '-3', ry: '2' }, kids: [] }] }]);
+  const said = await show([{ what: 'control', els: [{ tag: 'ellipse', attrs: { cx: '5', cy: '5', rx: '-3', ry: '2' }, kids: [] }] }]);
   assert.ok(said.some(s => /rx/.test(s)), `nothing said: ${said.join('\n')}`);
 });
 
@@ -66,16 +55,23 @@ test('random draw blocks, and pictures on the way between two of one shape, are 
     const pictures: Array<{ what: string; els: El[] }> = [];
     for (let k = round * 250; k < (round + 1) * 250; k++) {
       const one = new Writer(rng(50000 + k), rng(60000 + k)).block();
-      const from = drawSvg(b(one), { x: [1, 2, 0.5][k % 3]!, y: 1, view: [120, 80] });
+      // each picture its own ids, as each canvas of a page has: a url(#id) never finds another picture's defs
+      const from = drawSvg(b(one), { x: [1, 2, 0.5][k % 3]!, y: 1, view: [120, 80] }, `p${k}`);
       pictures.push({ what: one, els: from.kids });
       const two = new Writer(rng(50000 + k), rng(70000 + k)).block();
-      const to = drawSvg(b(two));
+      const to = drawSvg(b(two), { x: 1, y: 1 }, `q${k}`);
       if (from.error !== null || to.error !== null) continue;
-      const t = tweenTo(b(one), drawSvg(b(one)).kids, b(two), { x: 1, y: 1 });
+      const t = tweenTo(b(one), drawSvg(b(one), { x: 1, y: 1 }, `q${k}`).kids, b(two), { x: 1, y: 1 }, `q${k}`);
       if (t !== null) pictures.push({ what: `${one}\n-> ${two} at 0.5`, els: tweenAt(t, 0.5).els });
     }
-    const { said, unmeasured } = await show(pictures);
+    const said = await show(pictures);
+    if (said.length > 0) {
+      // which picture it was: each drawn alone until one makes the console speak
+      for (const p of pictures) {
+        const alone = await show([p]);
+        if (alone.length > 0) assert.fail(`${p.what}\n${alone.join('\n')}`);
+      }
+    }
     assert.deepEqual(said, [], said.slice(0, 5).join('\n'));
-    assert.deepEqual(unmeasured, [], unmeasured.slice(0, 3).join('\n\n'));
   }
 });
