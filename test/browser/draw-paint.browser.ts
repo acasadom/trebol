@@ -141,6 +141,24 @@ test('a percent shows that much of the picture', async () => {
   assert.ok(left! > 90 && left! < 170, `faint: ${left}`);
 });
 
+test('two clips put under different moves share what both cover', async () => {
+  // both boxes cover 0 to 60 of the canvas: what is past 40 shows too
+  const [a, b, c] = await light(15, [[0.1, 0.5], [0.5, 0.5], [0.8, 0.5]]);
+  assert.ok(a! < 60 && b! < 60 && c! > 200, `both moved: ${a} ${b} ${c}`);
+});
+
+test('a gradient with no points paints a straight line, flat or upright', async () => {
+  const [flat] = await light(16, [[0.5, 0.5]]);
+  const [up] = await light(17, [[0.5, 0.5]]);
+  assert.ok(flat! < 60 && up! < 60, `lines: ${flat} ${up}`);
+});
+
+test('a box with no height is drawn as a line, with a gradient or a color', async () => {
+  const [grad] = await light(18, [[0.5, 0.5]]);
+  const [plain] = await light(19, [[0.5, 0.5]]);
+  assert.ok(grad! < 60 && plain! < 60, `flat boxes: ${grad} ${plain}`);
+});
+
 test('no errors on the page', () => {
   assert.deepEqual(errors, []);
 });

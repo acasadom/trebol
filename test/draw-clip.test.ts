@@ -12,6 +12,11 @@ const b = (src: string): BlockCell => load(`[${src}]`).s.data[0] as BlockCell;
 const draw = (src: string, spread?: Spread) => drawSvg(b(src), spread);
 
 describe('draw clip', () => {
+  test('all but a box covers the whole canvas even when the shapes are drawn very small', () => {
+    // a canvas corner far away is farther still in the shapes' space: what is outside the box still shows
+    region('pen off fill-pen black clip 0x0 10x10 exclude scale 0.000001 box 0x0 40000000x40000000', p => !inBox([0, 0], [10, 10])(p), { to: [40, 40] });
+  });
+
   test('a clip keeps the shapes after it inside its box, in the canvas\'s space, spread when stretched', () => {
     const src = 'pen off fill-pen black clip 10x10 30x20 box 0x0 40x40';
     // stretched twice as wide: the box 10x10 30x20 sits at 20..60 across

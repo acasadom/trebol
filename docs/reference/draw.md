@@ -37,7 +37,8 @@ filled. As with `pen`, `fill-pen primary 14%` lets what is under the shape show 
 A gradient runs from color to color: `fill-pen linear primary accent`, `fill-pen radial white sky`. Each color
 may take a percent, how much of it shows, then a number from 0 to 1, where it stands; the colors with none
 spread evenly between the ones that have one. With no points, a linear gradient runs across the shape from
-left to right and a radial one from its middle to its edge. Points place it in the canvas instead: `linear ...
+left to right and a radial one from its middle to its edge; a shape whose box has no height or no width, as
+a straight flat or upright line has, takes it across its length and the line's thickness. Points place it in the canvas instead: `linear ...
 start end`, `radial ... center radius [focal]`, spread with the rest when the canvas is stretched (the radius,
 a size, stays as written and may not be below 0), and moved, turned and scaled like the shapes after them.
 A number below 0 or above 1 counts as 0 or 1, and one smaller than an earlier one stands where that one does,
@@ -86,7 +87,8 @@ A line through two points or more.
 
 Written `box top-left bottom-right [corner-radius]`.
 
-A rectangle from its top-left corner to its bottom-right one, with round corners of the given radius.
+A rectangle from its top-left corner to its bottom-right one, with round corners of the given radius. A box
+with no height or no width is still drawn by its pen, as a line; with `pen off` it draws nothing.
 
 (draw-triangle)=
 ## triangle
@@ -114,7 +116,8 @@ A circle by its center and radius; with a second radius, an ellipse.
 
 Written `ellipse top-left size`.
 
-An ellipse inside the box of the given top-left corner and size.
+An ellipse inside the box of the given top-left corner and size. One with no height or no width is still drawn
+by its pen, as a line; with `pen off` it draws nothing.
 
 (draw-arc)=
 ## arc
@@ -190,7 +193,8 @@ and a `push` keeps its own. The box stays where it was put when a `translate`, `
 after it, and moves with one that came before it, as a shape does. A word after the corners that is no mode
 is read as the next command. With a block, what the block sets ends with it, as in a `push`. Red can also clip
 to a shape; Trebol has no shape sub-dialect yet, so a block right after `clip` says so. The pointer finds a
-clipped shape only where it shows.
+clipped shape only where it shows. Chromium cannot clip shapes scaled down below about `scale 0.00002`:
+part of the canvas past the clip shows them wrong, and under `scale 0.000001` they show unclipped.
 
 (draw-image)=
 ## image

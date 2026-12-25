@@ -9,7 +9,8 @@
 // so the tests run it in Node; the browser host turns the tree into nodes.
 
 import { K, I64, spell, text, type Cell, type BlockCell, type WordCell, type StringCell } from '../core/index.ts';
-import { readGradient, isGradient, readShadow, shadowFilter, SHADOW_FORM, type Paint, type Shadow } from './draw-paint.ts';
+import { arcExtent, curveExtent } from './draw-extent.ts';
+import { readGradient, isGradient, penOnLine, readShadow, shadowFilter, SHADOW_FORM, type Paint, type Shadow } from './draw-paint.ts';
 import { times, translated, rotated, scaled, IDENTITY, type Matrix } from './draw-matrix.ts';
 import { readClip, clipAttr, CLIP_FORM, type Region } from './draw-clip.ts';
 import { readImage, IMAGE_FORM } from './draw-image.ts';
@@ -35,6 +36,13 @@ const fine = (n: number): string => {
   const a = Number(n.toPrecision(7)), b = Math.round(n * 100) / 100;
   return String(Math.abs(a - n) <= Math.abs(b - n) ? a : b);
 };
+
+/**
+ * A side of a box or a radius of an ellipse, never quite 0 once rounded to the 2 decimals a picture shows: SVG
+ * paints nothing of a rect or an ellipse with no width or no height, where its pen still draws a line, as Red
+ * draws it. With no pen there is no line, and nothing of it is drawn.
+ */
+const thin = (n: number, pen: string | null): number => (pen !== null && Math.round(n * 100) === 0 ? 0.01 : n);
 
 /** Theme roles a drawing may use as colors. */
 export const DRAW_ROLES = ['primary', 'accent', 'danger', 'success', 'warning', 'muted', 'text', 'border', 'border-strong', 'surface', 'raised', 'bg'] as const;
@@ -154,7 +162,7 @@ export interface Spread {
 export function drawSvg(block: Cell, spread: Spread = { x: 1, y: 1 }, ids = 'tb-draw'): { kids: El[]; error: string | null } {
   const out: El[] = [];
   if (block.t !== K.Block) return { kids: out, error: block.t === K.None ? null : 'draw takes a block' };
-  const paint: Paint = { defs: [], ids, count: 0, filters: new Map(), view: spread.view ?? null, marks: 0 };
+  const paint: Paint = { defs: [], ids, count: 0, filters: new Map(), view: spread.view ?? null, marks: 0, boxed: new Map() };
   let error: string | null = null;
   try {
     run(block as BlockCell, { ...START }, out, spread, paint);
@@ -324,20 +332,29 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Paint): vo
         }
         break;
       }
-      case 'line': into.push(svgEl('polyline', { points: pts(points(cmd, 2)), ...paint(false) })); break;
+      case 'line': {
+        const ps = points(cmd, 2);
+        into.push(svgEl('polyline', { points: pts(ps), ...paint(false), stroke: penOnLine(st.pen, ps, st.width, kit) ?? 'none' }));
+        break;
+      }
       case 'triangle': {
         const ps = points(cmd, 3);
         if (ps.length !== 3) fail(cmd);
-        into.push(svgEl('polygon', { points: pts(ps), ...paint(true) }));
+        into.push(svgEl('polygon', { points: pts(ps), ...paint(true), stroke: penOnLine(st.pen, ps, st.width, kit) ?? 'none' }));
         break;
       }
-      case 'polygon': into.push(svgEl('polygon', { points: pts(points(cmd, 3)), ...paint(true) })); break;
+      case 'polygon': {
+        const ps = points(cmd, 3);
+        into.push(svgEl('polygon', { points: pts(ps), ...paint(true), stroke: penOnLine(st.pen, ps, st.width, kit) ?? 'none' }));
+        break;
+      }
       case 'box': {
         const [x1, y1] = point(cmd);
         const [x2, y2] = point(cmd);
         const r = optNumber();
         const a: Record<string, string | number> = {
-          x: Math.min(x1, x2), y: Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1), ...paint(true),
+          x: Math.min(x1, x2), y: Math.min(y1, y2), width: thin(Math.abs(x2 - x1), st.pen), height: thin(Math.abs(y2 - y1), st.pen), ...paint(true),
+          stroke: penOnLine(st.pen, [[x1, y1], [x2, y2]], st.width, kit) ?? 'none',
         };
         if (r !== null) a['rx'] = r;
         into.push(svgEl('rect', a));
@@ -347,15 +364,17 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Paint): vo
         const [cx, cy] = point(cmd);
         const r = number(cmd);
         const ry = optNumber();
+        const stroke = penOnLine(st.pen, [[cx - r, cy - (ry ?? r)], [cx + r, cy + (ry ?? r)]], st.width, kit) ?? 'none';
         into.push(ry === null
-          ? svgEl('circle', { cx, cy, r, ...paint(true) })
-          : svgEl('ellipse', { cx, cy, rx: r, ry, ...paint(true) }));
+          ? svgEl('circle', { cx, cy, r, ...paint(true), stroke })
+          : svgEl('ellipse', { cx, cy, rx: thin(r, st.pen), ry: thin(ry, st.pen), ...paint(true), stroke }));
         break;
       }
       case 'ellipse': {
         const [x, y] = point(cmd);
         const [w, h] = size(cmd);
-        into.push(svgEl('ellipse', { cx: x + w / 2, cy: y + h / 2, rx: w / 2, ry: h / 2, ...paint(true) }));
+        const stroke = penOnLine(st.pen, [[x, y], [x + w, y + h]], st.width, kit) ?? 'none';
+        into.push(svgEl('ellipse', { cx: x + w / 2, cy: y + h / 2, rx: thin(w / 2, st.pen), ry: thin(h / 2, st.pen), ...paint(true), stroke }));
         break;
       }
       case 'arc': {
@@ -365,7 +384,8 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Paint): vo
         const sweep = number(cmd);
         const closed = word(d[i]) === 'closed';
         if (closed) i++;
-        into.push(svgEl('path', { d: arcPath(cx, cy, rx, ry, begin, sweep, closed), ...paint(closed) }));
+        const stroke = penOnLine(st.pen, arcExtent(cx, cy, rx, ry, begin, sweep, closed), st.width, kit) ?? 'none';
+        into.push(svgEl('path', { d: arcPath(cx, cy, rx, ry, begin, sweep, closed), ...paint(closed), stroke }));
         break;
       }
       case 'curve': {
@@ -373,7 +393,7 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Paint): vo
         if (ps.length > 4) fail(cmd);
         const [p0, ...rest] = ps;
         const path = `M${round(p0![0])},${round(p0![1])} ${rest.length === 2 ? 'Q' : 'C'}${pts(rest)}`;
-        into.push(svgEl('path', { d: path, ...paint(false) }));
+        into.push(svgEl('path', { d: path, ...paint(false), stroke: penOnLine(st.pen, curveExtent(ps), st.width, kit) ?? 'none' }));
         break;
       }
       case 'text': {

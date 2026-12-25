@@ -61,10 +61,34 @@ describe('draw gradients', () => {
 
   test('a gradient pen draws lines and text; each gradient has its own id, from the one the canvas gives', () => {
     const r = draw('pen linear red blue line 0x0 10x0 fill-pen radial red blue text 0x0 "a" pen linear blue red text 0x0 "b"', undefined, 'c3');
-    assert.deepEqual(r.kids[0]!.kids.map(g => g.attrs['id']), ['c3-1', 'c3-2', 'c3-3']);
-    assert.equal(r.kids[1]!.attrs['stroke'], 'url(#c3-1)');
+    // the flat line gets its own copy (c3-2): a gradient across a box with no height paints nothing
+    assert.deepEqual(r.kids[0]!.kids.map(g => g.attrs['id']), ['c3-1', 'c3-2', 'c3-3', 'c3-4']);
+    assert.equal(r.kids[1]!.attrs['stroke'], 'url(#c3-2)');
     assert.equal(r.kids[2]!.attrs['fill'], 'url(#c3-1)');
-    assert.equal(r.kids[3]!.attrs['fill'], 'url(#c3-3)');
+    assert.equal(r.kids[3]!.attrs['fill'], 'url(#c3-4)');
+  });
+
+  test('a straight flat or upright line gets the gradient across its own box, as thick as the line', () => {
+    const flat = draw('pen linear red blue line-width 4 line 0x10 10x10 line 0x10 10x10').kids;
+    const copy = flat[0]!.kids[1]!;
+    assert.equal(copy.tag, 'linearGradient');
+    assert.deepEqual([copy.attrs['gradientUnits'], copy.attrs['x1'], copy.attrs['x2'], copy.attrs['y1'], copy.attrs['y2']], ['userSpaceOnUse', '0', '10', '8', '8']);
+    assert.equal(copy.kids.length, 2);
+    // the same line again shares the copy
+    assert.equal(flat[2]!.attrs['stroke'], flat[1]!.attrs['stroke']);
+    const up = draw('pen radial red blue line 5x0 5x20').kids[0]!.kids[1]!;
+    assert.deepEqual([up.attrs['cx'], up.attrs['cy'], up.attrs['r']], ['5', '10', '10']);
+    // a sloped line or a curve with a box: a copy across the box the browser measures, the same attributes
+    const sloped = draw('pen linear red blue line 0x0 10x10 curve 0x0 5x9 10x0');
+    const across = sloped.kids[0]!.kids[1]!;
+    assert.deepEqual([across.attrs['gradientUnits'], across.attrs['x1'], across.attrs['x2'], across.attrs['y1'], across.attrs['y2']], ['objectBoundingBox', '0', '1', '0', '0']);
+    assert.deepEqual(Object.keys(across.attrs), Object.keys(copy.attrs));
+    assert.equal(sloped.kids[2]!.attrs['stroke'], sloped.kids[1]!.attrs['stroke']);
+    const round = draw('pen radial red blue line 0x0 10x10').kids[0]!.kids[1]!;
+    assert.deepEqual([round.attrs['cx'], round.attrs['cy'], round.attrs['r']], ['0.5', '0.5', '0.5']);
+    // a gradient between points: as given
+    assert.equal(draw('pen linear red blue 0x0 10x0 line 0x0 10x0').kids[1]!.attrs['stroke'], 'url(#tb-draw-1)');
+    assert.equal(draw('pen linear red blue curve 0x0 5x0 10x0').kids[1]!.attrs['stroke'], 'url(#tb-draw-2)');
   });
 
   test('text after a gradient is the command when a point and a string follow it, else a color', () => {
@@ -96,6 +120,21 @@ describe('draw gradients', () => {
     const stops = tweenAt(t!, 0.5).els[0]!.kids[0]!.kids;
     assert.equal(stops[1]!.attrs['offset'], '0.4');
     assert.equal(stops[0]!.attrs['stop-color'], 'color-mix(in oklch, var(--tb-c-green) 50%, var(--tb-c-red))');
+  });
+
+  test('a gradient line that turns from flat to sloped moves, as any line does', () => {
+    const was = b('pen linear red blue line 0x10 10x10');
+    const t = tweenTo(was, drawSvg(was).kids, b('pen linear red blue line 0x0 10x10'), { x: 1, y: 1 });
+    assert.notEqual(t, null);
+    const box = b('pen linear red blue box 0x10 10x10');
+    assert.notEqual(tweenTo(box, drawSvg(box).kids, b('pen linear red blue box 0x0 10x10'), { x: 1, y: 1 }), null);
+  });
+
+  test('a box or an ellipse with no height or no width still has a pen line to draw', () => {
+    const r = draw('box 0x10 100x10 ellipse 0x0 0x20 circle 5x5 4 0').kids;
+    assert.deepEqual([r[0]!.attrs['width'], r[0]!.attrs['height']], ['100', '0.01']);
+    assert.deepEqual([r[1]!.attrs['rx'], r[1]!.attrs['ry']], ['0.01', '10']);
+    assert.equal(r[2]!.attrs['ry'], '0.01');
   });
 
   test('a fill that turns from a gradient to a color swaps halfway, since the two do not blend', () => {

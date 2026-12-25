@@ -68,16 +68,27 @@ export function between(a: BlockCell, b: BlockCell, part: number): BlockCell {
   return block(out);
 }
 
-/** Whether two pictures have the same elements in the same places, each with the same attributes. */
+/**
+ * Whether two pictures have the same elements in the same places, each with the same attributes. How many
+ * gradients their defs hold may differ: every picture of a move is drawn whole, its shapes pointing into its
+ * own defs, and how many a drawing needs can hang on its numbers (a flat line needs its own). Clips and
+ * shadows must be alike.
+ */
 export function sameShape(a: El[], b: El[]): boolean {
   if (a.length !== b.length) return false;
   for (let k = 0; k < a.length; k++) {
     const p = a[k]!;
     const q = b[k]!;
+    if (p.tag === 'defs' && q.tag === 'defs') {
+      if (!sameShape(p.kids.filter(e => !GRADIENTS.has(e.tag)), q.kids.filter(e => !GRADIENTS.has(e.tag)))) return false;
+      continue;
+    }
     if (p.tag !== q.tag || !sameKeys(p.attrs, q.attrs) || !sameShape(p.kids, q.kids)) return false;
   }
   return true;
 }
+
+const GRADIENTS = new Set(['linearGradient', 'radialGradient']);
 
 function sameKeys(a: Record<string, string>, b: Record<string, string>): boolean {
   const ka = Object.keys(a);
@@ -92,38 +103,105 @@ const OPACITY: Record<string, string | undefined> = { 'stop-color': 'stop-opacit
 /** A color as it blends: none is a color that shows nothing, so a shape fades in or out. */
 const blendable = (c: string): string => (c === 'none' ? 'transparent' : c);
 
+/** Every gradient of a picture by its id, wherever it stands. */
+function gradients(els: El[], into = new Map<string, El>()): Map<string, El> {
+  for (const e of els) {
+    if (GRADIENTS.has(e.tag) && e.attrs['id'] !== undefined) into.set(e.attrs['id'], e);
+    gradients(e.kids, into);
+  }
+  return into;
+}
+
+const urlId = (v: string): string | null => /^url\(#([^)]+)\)$/.exec(v)?.[1] ?? null;
+
+/** The three pictures of a move, the one part of the way and those it runs between, with their gradients. */
+interface Blend {
+  frame: Map<string, El>;
+  from: Map<string, El>;
+  to: Map<string, El>;
+  /** The picture's defs, where a gradient of the old picture goes while it still shows. */
+  defs: El | undefined;
+  part: number;
+}
+
 /**
  * Gives the colors of a picture part of the way from the picture `from` (what shows when
  * the move starts) to `to`: a fill or stroke that changed is the two blended, as much of
- * the new as the part says; one that was or becomes none fades. The picture given is changed and given back.
+ * the new as the part says; one that was or becomes none fades. The colors of a gradient blend
+ * too, the gradient of each shape with the gradients of the same shape in the two pictures, as how
+ * many gradients a picture holds may hang on its numbers (a flat line needs its own). The picture
+ * given is changed and given back.
  */
 export function blendColors(frame: El[], from: El[], to: El[], part: number): El[] {
+  const at = { frame: gradients(frame), from: gradients(from), to: gradients(to), defs: frame.find(e => e.tag === 'defs'), part };
+  walk(frame, from, to, at);
+  return frame;
+}
+
+function walk(frame: El[], from: El[], to: El[], at: Blend): void {
   for (let k = 0; k < frame.length; k++) {
     const f = frame[k]!;
     const a = from[k]!;
     const b = to[k]!;
-    for (const c of COLORS) {
-      const x = a.attrs[c];
-      const y = b.attrs[c];
-      if (x === undefined || y === undefined || x === y) continue;
-      // a color that shows none of itself takes the other's, so it fades in or out and never runs through it
-      const seen = OPACITY[c];
-      if (seen !== undefined && a.attrs[seen] === '0') { f.attrs[c] = y; continue; }
-      if (seen !== undefined && b.attrs[seen] === '0') { f.attrs[c] = x; continue; }
-      // a gradient does not blend with a color: one takes the other's place halfway
-      if (x.startsWith('url(') || y.startsWith('url(')) f.attrs[c] = part < 0.5 ? x : y;
-      else f.attrs[c] = part >= 1 ? y : `color-mix(in oklch, ${blendable(y)} ${Math.round(part * 1000) / 10}%, ${blendable(x)})`;
+    if (f.tag === 'defs') {
+      // gradients blend through the shapes that use them; the rest stand where they do in all three
+      const rest = (d: El): El[] => d.kids.filter(e => !GRADIENTS.has(e.tag));
+      walk(rest(f), rest(a), rest(b), at);
+      continue;
     }
-    // how much shows runs between too: a color that was off has no number in the block to run from
-    for (const o of Object.values(OPACITY)) {
-      const x = a.attrs[o!];
-      const y = b.attrs[o!];
-      if (x === undefined || y === undefined || x === y) continue;
-      f.attrs[o!] = part >= 1 ? y : String(Math.round((Number(x) + (Number(y) - Number(x)) * part) * 1e4) / 1e4);
-    }
-    blendColors(f.kids, a.kids, b.kids, part);
+    colors(f, a, b, at);
+    walk(f.kids, a.kids, b.kids, at);
   }
-  return frame;
+}
+
+function colors(f: El, a: El, b: El, at: Blend): void {
+  const part = at.part;
+  for (const c of COLORS) {
+    const x = a.attrs[c];
+    const y = b.attrs[c];
+    if (x === undefined || y === undefined) continue;
+    const gx = urlId(x), gy = urlId(y);
+    // one gradient for another: the picture's own, as its defs have it (the two may be numbered apart), its
+    // colors blended stop by stop
+    if (gx !== null && gy !== null) { stops(at.frame.get(urlId(f.attrs[c] ?? '') ?? ''), at.from.get(gx), at.to.get(gy), at); continue; }
+    if (x === y) continue;
+    // a color that shows none of itself takes the other's, so it fades in or out and never runs through it
+    const seen = OPACITY[c];
+    if (seen !== undefined && a.attrs[seen] === '0') { f.attrs[c] = y; continue; }
+    if (seen !== undefined && b.attrs[seen] === '0') { f.attrs[c] = x; continue; }
+    // a gradient does not blend with a color: one takes the other's place halfway, the old gradient lent to the
+    // picture, which is drawn from the new block and holds only the new one's
+    if (gx !== null) { f.attrs[c] = part < 0.5 ? lend(gx, x, at) : y; continue; }
+    if (gy !== null) { if (part < 0.5) f.attrs[c] = x; continue; }
+    f.attrs[c] = part >= 1 ? y : `color-mix(in oklch, ${blendable(y)} ${Math.round(part * 1000) / 10}%, ${blendable(x)})`;
+  }
+  // how much shows runs between too: a color that was off has no number in the block to run from
+  for (const o of Object.values(OPACITY)) {
+    const x = a.attrs[o!];
+    const y = b.attrs[o!];
+    if (x === undefined || y === undefined || x === y) continue;
+    f.attrs[o!] = part >= 1 ? y : String(Math.round((Number(x) + (Number(y) - Number(x)) * part) * 1e4) / 1e4);
+  }
+}
+
+/** The colors of a gradient of the picture, blended from those of the old one to those of the new. */
+function stops(g: El | undefined, x: El | undefined, y: El | undefined, at: Blend): void {
+  if (g === undefined || x === undefined || y === undefined) return;
+  if (g.kids.length !== x.kids.length || g.kids.length !== y.kids.length) return;
+  g.kids.forEach((s, k) => colors(s, x.kids[k]!, y.kids[k]!, at));
+}
+
+/** A url in the picture for the old picture's gradient `id`: a copy of it put in the picture's defs. */
+function lend(id: string, url: string, at: Blend): string {
+  const g = at.from.get(id);
+  if (g === undefined || at.defs === undefined) return url;
+  const mine = `${id}-was`;
+  if (!at.frame.has(mine)) {
+    const copy = { ...g, attrs: { ...g.attrs, id: mine }, kids: g.kids.map(s => ({ ...s, attrs: { ...s.attrs } })) };
+    at.defs.kids.push(copy);
+    at.frame.set(mine, copy);
+  }
+  return `url(#${mine})`;
 }
 
 /** A drawing moving from one picture to another of the same shape. */
