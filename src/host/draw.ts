@@ -381,8 +381,9 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Paint): vo
       case 'arc': {
         const [cx, cy] = point(cmd);
         const [rx, ry] = size(cmd).map(n => Math.max(0, n)) as [number, number];
-        const begin = number(cmd);
-        const sweep = number(cmd);
+        // an angle less its whole turns, and at most one turn of sweep: the same arc, its numbers small enough to draw
+        const begin = number(cmd) % 360;
+        const sweep = Math.max(-360, Math.min(360, number(cmd)));
         const closed = word(d[i]) === 'closed';
         if (closed) i++;
         const stroke = penOnLine(st.pen, arcExtent(cx, cy, rx, ry, begin, sweep, closed), st.width, kit) ?? 'none';

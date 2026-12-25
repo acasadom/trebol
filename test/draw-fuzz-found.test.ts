@@ -54,3 +54,16 @@ describe('a radius or a size below 0', () => {
     assert.equal(at[2]!.attrs['font-size'], '0');
   });
 });
+
+describe('an arc that starts or sweeps far past a turn', () => {
+  test('starts where the same angle less whole turns starts, and draws as long', () => {
+    assert.equal(shape('arc 0x0 10x10 1e18 90').attrs['d'], shape(`arc 0x0 10x10 ${1e18 % 360} 90`).attrs['d']);
+    assert.equal(shape('arc 0x0 10x10 -1e25 10').attrs['d'], shape(`arc 0x0 10x10 ${-1e25 % 360} 10`).attrs['d']);
+    assert.equal(shape('arc 0x0 10x10 1e30 0').attrs['d'], shape(`arc 0x0 10x10 ${1e30 % 360} 0`).attrs['d']);
+  });
+
+  test('a sweep of many turns is a whole turn, and a gradient pen spans the whole ellipse', () => {
+    assert.equal(shape('arc 0x0 10x10 0 1e15').attrs['d'], shape('arc 0x0 10x10 0 360').attrs['d']);
+    assert.deepEqual(drawSvg(b('pen linear red blue arc 0x0 10x10 0 -1e15')), drawSvg(b('pen linear red blue arc 0x0 10x10 0 -360')));
+  });
+});
