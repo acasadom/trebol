@@ -6,10 +6,11 @@
 // part of the way, and the browser host draws it at each frame.
 
 import { K, I64, block, decimal, pair, percent, spell, type Cell, type BlockCell, type WordCell } from '../core/index.ts';
-import { drawSvg, type El, type Spread } from './draw.ts';
+import { drawSvg, bounded, type El, type Spread } from './draw.ts';
 
 const isNumber = (c: Cell): boolean => c.t === K.Integer || c.t === K.Decimal;
-const toNumber = (c: Cell): number => (c.t === K.Integer ? I64.toNumber(c.v) : (c as { v: number }).v);
+// a number as the drawing draws it: one past 1e15 moves as 1e15 does
+const toNumber = (c: Cell): number => bounded(c.t === K.Integer ? I64.toNumber(c.v) : (c as { v: number }).v);
 
 /**
  * Whether two draw blocks are alike: as long, and each value of the kind of the
@@ -56,7 +57,8 @@ export function between(a: BlockCell, b: BlockCell, part: number): BlockCell {
       const to = toNumber(q);
       out.push(from === to ? q : decimal(from + (to - from) * part));
     } else if (p.t === K.Pair && q.t === K.Pair) {
-      out.push(p.x === q.x && p.y === q.y ? q : pair(p.x + (q.x - p.x) * part, p.y + (q.y - p.y) * part));
+      const [px, py, qx, qy] = [p.x, p.y, q.x, q.y].map(bounded) as [number, number, number, number];
+      out.push(px === qx && py === qy ? q : pair(px + (qx - px) * part, py + (qy - py) * part));
     } else if (p.t === K.Percent && q.t === K.Percent) {
       out.push(p.v === q.v ? q : percent(p.v + (q.v - p.v) * part));
     } else if (p.t === K.Block && q.t === K.Block) {

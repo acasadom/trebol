@@ -89,3 +89,12 @@ describe('a number past 1e15 either way', () => {
     assert.deepEqual(drawSvg(b('circle 1e308x-1e309 1e308')), drawSvg(b('circle 1e15x-1e15 1e15')));
   });
 });
+
+describe('a move to or from a number past 1e15', () => {
+  test('moves as to or from 1e15', () => {
+    const was = b('circle 0x0 2 box 0x0 1x1');
+    const t = tweenTo(was, drawSvg(was).kids, b('circle 1e19x0 1e300 box 0x0 -1e309x1'), { x: 1, y: 1 })!;
+    const same = tweenTo(was, drawSvg(was).kids, b('circle 1e15x0 1e15 box 0x0 -1e15x1'), { x: 1, y: 1 })!;
+    for (const part of [1e-9, 0.25, 0.5]) assert.deepEqual(tweenAt(t, part).els, tweenAt(same, part).els);
+  });
+});
