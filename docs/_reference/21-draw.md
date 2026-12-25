@@ -8,7 +8,8 @@ wide and the size of the page's text. Colors are the theme's, so a drawing looks
 roles `primary`, `accent`, `danger`, `success`, `warning`, `muted`, `text`, `border`, `border-strong` (a line
 that must be seen), `surface`, `raised` (the color of a card) and `bg`, or Red's color words. A canvas with `stretch` spreads its points across its width,
 and only its points: radii, sizes of ellipses and arcs, widths of lines and text stay what they say.
-A radius, the size of an ellipse or of text, or the width of a line below 0 counts as 0.
+A radius of a shape, the size of an ellipse or of text, or the width of a line below 0 counts as 0 (a gradient's
+radius below 0 is an error), and a number past 1e15 either way counts as 1e15.
 A set-word before a command names what it draws, as Red marks a place in the block: `sun: circle 60x60 20`.
 On a canvas the pointer works on, `event/shape` is the name of the shape under it; the word is not set.
 Setting a canvas's `draw` to a drawing of the same shape, the same commands with other numbers, colors or

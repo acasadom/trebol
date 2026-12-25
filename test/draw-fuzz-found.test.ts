@@ -57,13 +57,35 @@ describe('a radius or a size below 0', () => {
 
 describe('an arc that starts or sweeps far past a turn', () => {
   test('starts where the same angle less whole turns starts, and draws as long', () => {
-    assert.equal(shape('arc 0x0 10x10 1e18 90').attrs['d'], shape(`arc 0x0 10x10 ${1e18 % 360} 90`).attrs['d']);
-    assert.equal(shape('arc 0x0 10x10 -1e25 10').attrs['d'], shape(`arc 0x0 10x10 ${-1e25 % 360} 10`).attrs['d']);
-    assert.equal(shape('arc 0x0 10x10 1e30 0').attrs['d'], shape(`arc 0x0 10x10 ${1e30 % 360} 0`).attrs['d']);
+    assert.equal(shape('arc 0x0 10x10 1e15 90').attrs['d'], shape(`arc 0x0 10x10 ${1e15 % 360} 90`).attrs['d']);
+    assert.equal(shape('arc 0x0 10x10 -123456789012.5 10').attrs['d'], shape(`arc 0x0 10x10 ${-123456789012.5 % 360} 10`).attrs['d']);
+    // past 1e15 an angle counts as 1e15
+    assert.equal(shape('arc 0x0 10x10 1e30 0').attrs['d'], shape(`arc 0x0 10x10 ${1e15 % 360} 0`).attrs['d']);
   });
 
   test('a sweep of many turns is a whole turn, and a gradient pen spans the whole ellipse', () => {
     assert.equal(shape('arc 0x0 10x10 0 1e15').attrs['d'], shape('arc 0x0 10x10 0 360').attrs['d']);
     assert.deepEqual(drawSvg(b('pen linear red blue arc 0x0 10x10 0 -1e15')), drawSvg(b('pen linear red blue arc 0x0 10x10 0 -360')));
+  });
+});
+
+describe('a number past 1e15 either way', () => {
+  const finite = (src: string): void => {
+    const { kids, error } = drawSvg(b(src));
+    assert.equal(error, null, src);
+    assert.doesNotMatch(JSON.stringify(kids), /Infinity|NaN/, src);
+  };
+
+  test('counts as 1e15, in every command that takes a number or a point', () => {
+    for (const src of ['circle 0x0 1e308', 'circle 0x0 1e309', 'box 0x0 10x10 1e308', 'line-width 1e308 line 0x0 1x1',
+      'font [size: 1e308] text 0x0 "a"', 'rotate 1e308 circle 0x0 1', 'circle 1e308x0 5', 'box -1e308x0 1e308x1',
+      'shadow 1e308x0 circle 0x0 5', 'shadow 1x1 1e308 1e308 circle 0x0 5', 'pen linear red blue line 0x0 1e308x0',
+      'pen radial red blue 0x0 1e308 circle 0x0 5', 'scale 1e308 circle 0x0 1', 'translate -1e309x0 circle 0x0 1',
+      'arc 0x0 1e308x1e308 1e309 1e309', 'clip 0x0 1e308x1e308 circle 0x0 5', 'image %a.png 0x0 1e308x1e308',
+      'image %a.png crop 1e308x0 1e308x1e308', 'ellipse 0x0 1e308x1e308', 'curve 0x0 1e308x0 1x1']) finite(src);
+  });
+
+  test('draws as 1e15 does', () => {
+    assert.deepEqual(drawSvg(b('circle 1e308x-1e309 1e308')), drawSvg(b('circle 1e15x-1e15 1e15')));
   });
 });

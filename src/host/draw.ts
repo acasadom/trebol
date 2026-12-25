@@ -29,7 +29,14 @@ export const svgEl = (tag: string, attrs: Record<string, string | number> = {}, 
   return txt === undefined ? { tag, attrs: a, kids } : { tag, attrs: a, kids, text: txt };
 };
 
-const round = (n: number): string => String(Math.round(n * 100) / 100);
+const round = (n: number): string => {
+  // past 1e306 a hundred times n is no number: such a number has no decimals to round
+  const r = Math.round(n * 100) / 100;
+  return String(Number.isFinite(r) ? r : n);
+};
+
+/** A number of a drawing as it is drawn: one past 1e15 either way counts as 1e15, so every sum of them stays a number. */
+export const bounded = (n: number): number => Math.max(-1e15, Math.min(1e15, n));
 /** A factor as near as 7 significant digits or 2 decimals get: a scale of 0.001 stays one, never 0. */
 const fine = (n: number): string => {
   // seven significant digits keep a tiny number, two decimals a huge one: whichever is nearer
@@ -181,7 +188,7 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Paint): vo
   const word = (c: Cell | undefined): string | null =>
     c !== undefined && (c.t === K.Word || c.t === K.LitWord) ? spell((c as WordCell).sym).toLowerCase() : null;
   const num = (c: Cell | undefined): number | null =>
-    c === undefined ? null : c.t === K.Integer ? I64.toNumber(c.v) : c.t === K.Decimal ? c.v : null;
+    c === undefined ? null : c.t === K.Integer ? bounded(I64.toNumber(c.v)) : c.t === K.Decimal ? bounded(c.v) : null;
   const fail = (cmd: string): never => {
     throw new DrawError(`draw: ${cmd} is written ${DRAW_COMMANDS[cmd]}`);
   };
@@ -190,20 +197,20 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Paint): vo
     const c = d[i];
     if (c === undefined || c.t !== K.Pair) return fail(cmd);
     i++;
-    return [c.x * spread.x, c.y * spread.y];
+    return [bounded(c.x) * spread.x, bounded(c.y) * spread.y];
   };
   const optPoint = (): [number, number] | null => {
     const c = d[i];
     if (c === undefined || c.t !== K.Pair) return null;
     i++;
-    return [c.x * spread.x, c.y * spread.y];
+    return [bounded(c.x) * spread.x, bounded(c.y) * spread.y];
   };
   // a pair that says how big something is: never spread
   const size = (cmd: string): [number, number] => {
     const c = d[i];
     if (c === undefined || c.t !== K.Pair) return fail(cmd);
     i++;
-    return [c.x, c.y];
+    return [bounded(c.x), bounded(c.y)];
   };
   const number = (cmd: string): number => {
     const n = num(d[i]);
