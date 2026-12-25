@@ -87,6 +87,8 @@ select.tb-input { appearance: none; background-image: linear-gradient(45deg, tra
 .tb-input[readonly]:not(:disabled) { color: color-mix(in srgb, var(--tb-text) 75%, var(--tb-muted)); }
 .tb-input:disabled { color: var(--tb-muted); opacity: 0.45; }
 .tb-input:is([readonly], :disabled):is(:hover, :focus) { border-color: transparent; box-shadow: none; }
+/* a readonly field still takes the focus, so it shows it (WCAG 2.4.7) with an outline no look's own focus rule turns off */
+.tb-input[readonly]:not(:disabled):focus-visible { outline: 2px solid var(--tb-primary); outline-offset: 2px; }
 .tb-invalid .tb-input { border-color: var(--tb-danger); }
 .tb-invalid .tb-input:focus { box-shadow: 0 0 0 3px var(--tb-danger-soft); }
 .tb-error { color: var(--tb-danger); font-size: 13px; min-height: 0; }
