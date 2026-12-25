@@ -324,7 +324,7 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Paint): vo
         for (let j = 0; j < fd.length; j++) {
           const f = fd[j]!;
           if (f.t === K.SetWord && spell((f as WordCell).sym).toLowerCase() === 'size' && num(fd[j + 1]) !== null) {
-            st.size = num(fd[++j])!;
+            st.size = Math.max(0, num(fd[++j])!);
           } else if (word(f) === 'bold') st.bold = true;
           else if (word(f) === 'italic') st.italic = true;
           else if (word(f) === 'plain') st.bold = st.italic = false;
@@ -356,14 +356,15 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Paint): vo
           x: Math.min(x1, x2), y: Math.min(y1, y2), width: thin(Math.abs(x2 - x1), st.pen), height: thin(Math.abs(y2 - y1), st.pen), ...paint(true),
           stroke: penOnLine(st.pen, [[x1, y1], [x2, y2]], st.width, kit) ?? 'none',
         };
-        if (r !== null) a['rx'] = r;
+        if (r !== null) a['rx'] = Math.max(0, r);
         into.push(svgEl('rect', a));
         break;
       }
       case 'circle': {
         const [cx, cy] = point(cmd);
-        const r = number(cmd);
-        const ry = optNumber();
+        const r = Math.max(0, number(cmd));
+        const given = optNumber();
+        const ry = given === null ? null : Math.max(0, given);
         const stroke = penOnLine(st.pen, [[cx - r, cy - (ry ?? r)], [cx + r, cy + (ry ?? r)]], st.width, kit) ?? 'none';
         into.push(ry === null
           ? svgEl('circle', { cx, cy, r, ...paint(true), stroke })
@@ -372,14 +373,14 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Paint): vo
       }
       case 'ellipse': {
         const [x, y] = point(cmd);
-        const [w, h] = size(cmd);
+        const [w, h] = size(cmd).map(n => Math.max(0, n)) as [number, number];
         const stroke = penOnLine(st.pen, [[x, y], [x + w, y + h]], st.width, kit) ?? 'none';
         into.push(svgEl('ellipse', { cx: x + w / 2, cy: y + h / 2, rx: thin(w / 2, st.pen), ry: thin(h / 2, st.pen), ...paint(true), stroke }));
         break;
       }
       case 'arc': {
         const [cx, cy] = point(cmd);
-        const [rx, ry] = size(cmd);
+        const [rx, ry] = size(cmd).map(n => Math.max(0, n)) as [number, number];
         const begin = number(cmd);
         const sweep = number(cmd);
         const closed = word(d[i]) === 'closed';
