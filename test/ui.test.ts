@@ -385,8 +385,26 @@ describe('validation', () => {
         reduce [validate-face a  validate-face b  validate-face a  ui-react v]`);
       assert.match(r, /^\["This value could not be checked" "This value could not be checked" "This value could not be checked" \[\]\]$/);
       assert.equal(told.length, 2);
-      assert.match(told[0]!, /^boom: the rule raised an error.*attempt to divide by zero/);
-      assert.match(told[1]!, /^check: the rule raised an error/);
+      assert.match(told[0]!, /^boom of A: the rule raised an error.*attempt to divide by zero/);
+      assert.match(told[1]!, /^check of B: the rule raised an error/);
+    } finally {
+      output.warn = warn;
+    }
+  });
+
+  test('each check rule that raises is told once, naming its field', async () => {
+    const told: string[] = [];
+    const warn = output.warn;
+    output.warn = t => { told.push(t); };
+    try {
+      await ev(`
+        v: view [form [field a "Amount" check [1 / 0]  field b "Code" check [undefined-word-xyz + 1]  submit "Go" []]]
+        f: v/pane/1  a: f/pane/1  b: f/pane/2
+        ui-input a "x"  ui-input b "y"
+        reduce [validate-face a  validate-face b  validate-face a  validate-face b]`);
+      assert.equal(told.length, 2, JSON.stringify(told));
+      assert.match(told[0]!, /^check of Amount: the rule raised an error.*divide by zero/);
+      assert.match(told[1]!, /^check of Code: the rule raised an error.*undefined-word-xyz/);
     } finally {
       output.warn = warn;
     }
