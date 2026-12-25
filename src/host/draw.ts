@@ -29,7 +29,14 @@ export const svgEl = (tag: string, attrs: Record<string, string | number> = {}, 
   return txt === undefined ? { tag, attrs: a, kids } : { tag, attrs: a, kids, text: txt };
 };
 
-const round = (n: number): string => String(Math.round(n * 100) / 100);
+const round = (n: number): string => {
+  // past 1e306 a hundred times n is no number: such a number has no decimals to round
+  const r = Math.round(n * 100) / 100;
+  return String(Number.isFinite(r) ? r : n);
+};
+
+/** A number of a drawing as it is drawn: one past 1e15 either way counts as 1e15, so every sum of them stays a number. */
+export const bounded = (n: number): number => Math.max(-1e15, Math.min(1e15, n));
 /** A factor as near as 7 significant digits or 2 decimals get: a scale of 0.001 stays one, never 0. */
 const fine = (n: number): string => {
   // seven significant digits keep a tiny number, two decimals a huge one: whichever is nearer
@@ -181,7 +188,7 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Paint): vo
   const word = (c: Cell | undefined): string | null =>
     c !== undefined && (c.t === K.Word || c.t === K.LitWord) ? spell((c as WordCell).sym).toLowerCase() : null;
   const num = (c: Cell | undefined): number | null =>
-    c === undefined ? null : c.t === K.Integer ? I64.toNumber(c.v) : c.t === K.Decimal ? c.v : null;
+    c === undefined ? null : c.t === K.Integer ? bounded(I64.toNumber(c.v)) : c.t === K.Decimal ? bounded(c.v) : null;
   const fail = (cmd: string): never => {
     throw new DrawError(`draw: ${cmd} is written ${DRAW_COMMANDS[cmd]}`);
   };
@@ -190,20 +197,20 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Paint): vo
     const c = d[i];
     if (c === undefined || c.t !== K.Pair) return fail(cmd);
     i++;
-    return [c.x * spread.x, c.y * spread.y];
+    return [bounded(c.x) * spread.x, bounded(c.y) * spread.y];
   };
   const optPoint = (): [number, number] | null => {
     const c = d[i];
     if (c === undefined || c.t !== K.Pair) return null;
     i++;
-    return [c.x * spread.x, c.y * spread.y];
+    return [bounded(c.x) * spread.x, bounded(c.y) * spread.y];
   };
   // a pair that says how big something is: never spread
   const size = (cmd: string): [number, number] => {
     const c = d[i];
     if (c === undefined || c.t !== K.Pair) return fail(cmd);
     i++;
-    return [c.x, c.y];
+    return [bounded(c.x), bounded(c.y)];
   };
   const number = (cmd: string): number => {
     const n = num(d[i]);
@@ -324,7 +331,7 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Paint): vo
         for (let j = 0; j < fd.length; j++) {
           const f = fd[j]!;
           if (f.t === K.SetWord && spell((f as WordCell).sym).toLowerCase() === 'size' && num(fd[j + 1]) !== null) {
-            st.size = num(fd[++j])!;
+            st.size = Math.max(0, num(fd[++j])!);
           } else if (word(f) === 'bold') st.bold = true;
           else if (word(f) === 'italic') st.italic = true;
           else if (word(f) === 'plain') st.bold = st.italic = false;
@@ -356,14 +363,15 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Paint): vo
           x: Math.min(x1, x2), y: Math.min(y1, y2), width: thin(Math.abs(x2 - x1), st.pen), height: thin(Math.abs(y2 - y1), st.pen), ...paint(true),
           stroke: penOnLine(st.pen, [[x1, y1], [x2, y2]], st.width, kit) ?? 'none',
         };
-        if (r !== null) a['rx'] = r;
+        if (r !== null) a['rx'] = Math.max(0, r);
         into.push(svgEl('rect', a));
         break;
       }
       case 'circle': {
         const [cx, cy] = point(cmd);
-        const r = number(cmd);
-        const ry = optNumber();
+        const r = Math.max(0, number(cmd));
+        const given = optNumber();
+        const ry = given === null ? null : Math.max(0, given);
         const stroke = penOnLine(st.pen, [[cx - r, cy - (ry ?? r)], [cx + r, cy + (ry ?? r)]], st.width, kit) ?? 'none';
         into.push(ry === null
           ? svgEl('circle', { cx, cy, r, ...paint(true), stroke })
@@ -372,16 +380,17 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Paint): vo
       }
       case 'ellipse': {
         const [x, y] = point(cmd);
-        const [w, h] = size(cmd);
+        const [w, h] = size(cmd).map(n => Math.max(0, n)) as [number, number];
         const stroke = penOnLine(st.pen, [[x, y], [x + w, y + h]], st.width, kit) ?? 'none';
         into.push(svgEl('ellipse', { cx: x + w / 2, cy: y + h / 2, rx: thin(w / 2, st.pen), ry: thin(h / 2, st.pen), ...paint(true), stroke }));
         break;
       }
       case 'arc': {
         const [cx, cy] = point(cmd);
-        const [rx, ry] = size(cmd);
-        const begin = number(cmd);
-        const sweep = number(cmd);
+        const [rx, ry] = size(cmd).map(n => Math.max(0, n)) as [number, number];
+        // an angle less its whole turns, and at most one turn of sweep: the same arc, its numbers small enough to draw
+        const begin = number(cmd) % 360;
+        const sweep = Math.max(-360, Math.min(360, number(cmd)));
         const closed = word(d[i]) === 'closed';
         if (closed) i++;
         const stroke = penOnLine(st.pen, arcExtent(cx, cy, rx, ry, begin, sweep, closed), st.width, kit) ?? 'none';

@@ -9,7 +9,7 @@
 // keeps its shape for a move.
 
 import { K, I64, spell, type Cell, type WordCell } from '../core/index.ts';
-import { svgEl, drawColor, DrawError, DRAW_COMMANDS, type El, type Spread } from './draw.ts';
+import { svgEl, drawColor, bounded, DrawError, DRAW_COMMANDS, type El, type Spread } from './draw.ts';
 import { inverse, type Matrix } from './draw-matrix.ts';
 
 /** What a drawing paints with beyond plain colors: the defs it makes, and how it names them. */
@@ -49,7 +49,7 @@ export const GRADIENT_FORMS = {
 const word = (c: Cell | undefined): string | null =>
   c !== undefined && (c.t === K.Word || c.t === K.LitWord) ? spell((c as WordCell).sym).toLowerCase() : null;
 const num = (c: Cell | undefined): number | null =>
-  c === undefined ? null : c.t === K.Integer ? I64.toNumber(c.v) : c.t === K.Decimal ? c.v : null;
+  c === undefined ? null : c.t === K.Integer ? bounded(I64.toNumber(c.v)) : c.t === K.Decimal ? bounded(c.v) : null;
 
 /** The color the word at i names, null for off, undefined when it names none or is the command text. */
 function colorAt(d: Cell[], i: number): string | null | undefined {
@@ -105,7 +105,7 @@ export function readGradient(d: Cell[], at: number, spread: Spread, paint: Paint
     const c = d[i];
     if (c === undefined || c.t !== K.Pair) return null;
     i++;
-    return [c.x * spread.x, c.y * spread.y];
+    return [bounded(c.x) * spread.x, bounded(c.y) * spread.y];
   };
   const a: Record<string, string | number> = { id: `${paint.ids}-${++paint.count}` };
   const start = point();
@@ -245,7 +245,7 @@ export function readShadow(d: Cell[], at: number): { shadow: Shadow | null; i: n
   }
   const inset = word(d[i]) === 'inset';
   if (inset) i++;
-  return { shadow: { dx: off.x, dy: off.y, blur: Math.max(0, Math.min(470, blur ?? 0)), grow: grow ?? 0, color, shown: Math.round(shown * 1e4) / 1e4, inset }, i };
+  return { shadow: { dx: bounded(off.x), dy: bounded(off.y), blur: Math.max(0, Math.min(470, blur ?? 0)), grow: grow ?? 0, color, shown: Math.round(shown * 1e4) / 1e4, inset }, i };
 }
 
 /**

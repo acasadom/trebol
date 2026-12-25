@@ -10,7 +10,7 @@
 // form (a skewed picture) is not drawn by Red either: both are errors that say so.
 
 import { K, getWord, spell, type Cell, type WordCell } from '../core/index.ts';
-import { svgEl, DrawError, type El, type Spread } from './draw.ts';
+import { svgEl, bounded, DrawError, type El, type Spread } from './draw.ts';
 import { address } from './address.ts';
 
 export const IMAGE_FORM = 'image file | url | word [top-left [bottom-right]] [crop offset size] [percent]';
@@ -43,7 +43,7 @@ export function readImage(d: Cell[], i: number, spread: Spread, shade: (a: Recor
     const c = d[i];
     if (c === undefined || c.t !== K.Pair) return null;
     i++;
-    return [c.x * spread.x, c.y * spread.y];
+    return [bounded(c.x) * spread.x, bounded(c.y) * spread.y];
   };
   const at = pt() ?? [0, 0];
   const to = pt();
@@ -55,7 +55,7 @@ export function readImage(d: Cell[], i: number, spread: Spread, shade: (a: Recor
     const s = d[i + 2];
     if (o === undefined || o.t !== K.Pair || s === undefined || s.t !== K.Pair) return fail('; crop is written crop offset size');
     if (s.x <= 0 || s.y <= 0) throw new DrawError('draw: image crop takes a size bigger than 0x0: crop offset size');
-    crop = [o.x, o.y, s.x, s.y];
+    crop = [bounded(o.x), bounded(o.y), bounded(s.x), bounded(s.y)];
     i += 3;
   }
   let opacity: number | null = null;

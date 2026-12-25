@@ -12,7 +12,7 @@
 // block makes them, as gradients do.
 
 import { K, spell, type Cell, type WordCell } from '../core/index.ts';
-import { svgEl, DrawError, type El, type Spread } from './draw.ts';
+import { svgEl, bounded, DrawError, type El, type Spread } from './draw.ts';
 import type { Paint } from './draw-paint.ts';
 import { times, inverse, type Matrix } from './draw-matrix.ts';
 
@@ -45,7 +45,7 @@ export function readClip(d: Cell[], at: number, spread: Spread, held: Region | n
       throw new DrawError(`draw: clip is written ${CLIP_FORM}`);
     }
     i++;
-    return [c.x * spread.x, c.y * spread.y];
+    return [bounded(c.x) * spread.x, bounded(c.y) * spread.y];
   };
   const [x1, y1] = point();
   const [x2, y2] = point();
