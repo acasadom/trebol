@@ -245,7 +245,7 @@ export function readShadow(d: Cell[], at: number): { shadow: Shadow | null; i: n
   }
   const inset = word(d[i]) === 'inset';
   if (inset) i++;
-  return { shadow: { dx: bounded(off.x), dy: bounded(off.y), blur: Math.max(0, Math.min(470, blur ?? 0)), grow: grow ?? 0, color, shown: Math.round(shown * 1e4) / 1e4, inset }, i };
+  return { shadow: { dx: bounded(off.x), dy: bounded(off.y), blur: Math.max(0, Math.min(470, blur ?? 0)), grow: Math.max(-470, Math.min(470, grow ?? 0)), color, shown: Math.round(shown * 1e4) / 1e4, inset }, i };
 }
 
 /**

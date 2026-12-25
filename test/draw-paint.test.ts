@@ -174,6 +174,13 @@ describe('draw shadows', () => {
     assert.deepEqual(f.kids[0]!.attrs, { in: 'SourceAlpha', operator: 'erode', radius: '2', result: 'm1' });
   });
 
+  test('a spread past 470 either way counts as 470, as the blur does, so a shadow never takes seconds to paint', () => {
+    const radius = (src: string) => filters(draw(src).kids)[0]!.kids.find(k => k.tag === 'feMorphology')!.attrs;
+    assert.deepEqual([radius('shadow 1x1 4 1000000 box 0x0 10x10')['radius'], radius('shadow 1x1 4 1000000 box 0x0 10x10')['operator']], ['470', 'dilate']);
+    assert.deepEqual([radius('shadow 1x1 4 -1e6 box 0x0 10x10')['radius'], radius('shadow 1x1 4 -1e6 box 0x0 10x10')['operator']], ['470', 'erode']);
+    assert.equal(radius('shadow 1x1 4 470 box 0x0 10x10')['radius'], '470');
+  });
+
   test('shadows add up, the first on top; shadow off takes them away; push keeps its own', () => {
     const r = draw('shadow 0x1 shadow 0x8 8 box 0x0 1x1 push [shadow off box 0x0 1x1] box 0x0 1x1 shadow off text 0x0 "a"');
     const fs = filters(r.kids);
