@@ -1400,6 +1400,22 @@ test('numbers are read and edited in the format of the language, and only digits
   assert.deepEqual([editLocal(dec, 'es'), editLocal(dec, 'en'), editLocal({ t: K.Integer, v: 7 } as Cell, 'es')], ['1234,5', '1234.5', '7']);
 });
 
+test('a number edited shows the same number as the one shown, every digit of an integer, a huge or tiny decimal with its exponent', () => {
+  const int = (v: number | bigint) => ({ t: K.Integer, v }) as Cell;
+  const dec = (v: number) => ({ t: K.Decimal, v }) as Cell;
+  assert.equal(editLocal(int(1234567890123456789n), 'en'), '1234567890123456789');
+  assert.equal(editLocal(int(9007199254740993n), 'es'), '9007199254740993');
+  assert.equal(editLocal(int(-9223372036854775808n), 'es'), '-9223372036854775808');
+  assert.deepEqual([editLocal(dec(1e300), 'es'), editLocal(dec(1e300), 'en'), editLocal(dec(-1.5e-7), 'es')], ['1,0e300', '1.0e300', '-1,5e-7']);
+  assert.deepEqual([shownLocal(dec(1e300), 'es'), shownLocal(dec(2.5e-9), 'en')], ['1,0e300', '2.5e-9']);
+  // what is shown to edit reads back as the same number
+  for (const [v, lang] of [[1e300, 'es'], [-1.5e-7, 'es'], [1e300, 'en'], [123456.789, 'es']] as const) {
+    assert.equal(Number(readNumber(editLocal(dec(v), lang), lang)), v, `${lang} ${v}`);
+  }
+  assert.equal(readNumber(editLocal(int(1234567890123456789n), 'es'), 'es'), '1234567890123456789');
+  assert.deepEqual([readNumber('1,5e3', 'es'), readNumber('-0,5E-2', 'es'), readNumber('1,5e3', 'en')], ['1.5e3', '-0.5E-2', null]);
+});
+
 test('a locked field is drawn disabled in every skin: no skin gives a readonly one the look of an enabled one', () => {
   for (const skin of ['modern', 'classic', 'cupertino', 'fusion', 'fluent'] as const) {
     const css = themeCss({ ...DEFAULT_THEME, skin });
