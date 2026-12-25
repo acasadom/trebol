@@ -334,8 +334,11 @@ The `props` of a widget are set on its element as properties, and they may come 
 trust. The ones that take HTML or change what the element is (`innerHTML`, `outerHTML`, `srcdoc`,
 `insertAdjacentHTML`, `__proto__`, `constructor`) are left out; an element that needs HTML makes its own property
 and cleans what it receives. So is any prop whose text is an address that runs script (`javascript:`, `vbscript:`,
-or a `data:` page), whatever the prop is called, so a widget made from an `<a>` or an `<iframe>` cannot be given
-one; other addresses are set. A property the element will not take, such as a read-only one, is passed over and
+or a `data:` address of any kind but a picture, sound, video, font, plain text, CSV, JSON, PDF or raw bytes),
+whatever the prop is called and also when it is given as a list, so a widget made from an `<a>` or an `<iframe>`
+cannot be given one; other addresses are set. A widget cannot be a `<script>`, `<style>`, `<base>`, `<meta>`,
+`<link>`, `<object>`, `<embed>` or `<template>`: a `<div>` is made in its place. Each prop or tag left out is
+told on the console, by name. A property the element will not take, such as a read-only one, is passed over and
 the others are still set.
 
 ## The view is a style too

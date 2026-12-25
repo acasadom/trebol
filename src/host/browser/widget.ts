@@ -39,11 +39,17 @@ export function buildWidget(face: ObjectCell, m: Mounted): HTMLElement {
   label.htmlFor = id;
   const control = el('div', 'tb-control');
   let node: HTMLElement;
-  try {
-    node = document.createElement(str(face, 'tag') ?? 'div');
-  } catch {
-    // a tag that is no element's name
+  const tag = str(face, 'tag') ?? 'div';
+  if (NO_TAGS.has(tag.toLowerCase())) {
+    console.warn(`Trebol: a widget cannot be a <${tag}>, so a <div> is made in its place`);
     node = el('div');
+  } else {
+    try {
+      node = document.createElement(tag);
+    } catch {
+      // a tag that is no element's name
+      node = el('div');
+    }
   }
   node.classList.add('tb-widget');
   node.id = id;
@@ -78,14 +84,28 @@ export function buildWidget(face: ObjectCell, m: Mounted): HTMLElement {
 const NO_PROPS = new Set(['innerhtml', 'outerhtml', 'srcdoc', 'insertadjacenthtml', '__proto__', 'constructor', 'prototype']);
 
 /**
+ * Tags a widget cannot be: their text runs or restyles the page, or they change where its addresses lead, and a
+ * widget's props may come from data the app does not trust.
+ */
+const NO_TAGS = new Set(['script', 'style', 'base', 'meta', 'link', 'object', 'embed', 'template']);
+
+/** The kinds of data: address that hold no page, so nothing in them runs wherever it is loaded. */
+const SAFE_DATA = /^(image\/(png|jpeg|jpg|gif|webp|avif|bmp|x-icon|vnd\.microsoft\.icon)|(audio|video|font)\/[a-z0-9.+-]+|text\/(plain|csv)|application\/(json|octet-stream|pdf))$/;
+
+/**
  * Whether a prop's value is an address that runs script where it is followed or loaded (javascript:, vbscript:, or a
- * data: page): not set whatever the prop is called, as href, src, action, formAction or an element's own may take
- * one. Read as the browser reads an address: spaces and control characters around and inside the scheme are dropped.
+ * data: address of any kind but the ones in SAFE_DATA): not set whatever the prop is called, as href, src, action,
+ * formAction or an element's own may take one. Read as the browser reads it: a list is the text the element makes
+ * of it (its items joined by commas), and spaces and control characters around and inside the scheme are dropped.
  */
 function runsScript(v: unknown): boolean {
-  if (typeof v !== 'string') return false;
-  const bare = v.replace(/[\u0000-\u0020]/g, '').toLowerCase();
-  return /^(javascript|vbscript):/.test(bare) || /^data:(text\/html|application\/xhtml\+xml|image\/svg\+xml)/.test(bare);
+  const text = typeof v === 'string' ? v : Array.isArray(v) ? String(v) : null;
+  if (text === null) return false;
+  const bare = text.replace(/[\u0000-\u0020]/g, '').toLowerCase();
+  if (/^(javascript|vbscript):/.test(bare)) return true;
+  if (!bare.startsWith('data:')) return false;
+  const kind = /^data:([^;,]*)/.exec(bare)![1]!;
+  return kind !== '' && (kind.includes('xml') || !SAFE_DATA.test(kind));
 }
 
 export function syncWidget(m: Mounted, err: string | null): void {
@@ -100,7 +120,10 @@ export function syncWidget(m: Mounted, err: string | null): void {
   const propsJson = props.t === K.Object || props.t === K.Map ? toJson(props) : '{}';
   if (propsJson !== set.props) {
     for (const [k, v] of Object.entries(JSON.parse(propsJson) as Record<string, unknown>)) {
-      if (NO_PROPS.has(k.toLowerCase()) || runsScript(v)) continue;
+      if (NO_PROPS.has(k.toLowerCase()) || runsScript(v)) {
+        console.warn(`Trebol: the widget prop ${k} is not set: it could run script or change what the element is`);
+        continue;
+      }
       try {
         (node as unknown as Record<string, unknown>)[k] = v;
       } catch {
