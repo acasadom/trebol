@@ -2,6 +2,7 @@
 
 import { syncDevice } from './device.ts';
 import { setAsset, setBackdrop } from './assets.ts';
+import { address } from '../address.ts';
 import { syncResize, placeResize } from './resize.ts';
 import { K, form, intern, text, blockOf, type Cell, type ObjectCell, type BlockCell, type StringCell } from '../../core/index.ts';
 import { translate } from '../index.ts';
@@ -229,7 +230,7 @@ function draw(m: Mounted): void {
     case 'video': case 'audio': syncMedia(m); return;
     case 'image': {
       const img = m.el as HTMLImageElement;
-      const src = str(f, 'value') ?? '';
+      const src = address(get(f, 'value')) ?? '';
       setAsset(img, 'src', src);
       img.alt = t ?? '';
       img.classList.toggle('tb-round', flag(f, 'round'));
@@ -249,7 +250,7 @@ function draw(m: Mounted): void {
       break;
     }
     case 'desktop': case 'backdrop': {
-      const src = str(f, 'value');
+      const src = address(get(f, 'value'));
       setBackdrop(m.el, src);
       break;
     }

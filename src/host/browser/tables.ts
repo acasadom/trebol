@@ -12,6 +12,7 @@ import { roleField, roleOf, paintRole } from './row-roles.ts';
 import { numericHeads } from './table-num.ts';
 import { rowWent, rowCame } from './moves.ts';
 import { setAsset } from './assets.ts';
+import { address } from '../address.ts';
 
 /**
  * A column; `image` when it shows each row's picture, `round` when cut to a circle; `roleBy`, the field
@@ -41,7 +42,7 @@ export function columns(face: ObjectCell): Column[] {
 
 /** The picture of a row in a column of images, from an address or a file; without one, an empty place for it. */
 export function thumb(box: Element, v: Cell, round: boolean): void {
-  const src = v.t === K.String || v.t === K.Url || v.t === K.File ? form(v) : '';
+  const src = v.t === K.String || v.t === K.Url || v.t === K.File ? address(v)! : '';
   const old = box.querySelector<HTMLElement>(':scope > .tb-thumb');
   let pic = old;
   if (src === '' ? pic?.tagName !== 'SPAN' : pic?.tagName !== 'IMG') {

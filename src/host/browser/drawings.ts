@@ -14,12 +14,19 @@ import { type Mounted, host, el } from './mount.ts';
 import { columns, cellText } from './tables.ts';
 import { watchSize } from './sizes.ts';
 import { followsPointer } from './canvas-events.ts';
+import { setAsset } from './assets.ts';
 
 export const SVG_NS = 'http://www.w3.org/2000/svg';
 
+/** Sets an attribute of a drawn node; a picture's address goes through the asset hook, as the image face's. */
+function setAttr(n: Element, k: string, v: string): void {
+  if (k === 'href' && n.localName === 'image') setAsset(n, 'href', v);
+  else n.setAttribute(k, v);
+}
+
 export function svgNode(e: El): SVGElement {
   const n = document.createElementNS(SVG_NS, e.tag);
-  for (const [k, v] of Object.entries(e.attrs)) n.setAttribute(k, v);
+  for (const [k, v] of Object.entries(e.attrs)) setAttr(n, k, v);
   if (e.text !== undefined) n.textContent = e.text;
   for (const k of e.kids) n.append(svgNode(k));
   return n;
@@ -44,6 +51,15 @@ export function buildCanvas(m: Mounted): HTMLElement {
   });
   return node;
 }
+
+/** What the gradients of each canvas are named after: one name per canvas, so two on a page never share an id. */
+const canvasIds = new WeakMap<Mounted, string>();
+let canvases = 0;
+const idsOf = (m: Mounted): string => {
+  let ids = canvasIds.get(m);
+  if (ids === undefined) canvasIds.set(m, (ids = `tb-draw${++canvases}`));
+  return ids;
+};
 
 /** What a canvas shows: the draw block and its picture, and the move under way, if any. */
 const shows = new WeakMap<Mounted, { block: Cell; els: El[]; frame: number; to: Cell | null }>();
@@ -84,17 +100,17 @@ export function syncCanvas(m: Mounted, resized = false): void {
   // a copy: the app may change its block in place, and the next drawing is told from this one
   const given = get(m.face, 'draw');
   const draw = given.t === K.Block ? block(copyDeep(given.s, given.i).data) : given;
-  const spread: Spread = { x: w === 0 ? 1 : wide / w, y: 1 };
+  const spread: Spread = { x: w === 0 ? 1 : wide / w, y: 1, view: [wide, h] };
   const was = shows.get(m);
   // drawn again with the drawing it is moving to: the move goes on
   if (was !== undefined && was.frame !== 0 && !resized && was.to !== null && strictEqual(was.to, draw)) return;
   if (was !== undefined) cancelAnimationFrame(was.frame);
-  const tween = was !== undefined && !resized && mayMove(m.el) && !followsPointer(m) ? tweenTo(was.block, was.els, draw, spread) : null;
+  const tween = was !== undefined && !resized && mayMove(m.el) && !followsPointer(m) ? tweenTo(was.block, was.els, draw, spread, idsOf(m)) : null;
   if (tween !== null && !sameDrawing(tween)) {
     move(m, svg, tween);
     return;
   }
-  const { kids, error } = drawSvg(draw, spread);
+  const { kids, error } = drawSvg(draw, spread, idsOf(m));
   if (error !== null) console.warn(`Trebol: ${error}`);
   shows.set(m, { block: draw, els: kids, frame: 0, to: null });
   svg.replaceChildren(...kids.map(svgNode));
@@ -134,7 +150,7 @@ function repaint(parent: Element, was: El[], now: El[]): boolean {
     const a = was[k]!;
     const b = now[k]!;
     if (n.localName !== b.tag) return false;
-    for (const [key, v] of Object.entries(b.attrs)) if (a.attrs[key] !== v) n.setAttribute(key, v);
+    for (const [key, v] of Object.entries(b.attrs)) if (a.attrs[key] !== v) setAttr(n, key, v);
     if (b.text !== undefined && a.text !== b.text) n.textContent = b.text;
     if (b.kids.length > 0 || a.kids.length > 0) {
       if (!repaint(n, a.kids, b.kids)) return false;

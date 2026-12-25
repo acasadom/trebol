@@ -117,6 +117,20 @@ sample "Drawing" "Red's draw dialect, drawn as lines: sharp at any size, in the 
     ]
 ]
 
+sample "A drawing with depth" "Gradients, shadows, a clip and a picture, in the same draw dialect." [
+    canvas 260x140 "A postcard" [
+        pen off fill-pen linear navy sky 0x0 0x100 box 0x0 260x100
+        clip 0x0 260x100 [fill-pen radial yellow orange circle 200x100 30]
+        fill-pen linear green olive 0x100 0x140 box 0x100 260x140
+        shadow 0x4 10 0 black 35%
+        fill-pen surface box 16x54 150x124 8
+        shadow off
+        image %trebol.svg 26x66 72x112
+        pen text font [size: 15 bold] text 80x72 "Trebol"
+        pen muted font [size: 12] text 80x96 "with depth"
+    ]
+]
+
 sample/data "A drawing you can touch" "The pointer and the arrows say where, in the canvas's own units, and which shape is under it." [
     global spot: text ""
     global slide: canvas 220x60 "Volume" []

@@ -1,0 +1,17 @@
+Trebol [title: "Gradients"]
+
+view [
+    canvas 100x20 "flat" [pen linear red blue line-width 8 line 0x10 100x10]
+    canvas 20x100 "vertical" [pen linear red blue line-width 8 line 10x0 10x100]
+    canvas 100x20 "a" [pen off fill-pen linear red red box 0x0 100x20]
+    canvas 100x20 "b" [pen off fill-pen linear blue blue box 0x0 100x20]
+    canvas 200x20 "stripes" [pen off fill-pen linear red 0.5 blue 0.5 0x0 20x0 repeat box 0x0 200x20]
+    canvas 100x20 stretch "wide" [pen off fill-pen linear red blue 0x0 100x0 box 0x0 100x20]
+    global m: canvas 100x20 "moving" [pen off fill-pen linear red red box 0x0 100x20]
+    canvas 100x20 "control" [pen red line-width 8 line 0x10 100x10]
+    canvas 100x20 "fade-white" [pen off fill-pen linear white white 0% box 0x0 60x20]
+    canvas 100x60 "radial-white" [pen off fill-pen radial white 60% white 0% circle 30x30 28]
+    canvas 100x20 "fade-off" [pen off fill-pen linear red off box 0x0 60x20]
+    canvas 100x20 "half-red" [pen off fill-pen red 50% box 0x0 60x20]
+    button "Change" [m/draw: [pen off fill-pen linear blue blue box 0x0 100x20]]
+]

@@ -1,0 +1,12 @@
+Trebol [title: "Drawing edges"]
+
+view [
+    canvas 100x20 "flat fade" [pen linear black white line-width 10 line 0x10 100x10]
+    canvas 20x100 "upright fade" [pen linear black white line-width 10 line 10x0 10x100]
+    canvas 100x20 "flat glow" [pen radial white black line-width 10 line 0x10 100x10]
+    canvas 100x20 "flat ellipse" [pen linear black white line-width 10 ellipse 0x10 100x0]
+    canvas 100x20 "flat box" [pen linear black white line-width 10 box 0x10 100x10]
+    canvas 100x20 "turned flat" [pen linear black white line-width 10 rotate 180 50x10 line 0x10 100x10]
+    canvas 100x60 "frame control" [pen off fill-pen black clip 0x0 50x60 exclude box 0x0 100x60]
+    canvas 100x60 "tiny frame" [pen off fill-pen black clip 0x0 50x60 exclude scale 0.00002 0.00002 box 0x0 5000000x3000000]
+]

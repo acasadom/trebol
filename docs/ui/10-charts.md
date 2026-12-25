@@ -115,6 +115,130 @@ The canvas is 100 units wide, so the six days sit 20 apart, and on a wide card t
 last dot has a ring of `raised`, the color of the card under it, so it stands out from the line. Make the
 window narrower and the line follows it.
 
+## Colors that run into each other
+
+After `pen` or `fill-pen`, `linear` or `radial` and two colors or more paint a gradient instead of one color.
+With nothing more, a linear one runs across the shape from its left side to its right, and a radial one
+spreads from its middle to its edge:
+
+```trebol-ui
+view [
+    row [
+        canvas 220x80 "Cog & Chain badge" [
+            pen off
+            fill-pen linear primary accent
+            box 0x0 220x80 16
+            fill-pen radial white 60% white 0%
+            circle 40x40 28
+            pen white font [size: 18 bold]
+            text 80x28 "Cog & Chain"
+        ]
+    ]
+]
+```
+
+Each color may take a percent, how much of it shows, and a number from `0` to `1`, where it stands along the
+way: `fill-pen linear primary success 0.8 danger` holds green until most of the way, then turns red. The
+colors with no number spread evenly between the ones that have one. Points after the colors place the
+gradient in the canvas instead of the shape: a linear one runs from the first point to the second, a radial
+one spreads from a center over a radius, from a focal point if a third is given. Past its ends a gradient
+keeps its last colors, or with `repeat` starts again and with `reflect` runs back, so a few units make stripes:
+
+```trebol-ui
+view [
+    canvas 240x24 "Under construction" [
+        pen off
+        fill-pen linear warning 0.5 text 0.5 0x0 12x12 repeat
+        box 0x0 240x24 4
+    ]
+]
+```
+
+A drawing that changes into one of the same shape moves its gradients too: their colors blend (in OKLCH, the
+way the theme mixes its colors), and where they
+stand runs from the old place to the new. Red also has a `diamond` gradient; SVG, which draws the canvas, has
+none, so a drawing that asks for one says so.
+
+## Light and shadow
+
+`shadow` casts a shadow under every shape drawn after it: an offset, how far it falls, then a blur, how much
+bigger than the shape it is, and a color with how much of it shows. Without a color it is black, a third of it
+showing. `inset` casts it inside the shape instead, over it, as if pressed in. `shadow off` stops them; a
+`push` keeps the ones it casts to itself:
+
+```trebol-ui
+view [
+    canvas 300x120 "Two cards" [
+        pen off fill-pen raised
+        shadow 0x6 14 0 black 18%
+        box 20x20 130x100 12
+        shadow off shadow 0x2 6 0 primary 60% inset
+        box 170x20 280x100 12
+        shadow off pen text font [size: 14]
+        text 40x52 "Lifted"
+        text 190x52 "Pressed"
+    ]
+]
+```
+
+Shadows add up: a second `shadow` before `shadow off` casts both, the first on top, which makes a sharp
+shadow close to the shape and a soft one further away. A shadow that changes in a drawing that moves runs from
+its old offset, blur and color to the new ones.
+
+## Only part of it
+
+`clip` shows what is drawn after it only inside a box, given by two corners. A word after the corners says
+how it joins the clip already in force: `replace`, the default, starts over; `intersect` keeps what both
+share; `union` takes both; `xor` what only one covers; `exclude` takes the box away. With a block after it,
+only that block is clipped:
+
+```trebol-ui
+view [
+    canvas 300x120 "A window" [
+        pen off fill-pen linear sky navy 0x0 0x120 box 0x0 300x120
+        fill-pen gold circle 230x40 26
+        clip 20x20 280x100 exclude [
+            fill-pen raised box 0x0 300x120
+        ]
+        clip 20x20 140x100 [
+            fill-pen white 40% circle 90x110 60
+        ]
+    ]
+]
+```
+
+The frame is a box with the window taken out of it, and the light on the glass stays inside the left pane.
+A clip keeps the place it was given when a `translate` or `rotate` comes after it, and a clip that moves in
+a drawing that changes slides from its old box to the new one.
+
+## Pictures in a drawing
+
+`image` draws a picture: a file, an address, or a word set to one. With two corners it fills their box; with
+one, it sits there at its own size; with none, at the top-left corner. Shadows, clips and transforms reach it
+as they reach any shape, and a percent after it shows that much of it:
+
+```trebol-ui
+view [
+    canvas 300x120 "A badge" [
+        pen off fill-pen linear raised surface box 0x0 300x120 12
+        shadow 0x3 6 0 black 25%
+        image %ada.svg 20x20 100x100
+        shadow off
+        image %ada.svg 254x76 288x110 30%
+        pen text font [size: 18 bold] text 120x36 "Ada Lovelace"
+        pen muted font [size: 13] text 120x64 "Analytical engines"
+    ]
+]
+```
+
+`crop` shows only a part of the picture, an offset and a size in the picture's own pixels, stretched to the
+corners if there are two: `image %icons.png 10x10 crop 32x0 32x32` draws the second 32-pixel icon of a strip.
+A picture's own size is the one its file says; an SVG with only a `viewBox` says none, so give it two corners.
+Its address goes where the `image` face's does, so a desktop app finds its pictures too.
+
+Red's other forms are errors that say why: a key color (one color made transparent) has no exact SVG filter,
+so use a picture with transparent parts; four corners would skew it, and Red does not draw that either.
+
 ## A drawing you can touch
 
 A canvas answers the pointer as a face in Red does. `on-down` runs when a button goes down on it and `on-up`

@@ -11,7 +11,7 @@ const hook = (): Hook | undefined => (globalThis as { __trebol_asset?: Hook })._
 const mark = (what: string): string => `data-tb-asset-${what}`;
 
 /** The number of the latest request of each element and attribute. An answer is used only if its number is
- * still the latest: the address cannot tell, because A, then B, then A again has two requests for A. */
+ * still the latest: the address cannot tell, because with A, then B, then A again, B's answer may come last. */
 const latest = new WeakMap<Element, Map<string, number>>();
 let counter = 0;
 const begin = (el: Element, what: string): number => {
@@ -23,11 +23,31 @@ const begin = (el: Element, what: string): number => {
 };
 const current = (el: Element, what: string, id: number): boolean => latest.get(el)?.get(what) === id;
 
+/** What each hook has answered, or is answering, per address: an element made again (a canvas drawn anew, a
+ * table's rows) gets the address at once, with no blank while it waits and no second request. A request that
+ * fails is forgotten, so the next one asks again. */
+const answers = new WeakMap<Hook, Map<string, string | Promise<string>>>();
+
+function ask(h: Hook, url: string): string | Promise<string> {
+  let known = answers.get(h);
+  if (known === undefined) { known = new Map(); answers.set(h, known); }
+  const had = known.get(url);
+  if (had !== undefined) return had;
+  const got = h(url);
+  if (typeof got === 'string') { known.set(url, got); return got; }
+  const wait = Promise.resolve(got).then(real => { known.set(url, real); return real; }, (e: unknown) => {
+    known.delete(url);
+    throw e;
+  });
+  known.set(url, wait);
+  return wait;
+}
+
 function resolve(url: string, use: (real: string) => void, valid: () => boolean): void {
   const h = url === '' ? undefined : hook();
   if (h === undefined) { use(url); return; }
   let got: string | Promise<string>;
-  try { got = h(url); } catch { use(url); return; }
+  try { got = ask(h, url); } catch { use(url); return; }
   if (typeof got === 'string') { use(got); return; }
   got.then(real => { if (valid()) use(real); }, () => { if (valid()) use(url); });
 }

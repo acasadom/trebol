@@ -9,6 +9,11 @@
 // so the tests run it in Node; the browser host turns the tree into nodes.
 
 import { K, I64, spell, text, type Cell, type BlockCell, type WordCell, type StringCell } from '../core/index.ts';
+import { arcExtent, curveExtent } from './draw-extent.ts';
+import { readGradient, isGradient, penOnLine, readShadow, shadowFilter, SHADOW_FORM, type Paint, type Shadow } from './draw-paint.ts';
+import { times, translated, rotated, scaled, IDENTITY, type Matrix } from './draw-matrix.ts';
+import { readClip, clipAttr, CLIP_FORM, type Region } from './draw-clip.ts';
+import { readImage, IMAGE_FORM } from './draw-image.ts';
 
 /** An SVG element to make: its tag, attributes, children and text. */
 export interface El {
@@ -25,6 +30,19 @@ export const svgEl = (tag: string, attrs: Record<string, string | number> = {}, 
 };
 
 const round = (n: number): string => String(Math.round(n * 100) / 100);
+/** A factor as near as 7 significant digits or 2 decimals get: a scale of 0.001 stays one, never 0. */
+const fine = (n: number): string => {
+  // seven significant digits keep a tiny number, two decimals a huge one: whichever is nearer
+  const a = Number(n.toPrecision(7)), b = Math.round(n * 100) / 100;
+  return String(Math.abs(a - n) <= Math.abs(b - n) ? a : b);
+};
+
+/**
+ * A side of a box or a radius of an ellipse, never quite 0 once rounded to the 2 decimals a picture shows: SVG
+ * paints nothing of a rect or an ellipse with no width or no height, where its pen still draws a line, as Red
+ * draws it. With no pen there is no line, and nothing of it is drawn.
+ */
+const thin = (n: number, pen: string | null): number => (pen !== null && Math.round(n * 100) === 0 ? 0.01 : n);
 
 /** Theme roles a drawing may use as colors. */
 export const DRAW_ROLES = ['primary', 'accent', 'danger', 'success', 'warning', 'muted', 'text', 'border', 'border-strong', 'surface', 'raised', 'bg'] as const;
@@ -61,8 +79,8 @@ export const DRAW_COLORS: Record<string, { h: number; c: number; light: number; 
 
 /** The commands of the dialect, and how each is written. */
 export const DRAW_COMMANDS: Record<string, string> = {
-  pen: 'pen color [percent]',
-  'fill-pen': 'fill-pen color [percent]',
+  pen: 'pen color [percent], or pen linear | radial color color ...',
+  'fill-pen': 'fill-pen color [percent], or fill-pen linear | radial color color ...',
   'line-width': 'line-width number',
   'line-cap': 'line-cap flat | square | round',
   'line-join': 'line-join miter | round | bevel',
@@ -79,6 +97,9 @@ export const DRAW_COMMANDS: Record<string, string> = {
   translate: 'translate offset',
   rotate: 'rotate angle [center]',
   scale: 'scale x y',
+  shadow: SHADOW_FORM,
+  clip: CLIP_FORM,
+  image: IMAGE_FORM,
   push: 'push [commands]',
 };
 
@@ -91,15 +112,27 @@ interface State {
   size: number;
   bold: boolean;
   italic: boolean;
+  shadows: Shadow[];
+  /** The part of the canvas shapes show in, null for all of it. */
+  clip: Region | null;
+  /** Where the space shapes are drawn in sits on the canvas. */
+  m: Matrix;
+  /**
+   * Which shadow command, and which transform, the shadows in force and the space come from, numbered in the
+   * order the block runs them: shapes that share both share a filter. Numbers, not values, so two drawings of
+   * the same shape make the same filters whatever their shadows say, and one moves into the other.
+   */
+  cast: number;
+  space: number;
 }
 
-const START: State = { pen: 'var(--tb-text)', fill: null, width: 1, cap: 'butt', join: 'miter', size: 15, bold: false, italic: false };
+const START: State = { pen: 'var(--tb-text)', fill: null, width: 1, cap: 'butt', join: 'miter', size: 15, bold: false, italic: false, shadows: [], clip: null, m: IDENTITY, cast: 0, space: 0 };
 
 /** A color word as CSS; null for off, undefined when it is no color. */
 export function drawColor(w: string): string | null | undefined {
   if (w === 'off' || w === 'none' || w === 'transparent') return null;
   if ((DRAW_ROLES as readonly string[]).includes(w)) return `var(--tb-${w})`;
-  if (DRAW_COLORS[w] !== undefined) return `var(--tb-c-${w})`;
+  if (Object.hasOwn(DRAW_COLORS, w)) return `var(--tb-c-${w})`;
   return undefined;
 }
 
@@ -109,28 +142,39 @@ export function seeThrough(color: string, part: number): string {
   return p >= 1 ? color : `color-mix(in oklch, ${color} ${round(p * 100)}%, transparent)`;
 }
 
-class DrawError extends Error {}
+export class DrawError extends Error {}
 
 /**
  * How far a stretched drawing spreads its points: x and y times the canvas's own space. Only where things are
  * spreads; sizes (radii, widths of lines, text) stay what they say.
  */
-export interface Spread { x: number; y: number }
-
-/** The SVG elements of a draw block, and what was wrong with it, if anything. Drawing stops at the first error. */
-export function drawSvg(block: Cell, spread: Spread = { x: 1, y: 1 }): { kids: El[]; error: string | null } {
-  const out: El[] = [];
-  if (block.t !== K.Block) return { kids: out, error: block.t === K.None ? null : 'draw takes a block' };
-  try {
-    run(block as BlockCell, { ...START }, out, spread);
-    return { kids: out, error: null };
-  } catch (e) {
-    if (e instanceof DrawError) return { kids: out, error: e.message };
-    throw e;
-  }
+export interface Spread {
+  x: number;
+  y: number;
+  /** The canvas's own width and height, when known: how far a shadow may fall from a shape drawn small. */
+  view?: [number, number];
 }
 
-function run(b: BlockCell, st: State, out: El[], spread: Spread): void {
+/**
+ * The SVG elements of a draw block, and what was wrong with it, if anything. Drawing stops at the first error.
+ * What shapes paint with (gradients) comes first, in a defs, with ids made from `ids`: one per canvas on a page.
+ */
+export function drawSvg(block: Cell, spread: Spread = { x: 1, y: 1 }, ids = 'tb-draw'): { kids: El[]; error: string | null } {
+  const out: El[] = [];
+  if (block.t !== K.Block) return { kids: out, error: block.t === K.None ? null : 'draw takes a block' };
+  const paint: Paint = { defs: [], ids, count: 0, filters: new Map(), view: spread.view ?? null, marks: 0, boxed: new Map() };
+  let error: string | null = null;
+  try {
+    run(block as BlockCell, { ...START }, out, spread, paint);
+  } catch (e) {
+    if (!(e instanceof DrawError)) throw e;
+    error = e.message;
+  }
+  if (paint.defs.length > 0) out.unshift(svgEl('defs', {}, paint.defs));
+  return { kids: out, error };
+}
+
+function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Paint): void {
   const d = b.s.data;
   let i = b.i;
   let into = out;
@@ -178,7 +222,16 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread): void {
     if (ps.length < least) fail(cmd);
     return ps;
   };
-  const paint = (closed: boolean): Record<string, string | number> => ({
+  // the shadows and the clip in force, on what a shape is drawn with
+  const shade = (a: Record<string, string | number>): Record<string, string | number> => {
+    if (st.shadows.length > 0) a['filter'] = shadowFilter(st.shadows, st.m, `${st.cast} ${st.space}`, kit);
+    if (st.clip !== null) {
+      const [k, v] = clipAttr(st.clip, st.m, st.space, kit);
+      a[k] = v;
+    }
+    return a;
+  };
+  const paint = (closed: boolean): Record<string, string | number> => shade({
     fill: closed && st.fill !== null ? st.fill : 'none',
     stroke: st.pen ?? 'none',
     'stroke-width': st.width,
@@ -198,7 +251,7 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread): void {
       continue;
     }
     const cmd = word(c);
-    if (cmd === null || DRAW_COMMANDS[cmd] === undefined) {
+    if (cmd === null || !Object.hasOwn(DRAW_COMMANDS, cmd)) {
       throw new DrawError(cmd === null ? `draw: a command was expected, not ${kindOf(c)}` : `draw: unknown command ${cmd}`);
     }
     i++;
@@ -207,9 +260,17 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread): void {
     switch (cmd) {
       case 'pen': case 'fill-pen': {
         const w = word(d[i]);
+        if (isGradient(w)) {
+          const g = readGradient(d, i, spread, kit);
+          i = g.i;
+          if (cmd === 'pen') st.pen = g.url;
+          else st.fill = g.url;
+          break;
+        }
         const color = w === null ? undefined : drawColor(w);
         if (color === undefined) {
-          throw new DrawError(`draw: ${cmd} takes a role (${DRAW_ROLES.join(' ')}), a color (${Object.keys(DRAW_COLORS).join(' ')}) or off`);
+          const named = w === null ? '' : `${spell((d[i] as WordCell).sym)} is not a color; `;
+          throw new DrawError(`draw: ${named}${cmd} takes a role (${DRAW_ROLES.join(' ')}), a color (${Object.keys(DRAW_COLORS).join(' ')}), off, or a gradient: linear or radial`);
         }
         i++;
         // a percent after the color: that much of it, the rest of what is under it showing through
@@ -218,6 +279,26 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread): void {
         if (part !== undefined && part.t === K.Percent) i++;
         if (cmd === 'pen') st.pen = shown;
         else st.fill = shown;
+        break;
+      }
+      case 'shadow': {
+        const r = readShadow(d, i);
+        i = r.i;
+        st.shadows = r.shadow === null ? [] : [...st.shadows, r.shadow];
+        st.cast = ++kit.marks;
+        break;
+      }
+      case 'clip': {
+        const r = readClip(d, i, spread, st.clip, st.m, ++kit.marks);
+        i = r.i;
+        if (r.block === null) {
+          st.clip = r.region;
+          break;
+        }
+        // with commands, only they are clipped, as a push: what they set ends with them
+        const g = svgEl('g');
+        into.push(g);
+        run(r.block as BlockCell, { ...st, clip: r.region }, g.kids, spread, kit);
         break;
       }
       case 'line-width': st.width = Math.max(0, number(cmd)); break;
@@ -251,20 +332,29 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread): void {
         }
         break;
       }
-      case 'line': into.push(svgEl('polyline', { points: pts(points(cmd, 2)), ...paint(false) })); break;
+      case 'line': {
+        const ps = points(cmd, 2);
+        into.push(svgEl('polyline', { points: pts(ps), ...paint(false), stroke: penOnLine(st.pen, ps, st.width, kit) ?? 'none' }));
+        break;
+      }
       case 'triangle': {
         const ps = points(cmd, 3);
         if (ps.length !== 3) fail(cmd);
-        into.push(svgEl('polygon', { points: pts(ps), ...paint(true) }));
+        into.push(svgEl('polygon', { points: pts(ps), ...paint(true), stroke: penOnLine(st.pen, ps, st.width, kit) ?? 'none' }));
         break;
       }
-      case 'polygon': into.push(svgEl('polygon', { points: pts(points(cmd, 3)), ...paint(true) })); break;
+      case 'polygon': {
+        const ps = points(cmd, 3);
+        into.push(svgEl('polygon', { points: pts(ps), ...paint(true), stroke: penOnLine(st.pen, ps, st.width, kit) ?? 'none' }));
+        break;
+      }
       case 'box': {
         const [x1, y1] = point(cmd);
         const [x2, y2] = point(cmd);
         const r = optNumber();
         const a: Record<string, string | number> = {
-          x: Math.min(x1, x2), y: Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1), ...paint(true),
+          x: Math.min(x1, x2), y: Math.min(y1, y2), width: thin(Math.abs(x2 - x1), st.pen), height: thin(Math.abs(y2 - y1), st.pen), ...paint(true),
+          stroke: penOnLine(st.pen, [[x1, y1], [x2, y2]], st.width, kit) ?? 'none',
         };
         if (r !== null) a['rx'] = r;
         into.push(svgEl('rect', a));
@@ -274,15 +364,17 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread): void {
         const [cx, cy] = point(cmd);
         const r = number(cmd);
         const ry = optNumber();
+        const stroke = penOnLine(st.pen, [[cx - r, cy - (ry ?? r)], [cx + r, cy + (ry ?? r)]], st.width, kit) ?? 'none';
         into.push(ry === null
-          ? svgEl('circle', { cx, cy, r, ...paint(true) })
-          : svgEl('ellipse', { cx, cy, rx: r, ry, ...paint(true) }));
+          ? svgEl('circle', { cx, cy, r, ...paint(true), stroke })
+          : svgEl('ellipse', { cx, cy, rx: thin(r, st.pen), ry: thin(ry, st.pen), ...paint(true), stroke }));
         break;
       }
       case 'ellipse': {
         const [x, y] = point(cmd);
         const [w, h] = size(cmd);
-        into.push(svgEl('ellipse', { cx: x + w / 2, cy: y + h / 2, rx: w / 2, ry: h / 2, ...paint(true) }));
+        const stroke = penOnLine(st.pen, [[x, y], [x + w, y + h]], st.width, kit) ?? 'none';
+        into.push(svgEl('ellipse', { cx: x + w / 2, cy: y + h / 2, rx: thin(w / 2, st.pen), ry: thin(h / 2, st.pen), ...paint(true), stroke }));
         break;
       }
       case 'arc': {
@@ -292,7 +384,8 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread): void {
         const sweep = number(cmd);
         const closed = word(d[i]) === 'closed';
         if (closed) i++;
-        into.push(svgEl('path', { d: arcPath(cx, cy, rx, ry, begin, sweep, closed), ...paint(closed) }));
+        const stroke = penOnLine(st.pen, arcExtent(cx, cy, rx, ry, begin, sweep, closed), st.width, kit) ?? 'none';
+        into.push(svgEl('path', { d: arcPath(cx, cy, rx, ry, begin, sweep, closed), ...paint(closed), stroke }));
         break;
       }
       case 'curve': {
@@ -300,7 +393,7 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread): void {
         if (ps.length > 4) fail(cmd);
         const [p0, ...rest] = ps;
         const path = `M${round(p0![0])},${round(p0![1])} ${rest.length === 2 ? 'Q' : 'C'}${pts(rest)}`;
-        into.push(svgEl('path', { d: path, ...paint(false) }));
+        into.push(svgEl('path', { d: path, ...paint(false), stroke: penOnLine(st.pen, curveExtent(ps), st.width, kit) ?? 'none' }));
         break;
       }
       case 'text': {
@@ -313,7 +406,13 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread): void {
         };
         if (st.bold) a['font-weight'] = 'bold';
         if (st.italic) a['font-style'] = 'italic';
-        into.push(svgEl('text', a, [], text(s as StringCell)));
+        into.push(svgEl('text', shade(a), [], text(s as StringCell)));
+        break;
+      }
+      case 'image': {
+        const r = readImage(d, i, spread, shade);
+        i = r.i;
+        into.push(r.el);
         break;
       }
       case 'translate': case 'rotate': case 'scale': {
@@ -321,14 +420,20 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread): void {
         if (cmd === 'translate') {
           const [x, y] = point(cmd);
           t = `translate(${round(x)} ${round(y)})`;
+          st.m = times(st.m, translated(x, y));
+          st.space = ++kit.marks;
         } else if (cmd === 'rotate') {
           const a = number(cmd);
           const c = optPoint();
           t = c === null ? `rotate(${round(a)})` : `rotate(${round(a)} ${round(c[0])} ${round(c[1])})`;
+          st.m = times(st.m, rotated(a, c));
+          st.space = ++kit.marks;
         } else {
           const x = number(cmd);
           const y = optNumber() ?? x;
-          t = `scale(${round(x)} ${round(y)})`;
+          t = `scale(${fine(x)} ${fine(y)})`;
+          st.m = times(st.m, scaled(x, y));
+          st.space = ++kit.marks;
         }
         // the rest of this block is drawn inside the transform
         const g = svgEl('g', { transform: t });
@@ -342,7 +447,7 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread): void {
         i++;
         const g = svgEl('g');
         into.push(g);
-        run(inner as BlockCell, { ...st }, g.kids, spread);
+        run(inner as BlockCell, { ...st }, g.kids, spread, kit);
         break;
       }
     }

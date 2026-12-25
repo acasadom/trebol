@@ -1,0 +1,47 @@
+Trebol [title: "Clips"]
+
+many: copy [pen off fill-pen black clip 0x0 50x100]
+repeat i 1000 [append many [box 0x0 100x100]]
+
+view [
+    global said: text "-"
+    canvas 100x100 "replace" [pen off fill-pen black clip 20x20 60x60 box 0x0 100x100]
+    canvas 100x100 "intersect" [pen off fill-pen black clip 0x0 60x60 clip 40x40 100x100 intersect box 0x0 100x100]
+    canvas 100x100 "union" [pen off fill-pen black clip 0x0 40x40 clip 60x60 100x100 union box 0x0 100x100]
+    canvas 100x100 "xor" [pen off fill-pen black clip 0x0 60x60 clip 40x40 100x100 xor box 0x0 100x100]
+    canvas 100x100 "exclude" [pen off fill-pen black clip 0x0 100x100 clip 30x30 70x70 exclude box 0x0 100x100]
+    canvas 100x100 "block" [pen off fill-pen black clip 0x0 50x100 [box 0x0 100x50] fill-pen red box 0x50 100x100]
+    canvas 100x100 "push" [pen off fill-pen black push [clip 0x0 50x100 box 0x0 100x50] box 0x50 100x100]
+    canvas 100x100 "moved" [pen off fill-pen black clip 0x0 50x100 translate 25x0 box 0x0 100x100]
+    canvas 100x100 "rotated" [pen off fill-pen black clip 0x0 50x50 rotate 45 50x50 box 0x0 100x100]
+    canvas 100x100 "in-transform" [pen off fill-pen black translate 50x0 clip 0x0 25x100 box -50x0 50x100]
+    canvas 100x100 "scaled" [pen off fill-pen black scale 2 clip 10x10 20x20 scale 0.5 box 0x0 200x200]
+    canvas 100x20 stretch "wide" [pen off fill-pen black clip 0x0 50x20 box 0x0 100x20]
+    canvas 100x100 "shadow" [pen off fill-pen red shadow 20x20 0 0 black 100% clip 0x0 50x100 box 10x10 40x40]
+    canvas 100x100 "gradient" [pen off fill-pen linear red blue clip 0x0 50x100 box 0x0 100x100]
+    canvas 100x100 "gradient-plain" [pen off fill-pen linear red blue box 0x0 100x100]
+    canvas 100x20 "line" [pen black line-width 6 clip 0x0 50x20 line 0x10 100x10]
+    canvas 200x60 "text" [pen black font [size: 40 bold] clip 0x0 100x60 text 5x5 "WWWWWWWW"]
+    canvas 200x60 "text-plain" [pen black font [size: 40 bold] text 5x5 "WWWWWWWW"]
+    canvas 100x100 "pointer" [
+        pen off fill-pen yellow back: box 0x0 100x100
+        fill-pen black clip 0x0 50x100 [top: box 0x0 100x100]
+    ] on-down [said/text: rejoin ["shape " event/shape]]
+    canvas 100x100 "pointer-ring" [
+        pen off fill-pen black clip 30x30 70x70 exclude [ring: box 0x0 100x100]
+    ] on-down [said/text: rejoin ["shape " event/shape]]
+    global h: canvas 100x100 hidden "hidden" [pen off fill-pen black clip 20x20 60x60 box 0x0 100x100]
+    global m: canvas 100x100 "moving" [pen off fill-pen black clip 0x0 20x100 box 0x0 100x100]
+    global n: canvas 100x100 "jump" [pen off fill-pen black clip 0x0 20x100 box 0x0 100x100]
+    canvas 100x100 "twin-a" [pen off fill-pen black clip 0x0 50x100 box 0x0 100x100]
+    canvas 100x100 "twin-b" [pen off fill-pen black clip 50x0 100x100 box 0x0 100x100]
+    global lots: canvas 100x100 "many" []
+    canvas 100x100 "far" [pen off fill-pen black translate -3000000x0 clip 3000000x0 3000050x100 exclude translate 3000000x0 box 0x0 100x100]
+    canvas 100x100 "tiny" [pen off fill-pen black scale 0.001 clip 10000x10000 50000x50000 scale 1000 box 0x0 100x100]
+    canvas 100x100 "control" [pen off fill-pen black box 0x0 100x100]
+    button "Show" [h/hidden: false]
+    button "Slide" [m/draw: [pen off fill-pen black clip 0x0 80x100 box 0x0 100x100]]
+    button "Jump" [n/draw: [pen off fill-pen black clip 0x0 80x100 box 0x0 100x100]]
+]
+
+lots/draw: many
