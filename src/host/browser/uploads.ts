@@ -11,6 +11,7 @@ import { int } from './drag.ts';
 import { setAsset, assetOf } from './assets.ts';
 import { address } from '../address.ts';
 import { fraction, required } from './fields.ts';
+import { setText } from './set-text.ts';
 
 export function buildUpload(face: ObjectCell, m: Mounted): HTMLElement {
   const id = `tb-${newId()}`;
@@ -235,7 +236,7 @@ export function photoSrc(frame: HTMLElement, v: Cell): string | null {
 export function syncPhoto(m: Mounted, err: string | null): void {
   const f = m.face;
   const t = str(f, 'text') ?? '';
-  m.label!.textContent = t;
+  setText(m.label!, t);
   m.label!.classList.toggle('tb-required', required(f));
   const readonly = flag(f, 'readonly');
   const choose = m.button!;
@@ -259,15 +260,15 @@ export function syncPhoto(m: Mounted, err: string | null): void {
     setAsset(img, 'src', src);
     img.alt = t;
   }
-  (choose.lastChild as HTMLElement).textContent = own(src === null ? 'choose-photo' : 'change-photo');
+  setText((choose.lastChild as HTMLElement), own(src === null ? 'choose-photo' : 'change-photo'));
   const remove = m.el.querySelector<HTMLButtonElement>('.tb-photo-remove')!;
-  remove.textContent = own('remove-photo');
+  setText(remove, own('remove-photo'));
   remove.hidden = src === null || readonly;
   remove.disabled = choose.disabled;
   // read only, there is nothing to choose: only the photo is left
   (m.el.querySelector('.tb-photo-actions') as HTMLElement).hidden = readonly;
   (m.el.querySelector('input[type="file"]') as HTMLInputElement).accept = pickerAccept(acceptList(f));
-  m.error!.textContent = err ?? '';
+  setText(m.error!, err ?? '');
   syncSent(m);
 }
 
@@ -305,22 +306,22 @@ export function webHref(url: string): string | null {
 export function syncUpload(m: Mounted, err: string | null): void {
   const f = m.face;
   const label = m.label!;
-  label.textContent = str(f, 'text') ?? '';
+  setText(label, str(f, 'text') ?? '');
   label.classList.toggle('tb-required', required(f));
   const many = flag(f, 'multiple');
   const choose = m.button!;
-  (choose.lastChild as HTMLElement).textContent = own(many ? 'choose-files' : 'choose-file');
+  setText((choose.lastChild as HTMLElement), own(many ? 'choose-files' : 'choose-file'));
   const readonly = flag(f, 'readonly');
   choose.disabled = flag(f, 'disabled') || readonly;
   choose.setAttribute('aria-invalid', err !== null ? 'true' : 'false');
   const zone = choose.parentElement!;
   // read only, there is nothing to choose: only the files are left
   zone.hidden = readonly;
-  (zone.querySelector('.tb-upload-hint') as HTMLElement).textContent = own(many ? 'drop-files' : 'drop-file');
+  setText((zone.querySelector('.tb-upload-hint') as HTMLElement), own(many ? 'drop-files' : 'drop-file'));
   const picker = zone.querySelector('input') as HTMLInputElement;
   picker.multiple = many;
   picker.accept = pickerAccept(acceptList(f));
-  m.error!.textContent = err ?? '';
+  setText(m.error!, err ?? '');
   const v = get(f, 'value');
   const files = v.t === K.Block ? v.s.data.slice(v.i).filter(x => x.t === K.Object) as ObjectCell[] : [];
   const lang = activeLanguage(host.rt);

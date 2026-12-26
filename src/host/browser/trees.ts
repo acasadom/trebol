@@ -8,6 +8,7 @@ import { type Mounted, rowOf, fire, el } from './mount.ts';
 import { type Source, type Target, insertionAt } from './drag.ts';
 import { columns, sameRow, cellText } from './tables.ts';
 import { roleField, roleOf, paintRole } from './row-roles.ts';
+import { setText } from './set-text.ts';
 
 export const CHILDREN = intern('children');
 export const EXPANDED = intern('expanded');
@@ -179,7 +180,7 @@ export function syncTree(m: Mounted): void {
   const current = items.find(e => e.tabIndex === 0 && e.hasAttribute('tabindex'))
     ?? items.find(e => e.classList.contains('tb-selected')) ?? items[0];
   for (const e of items) e.tabIndex = e === current ? 0 : -1;
-  m.empty!.textContent = str(f, 'text') ?? own('empty');
+  setText(m.empty!, str(f, 'text') ?? own('empty'));
   m.empty!.hidden = items.length > 0;
 }
 

@@ -10,6 +10,7 @@ import { type Mounted, host, newId, fire, el } from './mount.ts';
 import { calendar, openCalendar, closeCalendar } from './calendar.ts';
 import { times, openTimes, closeTimes } from './times.ts';
 import { hadCaret } from './richtext.ts';
+import { setText } from './set-text.ts';
 
 export function buildInput(face: ObjectCell, style: string, m: Mounted): HTMLElement {
   const id = `tb-${newId()}`;
@@ -182,7 +183,7 @@ export function ruleAmount(face: ObjectCell, rule: string): number | null {
 export function syncSlider(m: Mounted, err: string | null): void {
   const f = m.face;
   const input = m.input as HTMLInputElement;
-  m.label!.textContent = str(f, 'text') ?? '';
+  setText(m.label!, str(f, 'text') ?? '');
   m.label!.classList.toggle('tb-required', required(f));
   const low = ruleAmount(f, 'min') ?? 0;
   const high = ruleAmount(f, 'max') ?? 100;
@@ -195,12 +196,12 @@ export function syncSlider(m: Mounted, err: string | null): void {
   // while it is dragged, the browser draws it where the pointer is
   if (m.typing === 0 && input.valueAsNumber !== at) input.value = String(at);
   const shown = v.t === K.None ? low.toLocaleString(activeLanguage(host.rt)) : display(v);
-  m.box!.textContent = shown;
+  setText(m.box!, shown);
   input.setAttribute('aria-valuetext', shown);
   input.style.setProperty('--tb-at', `${high > low ? ((at - low) / (high - low)) * 100 : 0}%`);
   input.disabled = flag(f, 'disabled') || flag(f, 'readonly');
   input.setAttribute('aria-invalid', err !== null ? 'true' : 'false');
-  m.error!.textContent = err ?? '';
+  setText(m.error!, err ?? '');
 }
 
 export function buildRadio(face: ObjectCell, m: Mounted): HTMLElement {
@@ -280,7 +281,7 @@ export function fraction(v: Cell): number | null {
 export function syncProgress(m: Mounted): void {
   const t = str(m.face, 'text');
   const label = m.label!;
-  label.textContent = t ?? '';
+  setText(label, t ?? '');
   label.hidden = t === null;
   const track = m.box!;
   if (t !== null) track.setAttribute('aria-labelledby', label.id);
@@ -316,7 +317,7 @@ export function required(f: ObjectCell): boolean {
 
 export function syncRadio(m: Mounted, err: string | null): void {
   const f = m.face;
-  m.label!.textContent = str(f, 'text') ?? '';
+  setText(m.label!, str(f, 'text') ?? '');
   m.label!.classList.toggle('tb-required', required(f));
   const v = get(f, 'value');
   const want = v.t === K.None ? null : form(v);
@@ -327,10 +328,10 @@ export function syncRadio(m: Mounted, err: string | null): void {
   const group = m.radios![0]?.closest('[role="radiogroup"]');
   group?.querySelectorAll('.tb-radio-title').forEach((t, i) => {
     const g = entriesOf(f).filter(isGroup)[i];
-    if (g) t.textContent = translate(g.title, host.rt);
+    if (g) setText(t, translate(g.title, host.rt));
   });
   group?.setAttribute('aria-invalid', err !== null ? 'true' : 'false');
   group?.setAttribute('aria-required', required(f) ? 'true' : 'false');
-  m.error!.textContent = err ?? '';
+  setText(m.error!, err ?? '');
 }
 

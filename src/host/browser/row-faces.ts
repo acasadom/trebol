@@ -8,6 +8,7 @@ import { get, str, flag, children } from './faces.ts';
 import { type Mounted, byCtx, newId, fire, el, build } from './mount.ts';
 import { required } from './fields.ts';
 import { placesOf, moveFaces } from './moves.ts';
+import { setText } from './set-text.ts';
 
 export function buildRowsField(m: Mounted): HTMLElement {
   const id = `tb-${newId()}`;
@@ -30,9 +31,9 @@ export function buildRowsField(m: Mounted): HTMLElement {
 
 export function syncRowsField(m: Mounted, err: string | null): void {
   const f = m.face;
-  m.label!.textContent = str(f, 'text') ?? '';
+  setText(m.label!, str(f, 'text') ?? '');
   m.label!.classList.toggle('tb-required', required(f));
-  m.error!.textContent = err ?? '';
+  setText(m.error!, err ?? '');
   // code gave it a new value or changed its flags: the dialect makes the rows again
   const v = get(f, 'value');
   const now = [v.t === K.Block ? v.s : null, flag(f, 'readonly'), flag(f, 'disabled')];
@@ -73,12 +74,12 @@ export function buildPartsField(m: Mounted): HTMLElement {
 /** Its label, hint and error; and when code gave it a new value (a map, an object, none), the dialect fills its parts. */
 export function syncParts(m: Mounted, err: string | null): void {
   const f = m.face;
-  m.label!.textContent = str(f, 'text') ?? '';
+  setText(m.label!, str(f, 'text') ?? '');
   m.label!.classList.toggle('tb-required', required(f));
   const hint = m.box!.nextElementSibling as HTMLElement;
-  hint.textContent = str(f, 'hint') ?? '';
+  setText(hint, str(f, 'hint') ?? '');
   hint.hidden = hint.textContent === '';
-  m.error!.textContent = err ?? '';
+  setText(m.error!, err ?? '');
   m.box!.setAttribute('aria-invalid', err !== null ? 'true' : 'false');
   const v = get(f, 'value');
   const now = v.t === K.Map ? v.s : v.t === K.Object ? v.ctx : v.t;
