@@ -202,17 +202,45 @@ export function leave(e: HTMLElement, at: DOMRect): void {
 
 // --- shown and hidden --------------------------------------------------------------
 
-/** The faces folding away now, so a face shown again stops folding. */
-const folding = new WeakMap<HTMLElement, Animation>();
+/** The faces folding away now, each with what hides it once folded, so a face shown again stops folding. */
+const folding = new Map<HTMLElement, { a: Animation; done: () => void }>();
 
 /** Whether a face is folding away now. */
 export function isFolding(e: HTMLElement): boolean {
   return folding.has(e);
 }
 
+/** A face folding away stops at once, without its end: it is shown again, or hidden by its caller. */
+export function stopFolding(e: HTMLElement): void {
+  const f = folding.get(e);
+  folding.delete(e);
+  f?.a.cancel();
+}
+
+/**
+ * Every face folding inside `root` ends now, hidden: what holds them went off show (a dialog closed),
+ * so the fold would be unseen and still running when it shows again.
+ */
+export function settleFolds(root: Node): void {
+  for (const [e, f] of [...folding]) {
+    if (e === root || !root.contains(e)) continue;
+    folding.delete(e);
+    f.a.cancel();
+    f.done();
+  }
+}
+
+/** Closing a dialog settles the folds inside it; listened for once, when the first fold starts. */
+let watching = false;
+function watchClosing(): void {
+  if (watching) return;
+  watching = true;
+  document.addEventListener('close', ev => { if (ev.target instanceof Node) settleFolds(ev.target); }, true);
+}
+
 /** A face shown again unfolds: from no height, if it lies among others one above another, and from clear. */
 export function unfold(e: HTMLElement): void {
-  folding.get(e)?.cancel();
+  stopFolding(e);
   const h = e.getBoundingClientRect().height;
   const stacked = stackedIn(e);
   const frames: Keyframe[] = stacked && h > 0
@@ -229,12 +257,13 @@ export function fold(e: HTMLElement, done: () => void): void {
     ? [{ height: `${h}px`, opacity: 1, overflow: 'hidden' }, { height: '0px', opacity: 0, overflow: 'hidden', marginTop: '0px', marginBottom: '0px', paddingTop: '0px', paddingBottom: '0px' }]
     : [{ opacity: 1 }, { opacity: 0 }];
   const a = e.animate(frames, { duration: duration() * 0.8, easing: EASE });
-  folding.set(e, a);
+  watchClosing();
+  folding.set(e, { a, done });
   a.onfinish = () => {
+    if (folding.get(e)?.a !== a) return;
     folding.delete(e);
     done();
   };
-  a.oncancel = () => folding.delete(e);
 }
 
 /** Whether a face lies among others one above another, so its height can open. */

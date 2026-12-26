@@ -15,6 +15,7 @@ const APP = `Trebol [title: "Hidden in a dialog"]
 view [
     button "Run" [msg/hidden: true  open d]
     button "Show" [msg/hidden: false  open d]
+    button "Open" [open d]
     global d: dialog "Job" [
         global msg: text "Done."
         button "Hide now" [msg/hidden: true]
@@ -52,6 +53,17 @@ async function open(kind: BrowserType): Promise<Page> {
 }
 
 type Seen = { open: boolean; opacity: number; shown: boolean; hiddenClass: boolean };
+
+/** Clicks "Hide now", closes the dialog while the text still folds, then clicks `button` and samples as framesAfter. */
+async function foldCutShort(page: Page, button: string): Promise<Seen[]> {
+  await framesAfter(page, 'Show');
+  await page.evaluate(() => new Promise<void>(done => {
+    const click = (name: string): void => Array.from(document.querySelectorAll('button')).find(x => x.textContent!.trim() === name)!.click();
+    click('Hide now');
+    setTimeout(() => { click('Finish'); setTimeout(done, 30); }, 40);
+  }));
+  return framesAfter(page, button);
+}
 
 /** Clicks `button`, then samples "Done." every frame for 400 ms: whether its dialog is open, its opacity, whether it is on show. */
 async function framesAfter(page: Page, button: string): Promise<Seen[]> {
@@ -93,5 +105,26 @@ for (const [name, kind] of [['Chromium', chromium], ['WebKit', webkit]] as const
     const frames = await framesAfter(page, 'Hide now');
     assert.ok(frames.some(f => f.shown && f.opacity > 0 && f.opacity < 1), 'seen fading');
     assert.equal(frames.at(-1)!.hiddenClass, true, 'hidden once folded');
+  });
+
+  test(`${name}: a face shown again while its dialog closed mid-fold is fully shown when the dialog opens`, async () => {
+    const page = await open(kind);
+    const frames = (await foldCutShort(page, 'Show')).filter(f => f.open);
+    assert.ok(frames.length > 0, 'the dialog opened');
+    assert.deepEqual(frames.filter(f => !f.shown || f.opacity < 1), [], 'shown whole from the first frame, not fading in');
+  });
+
+  test(`${name}: a dialog opened again after closing mid-fold shows its face hidden`, async () => {
+    const page = await open(kind);
+    const frames = (await foldCutShort(page, 'Open')).filter(f => f.open);
+    assert.ok(frames.length > 0, 'the dialog opened');
+    assert.deepEqual(frames.filter(f => f.shown || !f.hiddenClass), [], 'hidden from the first frame, not still fading out');
+  });
+
+  test(`${name}: a face left hidden while its dialog closed mid-fold is hidden when the dialog opens`, async () => {
+    const page = await open(kind);
+    const frames = (await foldCutShort(page, 'Run')).filter(f => f.open);
+    assert.ok(frames.length > 0, 'the dialog opened');
+    assert.deepEqual(frames.filter(f => f.shown || !f.hiddenClass), [], 'hidden from the first frame, not still fading out');
   });
 }

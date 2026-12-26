@@ -8,7 +8,7 @@ import { K, form, intern, text, blockOf, type Cell, type ObjectCell, type BlockC
 import { translate } from '../index.ts';
 import { runNow, type HostTask } from '../scheduler.ts';
 import { devLog } from '../devlog.ts';
-import { changeScreen, mayMove, unfold, fold, isFolding } from '../motion.ts';
+import { changeScreen, mayMove, unfold, fold, isFolding, stopFolding } from '../motion.ts';
 import { get, str, optionText, entriesOf, isGroup, optionsOf, optionsKey, fillSelect, own, display, flag, word, paneFaces, paneMoved, drawnStyle, frameRole } from './faces.ts';
 import { type Mounted, host, byNode, byCtx, dirty, reactors, newReactor, reacting, fire, el, INPUTS, syncMark, iconLabel, appendChildren, setNewReactor, setReacting } from './mount.ts';
 import { isData } from './drag.ts';
@@ -65,6 +65,8 @@ function draw(m: Mounted): void {
   m.el.toggleAttribute('data-tb-still', flag(f, 'still'));
   // a face shown or hidden after it was first on the page unfolds or folds away
   const wasHidden = m.el.classList.contains('tb-hidden');
+  // a fold whose holder went off show (a dialog closed mid-fold) stops: shown or hidden, it is drawn as it ends
+  if (isFolding(m.el) && !mayMove(m.el)) stopFolding(m.el);
   const turned = style !== 'dialog' && hidden !== wasHidden && m.el.dataset['tb'] !== undefined && m.el.isConnected && mayMove(m.el);
   if (hidden && style !== 'dialog' && !(turned || isFolding(m.el))) cls.push('tb-hidden');
   if (flag(f, 'fill')) cls.push('tb-fill');
