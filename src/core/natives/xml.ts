@@ -24,6 +24,9 @@ import { pushAll } from '../arrays.ts';
 
 const used = (c: Cell): boolean => c === TRUE;
 const NAME = /^[A-Za-z_][A-Za-z0-9_-]*$/;
+// XML's own Name production (XML 1.0, section 2.3)
+const START = ':A-Z_a-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u02FF\u0370-\u037D\u037F-\u1FFF\u200C\u200D\u2070-\u218F\u2C00-\u2FEF\u3001-\uD7FF\uF900-\uFDCF\uFDF0-\uFFFD\u{10000}-\u{EFFFF}';
+export const XML_NAME = new RegExp(`^[${START}][${START}\\-.0-9\u00B7\u0300-\u036F\u203F\u2040]*$`, 'u');
 
 /** A tag or attribute name: a word when it reads as one. */
 function nameCell(n: string): Cell {
@@ -168,11 +171,14 @@ function nameText(c: Cell): string | null {
   return null;
 }
 
+/** The error for a name XML cannot have, which would otherwise write markup of its own. */
+const badName = (name: string): string => `${JSON.stringify(name)} is not an XML name`;
+
 /** none as a value, or the word none as a block written in code has it. */
 const isNone = (c: Cell): boolean => c.t === K.None || (c.t === K.Word && spell(c.sym).toLowerCase() === 'none');
 
 /** Attributes from a map, an object or a block of names and values; none values are left out. */
-function attsText(c: Cell): string | null {
+function attsText(c: Cell): string | { error: string } | null {
   const pairs: Cell[] = [];
   if (isNone(c)) return '';
   if (c.t === K.Map) pushAll(pairs, c.s.data);
@@ -183,6 +189,7 @@ function attsText(c: Cell): string | null {
   for (let k = 0; k + 1 < pairs.length; k += 2) {
     const name = nameText(pairs[k]!);
     if (name === null) return null;
+    if (!XML_NAME.test(name)) return { error: badName(name) };
     if (!isNone(pairs[k + 1]!)) s += ` ${name}="${escapeAttr(fieldText(pairs[k + 1]!))}"`;
   }
   return s;
@@ -209,8 +216,10 @@ export function writeXml(nodes: Cell[]): { xml: string } | { error: string } {
     }
     const tag = nameText(name);
     if (tag === null) return { error: `a node's name is a word or a string, not ${fieldText(name)}` };
+    if (!XML_NAME.test(tag)) return { error: badName(tag) };
     const a = attsText(atts);
     if (a === null) return { error: `the attributes of <${tag}> are a map, an object or a block` };
+    if (typeof a !== 'string') return a;
     const inner = content.t === K.Block ? content.s.data.slice(content.i) : isNone(content) ? [] : null;
     if (inner === null) {
       // a value as content is its text

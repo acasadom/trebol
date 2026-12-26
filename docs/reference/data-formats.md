@@ -192,6 +192,9 @@ Values are written as `to-csv` writes them: dates in ISO 8601, amounts as plain 
 value is `none` is left out. `/declaration` starts with `<?xml version="1.0" encoding="UTF-8"?>`, which a
 whole document needs; without it the text can also go inside other XML.
 
+A tag or attribute name must be one XML allows (`fe:Facturae`, `xml:lang`, `año-2.0`); any other, such as one
+with spaces, `<` or `>`, is a `script/bad-xml` error, so a name taken from data cannot write markup of its own.
+
 (fn-to-query)=
 ## to-query
 
