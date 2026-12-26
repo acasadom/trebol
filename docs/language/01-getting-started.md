@@ -128,8 +128,10 @@ port, and `--api api.ts` lets a module of yours answer requests before the files
 `handleApi(req, res, url)` answers the ones it knows and gives `false` for the rest, so an app can bring a
 small server of its own while it is being written. When the app's server is one of its own, in any language,
 `--proxy /api=http://localhost:8080` sends every request under `/api` to it, WebSockets and event streams
-included (see [Talking to a server](../ui/09-server.md)). Only this machine reaches it; `--host` opens it to the network,
-to try the app on a phone, and then anyone on the network can read the folder.
+included (see [Talking to a server](../ui/09-server.md)). Only this machine reaches it, and only by a local name
+(`localhost`, `127.0.0.1`), so a page of another site cannot read the folder through it; hidden files and folders
+(`.env`, `.git`) are never served. `--host` opens it to the network, to try the app on a phone, and then anyone on the
+network can read the folder.
 
 ## Trebol in the editor
 

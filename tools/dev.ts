@@ -133,6 +133,14 @@ async function above(root: string, urlPath: string): Promise<string | null> {
   }
 }
 
+/** Whether a Host header names this machine. Another name reaching a server that only this machine
+ * can reach is a page of another site whose DNS name was pointed here (DNS rebinding). */
+export function localHost(host: string | undefined): boolean {
+  if (host === undefined) return false;
+  const name = host.replace(/:\d+$/, '').toLowerCase();
+  return name === 'localhost' || name.endsWith('.localhost') || name === '[::1]' || /^127\.\d+\.\d+\.\d+$/.test(name);
+}
+
 /** Whether a peer address is this machine. */
 export function loopback(address: string | undefined): boolean {
   return address !== undefined && (address === '::1' || address.startsWith('127.') || address.startsWith('::ffff:127.'));
@@ -157,6 +165,7 @@ export async function startDev(options: DevOptions = {}): Promise<Dev> {
     // a request no browser sends (a bad URL or escape) gets a 400; it must not stop the server
     const url = requestUrl(req);
     if (url === null) return void res.writeHead(400, { 'content-type': 'text/plain' }).end('bad request');
+    if (options.open !== true && !localHost(req.headers.host)) return void res.writeHead(403, { 'content-type': 'text/plain' }).end('not this host');
     if (url.pathname === '/__reload') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
       res.write(': connected\n\n');
@@ -181,6 +190,8 @@ export async function startDev(options: DevOptions = {}): Promise<Dev> {
     }
     const name = decoded(url.pathname);
     if (name === null) return void res.writeHead(400, { 'content-type': 'text/plain' }).end('bad request');
+    // .env, .git and other hidden files hold secrets, never pages
+    if (name.split('/').some(part => part.startsWith('.') && part !== '.' && part !== '..')) return void res.writeHead(403).end();
     let path = name.startsWith(PREFIX) ? inside(TREBOL, name.slice(PREFIX.length)) : inside(root, name);
     // import 'name looks for node_modules/name/ going up: the folder's own, or one of a folder above it
     if (path !== null && name.startsWith('/node_modules/') && !(await stat(path).catch(() => null))) path = await above(root, name) ?? path;
@@ -220,7 +231,7 @@ export async function startDev(options: DevOptions = {}): Promise<Dev> {
 
   server.on('upgrade', (req: IncomingMessage, socket: Duplex, head: Buffer) => {
     const url = requestUrl(req);
-    if (url === null) return void socket.destroy();
+    if (url === null || (options.open !== true && !localHost(req.headers.host))) return void socket.destroy();
     const proxy = proxyFor(proxies, url.pathname);
     if (proxy !== null) forwardUpgrade(proxy, req, socket, head);
     else if (upgrade === null || !upgrade(req, socket, head, url)) socket.destroy();
