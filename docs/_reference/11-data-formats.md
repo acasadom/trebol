@@ -82,8 +82,9 @@ attributes are a map, or `none` when it has none. A text is `none`, the text and
 Names are words when they read as one, as the keys of `load-json`, and strings otherwise: `"fe:Facturae"`,
 `"xmlns:fe"`. Entities (`&amp;`, `&#233;`) and CDATA sections load as text; an entity XML does not define
 stays as written. Comments, processing instructions, the `<?xml ...?>` line, the DOCTYPE and the spaces only
-between tags are left out. A tag that is never closed, or closed by another, is a syntax error that says
-on which line.
+between tags are left out. A tag that is never closed, or closed by another, a name XML does not allow
+(`<1a/>`) and an attribute given twice are syntax errors that say on which line. A fragment loads too, as
+`to-xml` writes one: several elements one after another, and text around them.
 
 In a block written in code, `none` is a word, not the `none` value that `load-xml` puts there: both mold
 the same, but they are not equal. Compare loaded XML with `none? name`.

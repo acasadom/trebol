@@ -123,14 +123,20 @@ export function parseXml(src: string): Cell[] | string {
       if (m === null) return `a < on line ${lineAt(i)} starts no tag; write it &lt;`;
       flush();
       const name = m[1]!;
+      if (!XML_NAME.test(name)) return `<${name}> on line ${lineAt(i)} is not an XML name`;
       let k = i + m[0].length;
       const atts: Cell[] = [];
+      const seen = new Set<string>();
       for (;;) {
         while (k < n && /\s/.test(src[k]!)) k++;
         if (k >= n) return `<${name}> on line ${lineAt(i)} never ends`;
         if (src[k] === '>' || src.startsWith('/>', k)) break;
         const a = at(ATTRIBUTE, k);
         if (a === null) return `an attribute of <${name}> on line ${lineAt(k)} is not written right`;
+        if (!XML_NAME.test(a[1]!)) return `${a[1]} of <${name}> on line ${lineAt(k)} is not an XML name`;
+        // a second value for the same attribute: readers would disagree on which one counts
+        if (seen.has(a[1]!)) return `<${name}> on line ${lineAt(k)} has ${a[1]} twice`;
+        seen.add(a[1]!);
         atts.push(nameCell(a[1]!), string(decode(a[2]!.slice(1, -1))));
         k += a[0].length;
       }
