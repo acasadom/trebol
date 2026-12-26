@@ -11,6 +11,7 @@ import { get, str, flag } from './faces.ts';
 import { type Mounted, newId, fire, el } from './mount.ts';
 import { fireEvent } from './events.ts';
 import { required } from './fields.ts';
+import { setText } from './set-text.ts';
 
 /** What was last given to or taken from each widget, as JSON, so a repaint sets only what changed. */
 export const widgetSet = new WeakMap<HTMLElement, { value: string; props: string }>();
@@ -111,7 +112,7 @@ function runsScript(v: unknown): boolean {
 export function syncWidget(m: Mounted, err: string | null): void {
   const f = m.face;
   const t = str(f, 'text') ?? '';
-  m.label!.textContent = t;
+  setText(m.label!, t);
   m.label!.hidden = t === '';
   m.label!.classList.toggle('tb-required', required(f));
   const node = m.box! as HTMLElement & { value?: unknown; disabled?: boolean; readOnly?: boolean };
@@ -143,5 +144,5 @@ export function syncWidget(m: Mounted, err: string | null): void {
   if ('readOnly' in node) node.readOnly = flag(f, 'readonly');
   node.setAttribute('aria-invalid', err !== null ? 'true' : 'false');
   if (t !== '') node.setAttribute('aria-label', t);
-  m.error!.textContent = err ?? '';
+  setText(m.error!, err ?? '');
 }

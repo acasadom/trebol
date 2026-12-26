@@ -15,6 +15,7 @@ import { columns, cellText } from './tables.ts';
 import { watchSize } from './sizes.ts';
 import { followsPointer } from './canvas-events.ts';
 import { setAsset } from './assets.ts';
+import { setText } from './set-text.ts';
 
 export const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -225,7 +226,7 @@ export function chartFormat(sample: Cell | null): (n: number) => string {
 export function syncChart(m: Mounted): void {
   const p = m.kids as ChartParts;
   const t = str(m.face, 'text');
-  p.caption.textContent = t ?? '';
+  setText(p.caption, t ?? '');
   p.caption.hidden = t === null;
   drawChart(m);
   srTable(m);
