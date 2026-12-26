@@ -109,8 +109,8 @@ test('the browser runtime is one module with the UI dialect inside', async () =>
   // `from "./x.js"`, not the text "from" (a word of the machines' graph)
   assert.doesNotMatch(js, /^import\b|\bimport\s*\(\s*["'`]|\bfrom\s*["'][\w./@-]/m);
   assert.equal(js.match(/\bimport\s*\(/g)?.length, 1);
-  // with Inter next to it, and next to the host of trebol/browser
-  for (const dir of ['fonts', join('lib', 'host', 'fonts')]) assert.ok(existsSync(join(pkg, 'dist', dir, 'inter-latin.woff2')), dir);
+  // with Inter next to it (the host of trebol/browser loads the same copy)
+  assert.ok(existsSync(join(pkg, 'dist', 'fonts', 'inter-latin.woff2')));
   for (const name of ['ui.trb', 'i18n.trb', 'dialect/faces.trb', 'dialect/events.trb']) {
     const first = readFileSync(join(ROOT, 'src', 'ui', name), 'utf8').split('\n').find(l => l !== '' && !l.startsWith('; A part'))!;
     assert.ok(js.includes(JSON.stringify(first).slice(1, -1)), `${name} is inside`);
