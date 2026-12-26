@@ -286,6 +286,12 @@ describe('http', () => {
       assert.equal(await ev('read-clipboard'), 'none');
       assert.equal(await ev('browse https://example.org/a?b=1 browse %help.html'), '');
       assert.deepEqual(opened, ['https://example.org/a?b=1', 'help.html']);
+      // an address that would run code in the page is refused; a file! named like one stays a file
+      assert.equal(await evErr('browse to url! "javascript:alert(1)"'), 'no-browse');
+      assert.equal(await evErr('browse to url! "JavaScript:alert(1)"'), 'no-browse');
+      assert.equal(await evErr('browse to url! "data:text/html,<b>x</b>"'), 'no-browse');
+      assert.equal(await ev('browse mailto:ana@example.org browse to file! "javascript:alert(1)"'), '');
+      assert.deepEqual(opened.slice(2), ['mailto:ana@example.org', './javascript:alert(1)']);
       assert.equal(await ev('write-clipboard "Año 2026"'), 'true');
       assert.equal(await ev('read-clipboard'), '"Año 2026"');
       page.writeClipboard = () => Promise.resolve(false);

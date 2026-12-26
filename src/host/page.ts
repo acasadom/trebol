@@ -5,7 +5,7 @@
 // They go through `page`, so the console can open the system's browser and
 // the tests can watch what was asked; a host without them gives an access error.
 
-import { NONE, UNSET, native, value, string, text, logic, throwError, type Cell, type StringCell } from '../core/index.ts';
+import { K, NONE, UNSET, native, value, string, text, logic, throwError, type Cell, type StringCell } from '../core/index.ts';
 
 const nav = (): Navigator | undefined => (globalThis as { navigator?: Navigator }).navigator;
 
@@ -32,8 +32,18 @@ export const page = {
   },
 };
 
+// The schemes browse opens: a javascript: or data: address from data would run code in the page.
+const OPENS = new Set(['http', 'https', 'mailto', 'tel', 'file']);
+const SCHEME = /^([a-z][a-z0-9+.-]*):/i;
+
 native('browse', '["Opens a web address in a new tab." url [url! file!]]', (_t, f) => {
-  if (!page.open(text(f.args[0] as StringCell))) return throwError('access', 'no-browse', 'this host cannot open web addresses');
+  const arg = f.args[0] as StringCell;
+  let url = text(arg);
+  const scheme = SCHEME.exec(url)?.[1]!.toLowerCase();
+  // a file! is a path: one that reads like a scheme is taken from here, as a file of that name
+  if (arg.t === K.File) { if (scheme !== undefined) url = './' + url; }
+  else if (scheme === undefined || !OPENS.has(scheme)) return throwError('access', 'no-browse', `browse opens http, https, mailto, tel and file addresses, not ${url}`);
+  if (!page.open(url)) return throwError('access', 'no-browse', 'this host cannot open web addresses');
   return value(UNSET);
 });
 
