@@ -14,6 +14,7 @@
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { handleLive } from './live/server.ts';
+import { sameOrigin, MAX_BODY } from './origin.ts';
 
 export { handleUpgrade } from './live/server.ts';
 
@@ -32,9 +33,15 @@ function send(res: ServerResponse, status: number, body?: unknown): void {
   res.end(body === undefined ? '' : JSON.stringify(body));
 }
 
-async function readJson(req: IncomingMessage): Promise<Record<string, unknown> | null> {
+/** The body as a JSON object; null when it is not one, 'too big' past MAX_BODY. */
+async function readJson(req: IncomingMessage): Promise<Record<string, unknown> | null | 'too big'> {
   const chunks: Buffer[] = [];
-  for await (const c of req) chunks.push(c as Buffer);
+  let size = 0;
+  for await (const c of req) {
+    size += (c as Buffer).length;
+    if (size > MAX_BODY) return 'too big';
+    chunks.push(c as Buffer);
+  }
   try {
     const v: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'));
     return typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
@@ -65,10 +72,14 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse, url: 
   const id = m[1] !== undefined ? Number(m[1]) : null;
   const at = id === null ? -1 : clients.findIndex(c => c.id === id);
   const method = req.method ?? 'GET';
+  // a page of another site must not change the records
+  if (method !== 'GET' && method !== 'HEAD' && !sameOrigin(req)) return send(res, 403, { error: 'Not from this site' }), true;
   if (id === null) {
     if (method === 'GET') return send(res, 200, clients), true;
     if (method === 'POST') {
-      const c = clientFrom(await readJson(req), nextId);
+      const body = await readJson(req);
+      if (body === 'too big') return send(res, 413, { error: 'The body is too big' }), true;
+      const c = clientFrom(body, nextId);
       if (typeof c === 'string') return send(res, 422, { error: c }), true;
       nextId++;
       clients.push(c);
@@ -78,7 +89,9 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse, url: 
     if (at < 0) return send(res, 404, { error: 'No such client' }), true;
     if (method === 'GET') return send(res, 200, clients[at]), true;
     if (method === 'PUT') {
-      const c = clientFrom(await readJson(req), id);
+      const body = await readJson(req);
+      if (body === 'too big') return send(res, 413, { error: 'The body is too big' }), true;
+      const c = clientFrom(body, id);
       if (typeof c === 'string') return send(res, 422, { error: c }), true;
       clients[at] = c;
       return send(res, 200, c), true;

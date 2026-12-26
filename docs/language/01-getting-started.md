@@ -126,7 +126,8 @@ console runs what it is given instead, so a script can come through a pipe: `ech
 `dev` serves the folder (the current one by default) at <http://localhost:5173/>; `--port 8080` picks another
 port, and `--api api.ts` lets a module of yours answer requests before the files are served: its
 `handleApi(req, res, url)` answers the ones it knows and gives `false` for the rest, so an app can bring a
-small server of its own while it is being written. When the app's server is one of its own, in any language,
+small server of its own while it is being written (`examples/api.ts` is one: it refuses changes and
+WebSockets that a page of another site sends, by the request's `Origin`, and bodies over 64 KB). When the app's server is one of its own, in any language,
 `--proxy /api=http://localhost:8080` sends every request under `/api` to it, WebSockets and event streams
 included (see [Talking to a server](../ui/09-server.md)). Only this machine reaches it, and only by a local name
 (`localhost`, `127.0.0.1`), so a page of another site cannot read the folder through it; hidden files and folders
