@@ -31,6 +31,10 @@ export function mayMove(el?: Element | null): boolean {
   if (el?.closest('[data-tb-still]')) return false;
   if (typeof matchMedia !== 'function' || typeof Element.prototype.animate !== 'function') return false;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+  // what holds it is not on show (a closed dialog or popover, a hidden pane): a move there is never seen, and
+  // would still be running when it shows. The holder is asked, as a face about to unfold is hidden itself.
+  const holder = el?.parentElement;
+  if (holder && typeof holder.checkVisibility === 'function' && !holder.checkVisibility()) return false;
   return document.visibilityState !== 'hidden' && duration() > 0;
 }
 
