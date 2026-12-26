@@ -41,12 +41,33 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
   }
 }
 
+/** The path of a request, or null when its URL is not one. */
+function pathOf(req: IncomingMessage): string | null {
+  try {
+    return new URL(req.url ?? '/', 'http://localhost').pathname.replace(/\/$/, '');
+  } catch {
+    return null;
+  }
+}
+
+/** A URL path piece with its escapes read, or null when one is malformed. */
+function decoded(s: string): string | null {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return null;
+  }
+}
+
 async function answer(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  const path = new URL(req.url ?? '/', 'http://localhost').pathname.replace(/\/$/, '');
+  const path = pathOf(req);
+  if (path === null) return send(res, 400, { error: 'Bad request' });
   if (req.method === 'GET' && path === '/parts') return send(res, 200, parts);
   const m = /^\/parts\/([^/]+)$/.exec(path);
   if (req.method === 'GET' && m !== null) {
-    const p = parts.find(x => x.part === decodeURIComponent(m[1]!));
+    const name = decoded(m[1]!);
+    if (name === null) return send(res, 400, { error: 'Bad request' });
+    const p = parts.find(x => x.part === name);
     return p === undefined ? send(res, 404, { error: 'No such part' }) : send(res, 200, p);
   }
   if (req.method === 'POST' && path === '/orders') {
@@ -88,7 +109,7 @@ desk.on('connection', ws => {
 export function startSupplier(port = SUPPLIER_PORT): Promise<Server> {
   const server = createServer((req, res) => void answer(req, res));
   server.on('upgrade', (req, socket, head) => {
-    if (new URL(req.url ?? '/', 'http://localhost').pathname !== '/desk') return void socket.destroy();
+    if (pathOf(req) !== '/desk') return void socket.destroy();
     desk.handleUpgrade(req, socket, head, ws => desk.emit('connection', ws, req));
   });
   return new Promise((resolve, reject) => {

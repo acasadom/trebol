@@ -100,6 +100,24 @@ function importMap(): string {
   return `<script type="importmap">${JSON.stringify({ imports })}</script>`;
 }
 
+/** The URL of a request, or null when it is not one. */
+export function requestUrl(req: IncomingMessage): URL | null {
+  try {
+    return new URL(req.url ?? '/', 'http://x');
+  } catch {
+    return null;
+  }
+}
+
+/** A URL path with its escapes read, or null when one is malformed. */
+export function decoded(path: string): string | null {
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return null;
+  }
+}
+
 /** Joins a URL path to a folder; null when it would leave the folder. */
 function inside(dir: string, urlPath: string): string | null {
   const path = normalize(join(dir, urlPath));
@@ -136,7 +154,9 @@ export async function startDev(options: DevOptions = {}): Promise<Dev> {
   const asked = new Set<string>();
 
   const server = createServer(async (req, res) => {
-    const url = new URL(req.url ?? '/', 'http://x');
+    // a request no browser sends (a bad URL or escape) gets a 400; it must not stop the server
+    const url = requestUrl(req);
+    if (url === null) return void res.writeHead(400, { 'content-type': 'text/plain' }).end('bad request');
     if (url.pathname === '/__reload') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
       res.write(': connected\n\n');
@@ -159,7 +179,8 @@ export async function startDev(options: DevOptions = {}): Promise<Dev> {
       });
       if (answered) return;
     }
-    const name = decodeURIComponent(url.pathname);
+    const name = decoded(url.pathname);
+    if (name === null) return void res.writeHead(400, { 'content-type': 'text/plain' }).end('bad request');
     let path = name.startsWith(PREFIX) ? inside(TREBOL, name.slice(PREFIX.length)) : inside(root, name);
     // import 'name looks for node_modules/name/ going up: the folder's own, or one of a folder above it
     if (path !== null && name.startsWith('/node_modules/') && !(await stat(path).catch(() => null))) path = await above(root, name) ?? path;
@@ -198,7 +219,8 @@ export async function startDev(options: DevOptions = {}): Promise<Dev> {
   });
 
   server.on('upgrade', (req: IncomingMessage, socket: Duplex, head: Buffer) => {
-    const url = new URL(req.url ?? '/', 'http://x');
+    const url = requestUrl(req);
+    if (url === null) return void socket.destroy();
     const proxy = proxyFor(proxies, url.pathname);
     if (proxy !== null) forwardUpgrade(proxy, req, socket, head);
     else if (upgrade === null || !upgrade(req, socket, head, url)) socket.destroy();
