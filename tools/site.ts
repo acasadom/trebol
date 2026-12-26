@@ -9,9 +9,10 @@
 // _trebol/host/browser.js this way, and _trebol/workshop.js, the pretend server
 // of the UI tutorial (docs/_servers/workshop.ts), which answers their requests to /api/.
 
-import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { stripTypeScriptTypes } from 'node:module';
+import { replaceDir } from './replace-dir.ts';
 
 const SRC = join(import.meta.dirname, '..', 'src');
 const PARTS = ['core', 'host', 'ui'];
@@ -35,7 +36,7 @@ function copy(from: string, to: string): void {
 
 /** Writes the runtime into `out`, replacing what was there. */
 export function writeRuntime(out: string): void {
-  rmSync(out, { recursive: true, force: true });
+  replaceDir(out);
   for (const part of PARTS) copy(join(SRC, part), join(out, part));
   writeFileSync(join(out, 'workshop.js'), toJs(readFileSync(WORKSHOP, 'utf8')));
 }
