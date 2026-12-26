@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { connect } from 'node:net';
 import type { AddressInfo } from 'node:net';
-import { startSupplier } from '../docs/_servers/supplier.ts';
+import { fromThisMachine, startSupplier } from '../docs/_servers/supplier.ts';
 
 /** The status line the supplier answers a raw request with. */
 function raw(port: number, request: string): Promise<string> {
@@ -31,4 +31,24 @@ test('a malformed URL gets a 400 and the supplier goes on answering', async () =
     server.closeAllConnections();
     await new Promise(r => server.close(r));
   }
+});
+
+test('an order too big to be one gets a 413', async () => {
+  const server = await startSupplier(0);
+  const port = (server.address() as AddressInfo).port;
+  try {
+    const body = JSON.stringify({ parts: Array(50_000).fill('bell') });
+    const res = await fetch(`http://127.0.0.1:${port}/orders`, { method: 'POST', body });
+    assert.equal(res.status, 413);
+    const ok = await fetch(`http://127.0.0.1:${port}/orders`, { method: 'POST', body: '{"parts": ["bell"]}' });
+    assert.equal(ok.status, 200);
+  } finally {
+    server.closeAllConnections();
+    await new Promise(r => server.close(r));
+  }
+});
+
+test('only this machine reaches the supplier', () => {
+  for (const a of ['127.0.0.1', '::1', '::ffff:127.0.0.1']) assert.equal(fromThisMachine(a), true, a);
+  for (const a of ['192.168.1.20', '::ffff:10.0.0.1', 'fe80::1', undefined]) assert.equal(fromThisMachine(a), false, String(a));
 });

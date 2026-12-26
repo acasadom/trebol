@@ -31,9 +31,18 @@ function send(res: ServerResponse, status: number, body: unknown): void {
   }, DELAY_MS);
 }
 
+/** The most an order may weigh: a tutorial order is a few parts. */
+const MAX_BODY = 64 * 1024;
+
+/** The JSON of a request's body; null when it is not JSON, 'too-big' past MAX_BODY. */
 async function readJson(req: IncomingMessage): Promise<unknown> {
   const chunks: Buffer[] = [];
-  for await (const c of req) chunks.push(c as Buffer);
+  let size = 0;
+  for await (const c of req) {
+    size += (c as Buffer).length;
+    if (size > MAX_BODY) return 'too-big';
+    chunks.push(c as Buffer);
+  }
   try {
     return JSON.parse(Buffer.concat(chunks).toString('utf8'));
   } catch {
@@ -72,6 +81,10 @@ async function answer(req: IncomingMessage, res: ServerResponse): Promise<void> 
   }
   if (req.method === 'POST' && path === '/orders') {
     const body = await readJson(req);
+    if (body === 'too-big') {
+      res.setHeader('connection', 'close');
+      return send(res, 413, { error: 'An order that big is not one' });
+    }
     const wanted = (body as { parts?: unknown } | null)?.parts;
     if (!Array.isArray(wanted) || wanted.length === 0) return send(res, 422, { error: 'An order needs parts' });
     return send(res, 200, { accepted: true, lines: wanted.length, days: 2 });
@@ -105,9 +118,16 @@ desk.on('connection', ws => {
   });
 });
 
+/** Whether a peer address is this machine. */
+export function fromThisMachine(a: string | undefined): boolean {
+  return a !== undefined && (a === '::1' || a.startsWith('127.') || a.startsWith('::ffff:127.'));
+}
+
 /** Starts the supplier; resolves once it listens. */
 export function startSupplier(port = SUPPLIER_PORT): Promise<Server> {
   const server = createServer((req, res) => void answer(req, res));
+  // only this machine: the tutorial runs here, and the supplier is no service for the network
+  server.on('connection', socket => { if (!fromThisMachine(socket.remoteAddress)) socket.destroy(); });
   server.on('upgrade', (req, socket, head) => {
     if (pathOf(req) !== '/desk') return void socket.destroy();
     desk.handleUpgrade(req, socket, head, ws => desk.emit('connection', ws, req));
