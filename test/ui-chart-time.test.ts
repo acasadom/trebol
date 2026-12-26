@@ -44,6 +44,19 @@ describe('rows on a time axis', () => {
     assert.equal(timeTicks(at(2026, 3, 1), at(2026, 3, 31), 600, 'es').some(t => t.text.includes('mar')), true);
   });
 
+  test('a narrow chart still says when its points are, with steps inside its time', () => {
+    const spans = [1e3, 6e4, 36e5, 864e5, 26e8, 315e8, 315e9];
+    for (const from of [at(2026, 1, 1), at(2026, 1, 1, 0, 20) + 34567, at(2026, 3, 9, 13, 7) + 1]) {
+      for (const span of spans) {
+        for (const width of [1, 10, 40, 80, 120]) {
+          const ticks = timeTicks(from, from + span, width, 'en');
+          assert.ok(ticks.length >= 1, `no step for ${span} ms at ${width} px`);
+          assert.ok(ticks.every(t => t.ms >= from && t.ms <= from + span), `a step outside ${span} ms at ${width} px`);
+        }
+      }
+    }
+  });
+
   test('an axis with no points has no steps', () => {
     assert.deepEqual(timeTicks(undefined as unknown as number, undefined as unknown as number, 600, 'en'), []);
     assert.deepEqual(timeTicks(NaN, NaN, 600, 'en'), []);
