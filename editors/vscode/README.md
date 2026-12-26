@@ -34,4 +34,6 @@ local and global variables, and evaluates expressions in the stopped frame. `sto
 the first statement; `cwd` sets the folder the program runs in.
 
 The extension runs `trebol debug` from the `trebol` package of the workspace (`npm install trebol`). To use
-another one, set `trebol.debug.runtime` to the path of its `dist/cli.js`.
+another one, set `trebol.debug.runtime` to the path of its `dist/cli.js`. In a folder you have not trusted
+(Restricted Mode) the `trebol` of the workspace is not run, since it is code from the folder: the language server
+waits until you trust it, unless `trebol.debug.runtime` is set in your user settings.

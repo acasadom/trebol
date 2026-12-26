@@ -22,6 +22,7 @@ function startServer(context, log) {
     setting: vscode.workspace.getConfiguration('trebol').get('debug.runtime') || undefined,
     folders: (vscode.workspace.workspaceFolders ?? []).map(f => f.uri.fsPath),
     extensionDir: __dirname,
+    trusted: vscode.workspace.isTrusted,
     subcommand: 'lsp',
   });
   if ('error' in found) {
@@ -44,11 +45,17 @@ function startServer(context, log) {
   return server;
 }
 
-function activateLanguageServer(context) {
-  const log = vscode.window.createOutputChannel('Trebol');
-  context.subscriptions.push(log);
+function activateLanguageServer(context, log) {
+  if (log === undefined) {
+    log = vscode.window.createOutputChannel('Trebol');
+    context.subscriptions.push(log);
+  }
   const server = startServer(context, log);
-  if (server === null) return;
+  if (server === null) {
+    // in a folder not yet trusted the server waits: trusting it starts the server
+    if (!vscode.workspace.isTrusted) context.subscriptions.push(vscode.workspace.onDidGrantWorkspaceTrust(() => activateLanguageServer(context, log)));
+    return;
+  }
   const quiet = promise => promise.catch(e => {
     log.appendLine(String(e.message ?? e));
     return null;

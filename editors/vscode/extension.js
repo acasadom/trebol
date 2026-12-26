@@ -11,6 +11,7 @@ const factory = {
       setting: vscode.workspace.getConfiguration('trebol').get('debug.runtime') || undefined,
       folders: (vscode.workspace.workspaceFolders ?? []).map(f => f.uri.fsPath),
       extensionDir: __dirname,
+    trusted: vscode.workspace.isTrusted,
     });
     if ('error' in found) throw new Error(found.error);
     // The extension host is VS Code's own Electron: as a command it needs this to behave as plain node.

@@ -90,3 +90,23 @@ test('npm run vsix packs the extension; the folder it writes to is not published
   const files: string[] = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).files;
   assert.ok(!files.includes('vsix'));
 });
+
+test('a folder that is not trusted is not looked in: its node_modules could run anything', () => {
+  const cli = '/work/app/node_modules/trebol/dist/cli.js';
+  for (const subcommand of ['debug', 'lsp'] as const) {
+    const got = adapterCommand({ subcommand, folders: ['/work/app'], extensionDir: '/ext', trusted: false, exists: found(cli), node: 'node' });
+    assert.match(got.error, /not trusted/);
+    const own = '/pkg/trebol/dist/cli.js';
+    assert.deepEqual(adapterCommand({ subcommand, folders: ['/work/app'], extensionDir: '/pkg/trebol/editors/vscode', trusted: false, exists: found(cli, own), node: 'node' }),
+      { command: 'node', args: [own, subcommand] });
+    assert.deepEqual(adapterCommand({ subcommand, setting: '/opt/cli.js', folders: ['/work/app'], extensionDir: '/ext', trusted: false, exists: () => true, node: 'node' }),
+      { command: 'node', args: ['/opt/cli.js', subcommand] });
+  }
+});
+
+test('the extension says it works only in part in a folder not trusted, and both servers ask whether it is', () => {
+  const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
+  assert.equal(pkg.capabilities.untrustedWorkspaces.supported, 'limited');
+  assert.deepEqual(pkg.capabilities.untrustedWorkspaces.restrictedConfigurations, ['trebol.debug.runtime']);
+  for (const file of ['extension.js', 'language-server.js']) assert.match(readFileSync(join(dir, file), 'utf8'), /trusted: vscode\.workspace\.isTrusted/);
+});
