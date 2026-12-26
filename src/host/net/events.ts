@@ -22,17 +22,24 @@ export interface SseEvent {
   retry: number | null;
 }
 
+/**
+ * A line ends in CR LF, LF or CR alone, as the standard allows. A CR that ends the text is not taken yet:
+ * the next chunk may bring its LF.
+ */
+const BLANK_LINE = /(?:\r\n|\r(?!\n|$)|\n)(?:\r\n|\r(?!\n|$)|\n)/;
+const LINE_END = /\r\n|\r|\n/;
+
 /** Splits a server-sent events stream into events; gives what is left for the next chunk. */
 export function parseSse(buffer: string, onEvent: (e: SseEvent) => void): string {
   let rest = buffer;
   for (;;) {
-    const m = /\r?\n\r?\n/.exec(rest);
+    const m = BLANK_LINE.exec(rest);
     if (m === null) return rest;
     const block = rest.slice(0, m.index);
     rest = rest.slice(m.index + m[0].length);
     const e: SseEvent = { event: 'message', data: null, id: null, retry: null };
     const data: string[] = [];
-    for (const line of block.split(/\r?\n/)) {
+    for (const line of block.split(LINE_END)) {
       if (line.startsWith(':')) continue;
       const colon = line.indexOf(':');
       const name = colon < 0 ? line : line.slice(0, colon);

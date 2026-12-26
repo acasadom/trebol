@@ -13,6 +13,7 @@ import { numericHeads } from './table-num.ts';
 import { rowWent, rowCame } from './moves.ts';
 import { setAsset } from './assets.ts';
 import { address } from '../address.ts';
+import { setText } from './set-text.ts';
 
 /**
  * A column; `image` when it shows each row's picture, `round` when cut to a circle; `roleBy`, the field
@@ -149,7 +150,7 @@ export function syncRows(m: Mounted): void {
   m.items = m.order.items;
   if (m.box!.tagName === 'TBODY') numericHeads(m.box!.parentElement as HTMLTableElement, columns(f), m.items);
   drawRows(m);
-  m.empty!.textContent = str(f, 'text') ?? own('empty');
+  setText(m.empty!, str(f, 'text') ?? own('empty'));
   m.empty!.hidden = m.items.length > 0;
 }
 

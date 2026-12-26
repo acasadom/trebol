@@ -81,8 +81,10 @@ npm run grammar      # the editor grammar, editors/vscode/syntaxes/trebol.tmLang
 npm run readme-shot  # the picture under the first example of this README, taken from that example
 ```
 
-A release is a tag: `npm version minor` (or `patch`) and `git push --follow-tags`. The `release` workflow checks
-the tagged commit and stages it on npm, where a maintainer approves it with `npm stage approve`.
+A release is a tag: `npm version minor` (or `patch`) and `git push --follow-tags`. The bump writes the version's notes
+at the top of `docs/releases.md`; the `release` workflow checks they are there, checks the tagged commit and stages it
+on npm, where a maintainer approves it with `npm stage approve`. `npm run release-notes` prints them as the body of the
+version's release on GitHub.
 
 ## Documentation
 
@@ -90,7 +92,7 @@ The website, <https://trebol-lang.com/>, is itself an app in Trebol (`site/`): a
 beside its code, and two small games. The documentation is at <https://trebol-lang.com/docs/>. It has three tutorials,
 one for the language, one for the screens and one for the designer (`trebol-designer`), where every example is run by the test suite and every UI
 example is the real app running under its code; a reference of every function; a guide for people who know
-Rebol; and guides to how Trebol is built.
+Rebol; guides to how Trebol is built; and the [notes of every release](https://trebol-lang.com/docs/releases.html).
 
 `npm run docs:serve` builds it from `docs/` and serves it at http://localhost:8000/.
 

@@ -45,6 +45,13 @@ test('in a form the three labels line up in one column', async () => {
   assert.ok(a.y < b.y && b.y < c.y);
 });
 
+test('in a row of a form its label shows like that of the field beside it', async () => {
+  const [city, mode] = [await box('City'), await box('Mode')];
+  assert.ok(city && mode);
+  assert.ok(mode.width > 20 && mode.height > 8, `the label is on show: ${JSON.stringify(mode)}`);
+  assert.equal(Math.round(mode.y), Math.round(city.y));
+});
+
 test('outside a form the label of a segmented radio stays for screen readers only', async () => {
   const v = await box('View');
   assert.ok(v && v.width <= 1 && v.height <= 1);

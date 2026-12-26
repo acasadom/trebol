@@ -87,6 +87,8 @@ select.tb-input { appearance: none; background-image: linear-gradient(45deg, tra
 .tb-input[readonly]:not(:disabled) { color: color-mix(in srgb, var(--tb-text) 75%, var(--tb-muted)); }
 .tb-input:disabled { color: var(--tb-muted); opacity: 0.45; }
 .tb-input:is([readonly], :disabled):is(:hover, :focus) { border-color: transparent; box-shadow: none; }
+/* a readonly field still takes the focus, so it shows it (WCAG 2.4.7) with an outline no look's own focus rule turns off */
+.tb-input[readonly]:not(:disabled):focus-visible { outline: 2px solid var(--tb-primary); outline-offset: 2px; }
 .tb-invalid .tb-input { border-color: var(--tb-danger); }
 .tb-invalid .tb-input:focus { box-shadow: 0 0 0 3px var(--tb-danger-soft); }
 .tb-error { color: var(--tb-danger); font-size: 13px; min-height: 0; }
@@ -102,10 +104,10 @@ select.tb-input { appearance: none; background-image: linear-gradient(45deg, tra
 .tb-check input[type="radio"]:focus-visible { border-radius: 50%; }
 .tb-radios { display: flex; flex-wrap: wrap; column-gap: var(--tb-space-5); }
 .tb-radio-group { flex-basis: 100%; }
-/* radio segmented: the options as buttons joined in a bar, the chosen one raised; its label only for screen readers, unless it is a field of a form, where it is the label of its row like any other */
+/* radio segmented: the options as buttons joined in a bar, the chosen one raised; its label only for screen readers, unless it is a field of a form (in a row, column or panel of it too, but not in a toolbar), where it is the label of its row like any other */
 .tb-segmented { position: relative; }
 .tb-segmented > .tb-label { position: absolute; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-:is(.tb-form, .tb-form > .tb-panel, .tb-form > .tb-panel > .tb-panel, .tb-form > .tb-steps > .tb-step-panel) > .tb-field.tb-segmented > .tb-label { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; }
+.tb-form .tb-field.tb-segmented:not(:is(.tb-toolbar, .tb-bar) .tb-field) > .tb-label { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; }
 .tb-segmented .tb-radios { display: inline-flex; flex-wrap: nowrap; gap: 2px; padding: 3px; background: var(--tb-bg); border: var(--tb-line) solid var(--tb-border); border-radius: var(--tb-radius); }
 .tb-segmented .tb-check { position: relative; gap: 0; min-height: calc(var(--tb-control) - 8px); padding: 0 var(--tb-space-4); border-radius: max(0px, calc(var(--tb-radius) - 3px)); color: var(--tb-muted); font-weight: 500; white-space: nowrap; }
 .tb-segmented .tb-check input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }

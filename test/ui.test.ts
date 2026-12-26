@@ -385,8 +385,43 @@ describe('validation', () => {
         reduce [validate-face a  validate-face b  validate-face a  ui-react v]`);
       assert.match(r, /^\["This value could not be checked" "This value could not be checked" "This value could not be checked" \[\]\]$/);
       assert.equal(told.length, 2);
-      assert.match(told[0]!, /^boom: the rule raised an error.*attempt to divide by zero/);
-      assert.match(told[1]!, /^check: the rule raised an error/);
+      assert.match(told[0]!, /^boom of A: the rule raised an error.*attempt to divide by zero/);
+      assert.match(told[1]!, /^check of B: the rule raised an error/);
+    } finally {
+      output.warn = warn;
+    }
+  });
+
+  test('a check rule that raises is told once, also when its layout is shown again', async () => {
+    const told: string[] = [];
+    const warn = output.warn;
+    output.warn = t => { told.push(t); };
+    try {
+      await ev(`
+        spec: [form [field a "Amount" check [1 / 0]  submit "Go" []]]
+        loop 3 [
+          v: view spec  a: v/pane/1/pane/1
+          ui-input a "x"  validate-face a
+        ]`);
+      assert.equal(told.length, 1, JSON.stringify(told));
+    } finally {
+      output.warn = warn;
+    }
+  });
+
+  test('each check rule that raises is told once, naming its field', async () => {
+    const told: string[] = [];
+    const warn = output.warn;
+    output.warn = t => { told.push(t); };
+    try {
+      await ev(`
+        v: view [form [field a "Amount" check [1 / 0]  field b "Code" check [undefined-word-xyz + 1]  submit "Go" []]]
+        f: v/pane/1  a: f/pane/1  b: f/pane/2
+        ui-input a "x"  ui-input b "y"
+        reduce [validate-face a  validate-face b  validate-face a  validate-face b]`);
+      assert.equal(told.length, 2, JSON.stringify(told));
+      assert.match(told[0]!, /^check of Amount: the rule raised an error.*divide by zero/);
+      assert.match(told[1]!, /^check of Code: the rule raised an error.*undefined-word-xyz/);
     } finally {
       output.warn = warn;
     }
@@ -1380,6 +1415,26 @@ test('numbers are read and edited in the format of the language, and only digits
   for (const [typed, lang, want] of cases) assert.equal(readNumber(typed, lang), want, `${lang} ${typed}`);
   const dec = { t: K.Decimal, v: 1234.5 } as Cell;
   assert.deepEqual([editLocal(dec, 'es'), editLocal(dec, 'en'), editLocal({ t: K.Integer, v: 7 } as Cell, 'es')], ['1234,5', '1234.5', '7']);
+});
+
+test('a number edited shows the same number as the one shown, every digit of an integer, a huge or tiny decimal with its exponent', () => {
+  const int = (v: number | bigint) => ({ t: K.Integer, v }) as Cell;
+  const dec = (v: number) => ({ t: K.Decimal, v }) as Cell;
+  assert.equal(editLocal(int(1234567890123456789n), 'en'), '1234567890123456789');
+  assert.equal(editLocal(int(9007199254740993n), 'es'), '9007199254740993');
+  assert.equal(editLocal(int(-9223372036854775808n), 'es'), '-9223372036854775808');
+  assert.deepEqual([editLocal(dec(1e300), 'es'), editLocal(dec(1e300), 'en'), editLocal(dec(-1.5e-7), 'es')], ['1,0e300', '1.0e300', '-1,5e-7']);
+  assert.deepEqual([shownLocal(dec(1e300), 'es'), shownLocal(dec(2.5e-9), 'en')], ['1,0e300', '2.5e-9']);
+  // the largest decimal, and a percent past it, keep their exponent: no digits written out by the hundred
+  const pct = (v: number) => ({ t: K.Percent, v }) as Cell;
+  assert.deepEqual([shownLocal(dec(Number.MAX_VALUE), 'es'), shownLocal(dec(-Number.MAX_VALUE), 'en')], ['1,7976931348623157e308', '-1.7976931348623157e308']);
+  assert.deepEqual([shownLocal(pct(1e300), 'es'), shownLocal(pct(Number.MAX_VALUE), 'en'), shownLocal(pct(0.155), 'es')], ['1e302%', '1.7976931348623157e310%', '15,5\u00a0%']);
+  // what is shown to edit reads back as the same number
+  for (const [v, lang] of [[1e300, 'es'], [-1.5e-7, 'es'], [1e300, 'en'], [123456.789, 'es']] as const) {
+    assert.equal(Number(readNumber(editLocal(dec(v), lang), lang)), v, `${lang} ${v}`);
+  }
+  assert.equal(readNumber(editLocal(int(1234567890123456789n), 'es'), 'es'), '1234567890123456789');
+  assert.deepEqual([readNumber('1,5e3', 'es'), readNumber('-0,5E-2', 'es'), readNumber('1,5e3', 'en')], ['1.5e3', '-0.5E-2', null]);
 });
 
 test('a locked field is drawn disabled in every skin: no skin gives a readonly one the look of an enabled one', () => {

@@ -87,7 +87,9 @@ The fields read them that way as well. In Spanish, a date is typed day first, `2
 first, `12/2/2026`; and `2026-12-02` is understood in both. An amount is edited without thousands, with the
 decimal separator of the language, `48,50` in Spanish; while it is not being edited, it shows formatted. A
 `number` field works the same way: in Spanish it shows and takes `0,04`, in English `0.04`. A number takes only
-digits, signs, separators and spaces, plus an exponent (`1e5`); a letter or a currency sign leaves it as text
+digits, signs, separators and spaces, plus an exponent (`1e5`, or `1,5e3` in Spanish); a number so big or so
+small that Trebol writes it with an exponent shows with one too (`1,0e300`, a percent `1e302%`), and an integer keeps every digit
+when it is edited. A letter or a currency sign leaves it as text
 with its message. What the program receives is the same in any language: a `date!`, a `money!` and a `0.04`,
 never the text that was typed.
 

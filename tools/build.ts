@@ -16,9 +16,10 @@
 // JavaScript with its type declarations, one file per module, so core and host
 // share one core. The UI dialect's .trb files go next to it, where the host
 // looks for them.
+// Its browser host loads Inter from out/fonts/ too: the package has one copy.
 
 import { build, type BuildOptions, type Plugin } from 'esbuild';
-import { cpSync, readdirSync, readFileSync } from 'node:fs';
+import { cpSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -73,10 +74,14 @@ export async function buildDist(out: string): Promise<void> {
   const tsc = createRequire(import.meta.url).resolve('typescript/bin/tsc');
   execFileSync(process.execPath, [tsc, '-p', join(ROOT, 'tsconfig.build.json'), '--outDir', join(out, 'lib')], { stdio: 'inherit' });
   cpSync(join(ROOT, 'src', 'ui'), join(out, 'lib', 'ui'), { recursive: true });
-  // the host looks for the fonts next to its module: dist/trebol.js and dist/lib/host/browser.js
-  const fonts = join(ROOT, 'src', 'host', 'fonts');
-  cpSync(fonts, join(out, 'fonts'), { recursive: true });
-  cpSync(fonts, join(out, 'lib', 'host', 'fonts'), { recursive: true });
+  // the host looks for the fonts next to its module; the package keeps one copy, dist/fonts, next to
+  // dist/trebol.js, and dist/lib/host/browser.js is pointed two folders up to it
+  cpSync(join(ROOT, 'src', 'host', 'fonts'), join(out, 'fonts'), { recursive: true });
+  const host = join(out, 'lib', 'host', 'browser.js');
+  const from = 'new URL(`fonts/${file}`, import.meta.url)';
+  const js = readFileSync(host, 'utf8');
+  if (js.split(from).length !== 2) throw new Error(`build: ${host} must have ${from} once`);
+  writeFileSync(host, js.replace(from, 'new URL(`../../fonts/${file}`, import.meta.url)'));
   await build({ ...browserRuntime, outfile: join(out, 'trebol.js') });
   await build({
     ...common,

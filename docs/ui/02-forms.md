@@ -77,7 +77,7 @@ view [
 What the program receives is still the option chosen, here `"Brakes"`, not its group. A `radio` takes groups
 the same way, and shows each title over its options. With `segmented`, a `radio` is a bar of joined buttons, the
 chosen one pressed: `radio view "View" ["Design" "Split" "Code"] segmented` switches between the views of a
-page. In a form its label shows in the label column like the label of any other field. Anywhere else, in a
+page. In a form, also in a row or panel of it, its label shows like the label of any other field. Anywhere else, in a
 toolbar or beside a page that it switches, the label is read out to a screen reader but not shown.
 
 ## A number on a line
@@ -163,7 +163,8 @@ that has to ask a server is a `check-async`, which a later page uses.
 
 A rule whose own code raises an error (a division by zero, a typo) is a bug of the program: the field says
 "This value could not be checked", which keeps the form from going, and the console tells you what went
-wrong, once, as soon as the rule runs. The person filling the form never sees the error's own words.
+wrong, once for each rule, naming the rule and the field (`check of Amount: the rule raised an error, ...`),
+as soon as the rule runs. A form shown again, as a dialog opened a second time, does not tell it again. The person filling the form never sees the error's own words.
 
 A rule the shop needs in many fields gets a name with `rule`, and then goes after a field as `email` does.
 A rule may also be the name of a field, as `email` may: `field nif "NIF" nif` names the field `nif` and adds the rule `nif`.

@@ -46,6 +46,26 @@ describe('mold', () => {
     for (const [src, want] of cases) assert.equal(remold(src), want, src);
   });
 
+  test('a decimal or percent near the largest still molds as a number that loads back', () => {
+    const cases: Array<[string, string]> = [
+      // 15 digits would round past the largest decimal, so every digit is kept
+      ['1.7976931348623157e308', '1.7976931348623157e308'],
+      ['-1.7976931348623157e308', '-1.7976931348623157e308'],
+      ['1.79769313486231e308', '1.79769313486231e308'],
+      ['5e-324', '5.0e-324'],
+      ['1.7976931348623157e310%', '1.7976931348623157e310%'],
+      ['-1.7976931348623157e310%', '-1.7976931348623157e310%'],
+      ['1.7e308%', '1.7e308%'],
+    ];
+    for (const [src, want] of cases) {
+      assert.equal(remold(src), want, src);
+      assert.equal(form(load(src)), want, `form ${src}`);
+      roundTrips(src);
+      const back = load(remold(src));
+      assert.ok(strictEqual(back, load(src)), `mold of ${src} loads back to it`);
+    }
+  });
+
   test('strings pick quotes or braces', () => {
     assert.equal(remold('"plain"'), '"plain"');
     assert.equal(remold('"say ^"hi^""'), '{say "hi"}');

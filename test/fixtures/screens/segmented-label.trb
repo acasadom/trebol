@@ -4,6 +4,7 @@ view [
         field nombre "Name"
         radio inicio "How it starts" ["empty" "Empty" "min" "With the minimum"] segmented
         field otro "Other"
+        row [field ciudad "City"  radio modo "Mode" ["a" "Walk" "b" "Ride"] segmented]
     ]
     row [radio vista "View" ["a" "A" "b" "B"] segmented]
 ]

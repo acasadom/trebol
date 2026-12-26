@@ -48,14 +48,17 @@ function randomWordName(): string {
   return s;
 }
 
+/** Decimals at the ends of what a decimal holds: the largest, near it, the smallest, past a hundredth of the largest. */
+const EDGES = [Number.MAX_VALUE, -Number.MAX_VALUE, 1.79769313486231e308, Number.MIN_VALUE, -Number.MIN_VALUE, 2.2250738585072014e-308, 1.7e307, 1e-300];
+
 function randomScalar(): Cell {
   switch (int(16)) {
     case 0: {
       const big = I64.fromBig(BigInt.asIntN(64, BigInt(int(2 ** 31)) * BigInt(int(2 ** 31)) * BigInt(int(8) + 1)));
       return integer(rand() < 0.5 ? int(2000) - 1000 : big ?? 0);
     }
-    case 1: return decimal((rand() - 0.5) * 10 ** (int(40) - 20));
-    case 2: return percent((int(20000) - 10000) / 10000);
+    case 1: return decimal(rand() < 0.1 ? pick(EDGES) : (rand() - 0.5) * 10 ** (int(40) - 20));
+    case 2: return percent(rand() < 0.1 ? pick(EDGES) : (int(20000) - 10000) / 10000);
     case 3: return money(dec(BigInt(int(1e9) - 5e8), int(5)), pick(['', 'EUR', 'USD']));
     case 4: return char(randomCodePoint());
     case 5: return pair(int(4000) - 2000, (int(400) - 200) / 4);
@@ -172,5 +175,22 @@ test('2000 random values: load-spans cuts out each value', () => {
     const text = mold(v, { all: true, only: true }) + ' ; a comment\n';
     const b = load(text);
     spansMatch(Array.from(text), b.s.data, loadSpans(text).s.data, `case ${n}`);
+  }
+});
+
+test('2000 random decimals and percents: plain mold loads back to a number of the same kind and sign', () => {
+  for (let n = 0; n < 2000; n++) {
+    const v = randomScalar();
+    if (v.t !== K.Decimal && v.t !== K.Percent) continue;
+    const text = mold(v);
+    let back: Cell;
+    try {
+      back = load(text).s.data[0]!;
+    } catch (e) {
+      assert.fail(`case ${n}: ${(e as Error).message}\n${text}`);
+    }
+    assert.equal(back.t, v.t, `case ${n}: ${text}`);
+    const [a, b] = [(v as { v: number }).v, (back as { v: number }).v];
+    assert.ok(Number.isFinite(b) && Math.sign(a) === Math.sign(b), `case ${n}: ${text} loads as ${b}`);
   }
 });

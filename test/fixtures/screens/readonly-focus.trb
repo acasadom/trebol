@@ -1,0 +1,7 @@
+Trebol [title: "A readonly field next to a plain one"]
+
+theme [look: LOOK]
+view [
+    field name "Name"
+    field code "Code" readonly
+]

@@ -8,7 +8,7 @@ import { K, form, intern, text, blockOf, type Cell, type ObjectCell, type BlockC
 import { translate } from '../index.ts';
 import { runNow, type HostTask } from '../scheduler.ts';
 import { devLog } from '../devlog.ts';
-import { changeScreen, mayMove, unfold, fold, isFolding } from '../motion.ts';
+import { changeScreen, mayMove, unfold, fold, isFolding, stopFolding } from '../motion.ts';
 import { get, str, optionText, entriesOf, isGroup, optionsOf, optionsKey, fillSelect, own, display, flag, word, paneFaces, paneMoved, drawnStyle, frameRole } from './faces.ts';
 import { type Mounted, host, byNode, byCtx, dirty, reactors, newReactor, reacting, fire, el, INPUTS, syncMark, iconLabel, appendChildren, setNewReactor, setReacting } from './mount.ts';
 import { isData } from './drag.ts';
@@ -40,6 +40,7 @@ import { markRail } from './rails.ts';
 import { markNamed } from './named.ts';
 import { laterMarkScrollers } from './scrollers.ts';
 import { dirtySeries, watchShown, watchChanged, ownersOf } from './inplace.ts';
+import { setText } from './set-text.ts';
 
 /** Whether a mounted face is on the page, or on the screen coming. */
 function shown(m: Mounted): boolean {
@@ -64,6 +65,8 @@ function draw(m: Mounted): void {
   m.el.toggleAttribute('data-tb-still', flag(f, 'still'));
   // a face shown or hidden after it was first on the page unfolds or folds away
   const wasHidden = m.el.classList.contains('tb-hidden');
+  // a fold whose holder went off show (a dialog closed mid-fold) stops: shown or hidden, it is drawn as it ends
+  if (isFolding(m.el) && !mayMove(m.el)) stopFolding(m.el);
   const turned = style !== 'dialog' && hidden !== wasHidden && m.el.dataset['tb'] !== undefined && m.el.isConnected && mayMove(m.el);
   if (hidden && style !== 'dialog' && !(turned || isFolding(m.el))) cls.push('tb-hidden');
   if (flag(f, 'fill')) cls.push('tb-fill');
@@ -121,7 +124,7 @@ function draw(m: Mounted): void {
   if (style === 'rich') return syncRich(m, err);
   if (m.input !== null) {
     if (m.label !== null) {
-      m.label.textContent = t ?? '';
+      setText(m.label, t ?? '');
       m.label.classList.toggle('tb-required', required(f) && style !== 'check');
     }
     const v = get(f, 'value');
@@ -144,11 +147,11 @@ function draw(m: Mounted): void {
         // a required choice shows its hint until one is picked, and cannot be put back to none;
         // one not required keeps the empty option to clear it
         const empty = select.options[0]!;
-        empty.textContent = hint ?? own('choose');
+        setText(empty, hint ?? own('choose'));
         empty.disabled = empty.hidden = required(f);
         optionsOf(f).forEach((o, i) => {
           const opt = select.options[i + 1];
-          if (opt) opt.textContent = optionText(o);
+          if (opt) setText(opt, optionText(o));
         });
         const groups = select.querySelectorAll('optgroup');
         entriesOf(f).filter(isGroup).forEach((g, i) => {
@@ -175,14 +178,14 @@ function draw(m: Mounted): void {
     }
     m.input.setAttribute('aria-required', required(f) ? 'true' : 'false');
     m.input.setAttribute('aria-invalid', err !== null ? 'true' : 'false');
-    if (m.error !== null) m.error.textContent = err ?? '';
+    if (m.error !== null) setText(m.error, err ?? '');
     return;
   }
   switch (style) {
     case 'code': {
       // code is shown as written: never translated, never formatted for the language
       const tv = get(f, 'text');
-      m.el.textContent = tv.t === K.None ? '' : form(tv);
+      setText(m.el, tv.t === K.None ? '' : form(tv));
       break;
     }
     case 'title': case 'heading': case 'text': {
@@ -196,18 +199,18 @@ function draw(m: Mounted): void {
         else m.el.removeAttribute('aria-level');
       }
       if (flag(f, 'count') && countRun(m, tv, into)) break;
-      momentTarget(into, tv).textContent = shown;
+      setText(momentTarget(into, tv), shown);
       break;
     }
     case 'tile': {
-      (m.label ?? m.el).textContent = t ?? '';
+      setText(m.label ?? m.el, t ?? '');
       syncMark(m);
       break;
     }
     case 'button': case 'link': {
       // a menu code gave it after it was shown
       if (get(f, 'menu').t === K.Block && get(f, 'action').t !== K.Block) menuButton(m);
-      (m.label ?? m.el).textContent = t ?? '';
+      setText(m.label ?? m.el, t ?? '');
       const named = iconLabel(f);
       if (named !== null) m.el.setAttribute('aria-label', named);
       else m.el.removeAttribute('aria-label');
@@ -264,7 +267,7 @@ function draw(m: Mounted): void {
       break;
     }
     case 'split': syncSplit(m); return;
-    case 'tab': if (m.button !== null) m.button.textContent = t ?? ''; break;
+    case 'tab': if (m.button !== null) setText(m.button, t ?? ''); break;
     case 'panel': {
       let h = m.el.querySelector<HTMLElement>(':scope > .tb-panel-title');
       // a panel made of a style's layout: shows its text through the faces of that layout
@@ -274,7 +277,7 @@ function draw(m: Mounted): void {
           h = el('h2', 'tb-panel-title');
           m.el.prepend(h);
         }
-        h.textContent = t;
+        setText(h, t);
       }
       break;
     }

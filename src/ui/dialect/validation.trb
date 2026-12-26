@@ -92,18 +92,22 @@ validate-face: function [
     f/async-error
 ]
 
-; The rules told to the console already: a rule that raises is told once, not at every key.
+; The rules told to the console already: a rule that raises is told once, not at every key. A rule
+; of its own is known by its name; an inline check by its field and its text, so each one is told, and
+; a layout shown again (a dialog, rows made anew) copies its blocks but does not tell it again.
 rules-told: copy []
 
 ; Runs the body of a rule. One that raises is a bug of the program: the field says so, which
-; blocks the form with a text for the user, and the console is told at once (once for each rule) instead of the page stopping.
+; blocks the form with a text for the user, and the console is told at once (once for each rule),
+; naming the rule and the field, instead of the page stopping.
 rule-run: function [f body key] [
     v: try [run-handler f body]
     unless error? :v [return :v]
     text: either string? v/message [v/message] [form v/message]
-    unless find rules-told key [
-        append rules-told key
-        host-warn rejoin [key ": the rule raised an error, so the field is not valid: " text]
+    told: either key = 'check [rejoin ["check|" label-of f "|" mold body]] [key]
+    unless find/case rules-told :told [
+        append rules-told :told
+        host-warn rejoin [key " of " label-of f ": the rule raised an error, so the field is not valid: " text]
     ]
     message 'rule-failed []
 ]
