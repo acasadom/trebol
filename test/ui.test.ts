@@ -1425,6 +1425,10 @@ test('a number edited shows the same number as the one shown, every digit of an 
   assert.equal(editLocal(int(-9223372036854775808n), 'es'), '-9223372036854775808');
   assert.deepEqual([editLocal(dec(1e300), 'es'), editLocal(dec(1e300), 'en'), editLocal(dec(-1.5e-7), 'es')], ['1,0e300', '1.0e300', '-1,5e-7']);
   assert.deepEqual([shownLocal(dec(1e300), 'es'), shownLocal(dec(2.5e-9), 'en')], ['1,0e300', '2.5e-9']);
+  // the largest decimal, and a percent past it, keep their exponent: no digits written out by the hundred
+  const pct = (v: number) => ({ t: K.Percent, v }) as Cell;
+  assert.deepEqual([shownLocal(dec(Number.MAX_VALUE), 'es'), shownLocal(dec(-Number.MAX_VALUE), 'en')], ['1,7976931348623157e308', '-1.7976931348623157e308']);
+  assert.deepEqual([shownLocal(pct(1e300), 'es'), shownLocal(pct(Number.MAX_VALUE), 'en'), shownLocal(pct(0.155), 'es')], ['1e302%', '1.7976931348623157e310%', '15,5\u00a0%']);
   // what is shown to edit reads back as the same number
   for (const [v, lang] of [[1e300, 'es'], [-1.5e-7, 'es'], [1e300, 'en'], [123456.789, 'es']] as const) {
     assert.equal(Number(readNumber(editLocal(dec(v), lang), lang)), v, `${lang} ${v}`);

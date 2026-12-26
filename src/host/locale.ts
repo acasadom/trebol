@@ -59,7 +59,7 @@ export function formatLocal(c: Cell, lang: string): string | null {
     case K.Decimal:
       return withExponent(c, lang) ?? safe(() => new Intl.NumberFormat(lang, { maximumSignificantDigits: 15 }).format(c.v));
     case K.Percent:
-      return safe(() => new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 2 }).format(c.v));
+      return withExponent(c, lang) ?? safe(() => new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 2 }).format(c.v));
     case K.Money: {
       // a decimal string keeps every digit; Intl never goes through a float
       const amount = formatDec(c.v) as unknown as number;
@@ -96,12 +96,12 @@ function separators(lang: string): { decimal: string; group: string } {
 }
 
 /**
- * A decimal so big or so small that Trebol writes it with an exponent (`1.0e300`, `1.5e-7`), as Trebol writes it
- * but with the language's decimal separator (`1,0e300` in `es`); null for any other value. Written out in full it
- * would take hundreds of digits.
+ * A decimal or percent so big or so small that Trebol writes it with an exponent (`1.0e300`, `1.5e-7`, `1e302%`),
+ * as Trebol writes it but with the language's decimal separator (`1,0e300` in `es`); null for any other value.
+ * Written out in full it would take hundreds of digits.
  */
 function withExponent(c: Cell, lang: string): string | null {
-  if (c.t !== K.Decimal) return null;
+  if (c.t !== K.Decimal && c.t !== K.Percent) return null;
   const f = form(c);
   return /e/i.test(f) ? f.replace('.', separators(lang).decimal) : null;
 }
