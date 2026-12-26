@@ -1,12 +1,13 @@
 // A number typed into a field, read as the browser host reads it and given to ui-input: integers keep every one
-// of their 64 bits, a number too big for an integer stays a decimal, and nothing raises.
+// of their 64 bits, a number too big for an integer stays a decimal, nothing raises, and what a field shows to
+// edit in any language reads back as the value it started with.
 import { test, describe, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { native, value, mold, form, errorField, type ObjectCell } from '../src/core/index.ts';
+import { native, value, mold, form, errorField, K, type Cell, type ObjectCell } from '../src/core/index.ts';
 import { startHost, startUi, runSource, type Host } from '../src/host/index.ts';
-import { readNumber } from '../src/host/locale.ts';
+import { editLocal, readNumber } from '../src/host/locale.ts';
 
 native('show', '[root [object!]]', (_t, f) => value(f.args[0]!));
 native('ui-watch', '[value [object! series! map!]]', (_t, f) => value(f.args[0]!));
@@ -31,6 +32,9 @@ async function typed(field: string, text: string, lang: string): Promise<string>
   const read = readNumber(text, lang) ?? text;
   return ev(`ui-input ${field} ${JSON.stringify(read)}  reduce [type? ${field}/value ${field}/value]`);
 }
+
+const int = (v: bigint) => ({ t: K.Integer, v }) as Cell;
+const dec = (v: number) => ({ t: K.Decimal, v }) as Cell;
 
 describe('a number typed into a field', () => {
   test('a whole number keeps every digit up to 64 bits, in a number field and a slider', async () => {
@@ -58,4 +62,14 @@ describe('a number typed into a field', () => {
     assert.equal(await typed('n', '12,5', 'es'), '[decimal! 12.5]');
   });
 
+  test('what a field shows to edit reads back as the same value, in every language', async () => {
+    const values = [int(0n), int(-12n), int(9007199254740993n), int(-9223372036854775808n), int(9223372036854775807n),
+      dec(-12.5), dec(1234.5), dec(0.04), dec(1.5e300), dec(-2.5e-9)];
+    for (const lang of ['es', 'en', 'de-CH', 'fr', 'sv-SE', 'ar-EG', 'en-IN', 'hi-IN-u-nu-deva', 'fa']) {
+      for (const v of values) {
+        const shown = editLocal(v, lang);
+        assert.equal(await typed('n', shown, lang), `[${v.t === K.Integer ? 'integer!' : 'decimal!'} ${form(v)}]`, `${lang} ${shown}`);
+      }
+    }
+  });
 });

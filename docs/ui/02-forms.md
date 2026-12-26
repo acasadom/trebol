@@ -132,7 +132,7 @@ view [
 ]
 ```
 
-Its value is a `time!`, shown in the active language. It can be typed as `9:30`, `9.30` or `9:30 pm`.
+Its value is a `time!`, shown in the active language. It can be typed as `9:30`, `9.30` or `9:30 pm`, or with the words for am and pm of the active language.
 
 ## Rules of your own
 

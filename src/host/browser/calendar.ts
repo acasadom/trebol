@@ -134,7 +134,7 @@ export function renderCalendar(): void {
     : cal.from !== null ? [cal.from, cal.from] : rangeOf(value) ?? [null, null];
   const now = new Date();
   const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-  const fmt = (opts: Intl.DateTimeFormatOptions): Intl.DateTimeFormat => new Intl.DateTimeFormat(lang, { timeZone: 'UTC', ...opts });
+  const fmt = (opts: Intl.DateTimeFormatOptions): Intl.DateTimeFormat => new Intl.DateTimeFormat(lang, { timeZone: 'UTC', calendar: 'gregory', ...opts });
 
   cal.month.textContent = fmt({ month: 'long', year: 'numeric' }).format(at);
   const grid = el('table', 'tb-calendar-grid');

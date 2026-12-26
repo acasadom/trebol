@@ -47,7 +47,7 @@ export function buildInput(face: ObjectCell, style: string, m: Mounted): HTMLEle
       : style === 'number' ? readNumber(input.value, lang) ?? input.value
       : style === 'date' ? readDate(input.value, lang) ?? input.value
       : style === 'date-range' ? readRange(input.value, lang) ?? input.value
-      : style === 'time' ? readTime(input.value) ?? input.value : input.value;
+      : style === 'time' ? readTime(input.value, lang) ?? input.value : input.value;
     m.typing++;
     const settled = (): void => {
       m.typing--;

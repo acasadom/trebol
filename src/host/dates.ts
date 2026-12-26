@@ -78,7 +78,7 @@ export function dayLabel(ms: number, now: number, lang: string): string {
     return capital(safe(() => new Intl.RelativeTimeFormat(lang, { numeric: 'auto' }).format(n, 'day'),
       new Intl.RelativeTimeFormat('en', { numeric: 'auto' }).format(n, 'day')), lang);
   }
-  const opts: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long' };
+  const opts: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long', calendar: 'gregory' };
   if (new Date(ms).getFullYear() !== new Date(now).getFullYear()) opts.year = 'numeric';
   return capital(safe(() => new Intl.DateTimeFormat(lang, opts).format(ms), new Date(ms).toDateString()), lang);
 }
@@ -143,7 +143,7 @@ export function fullDateText(v: Cell, lang: string): string | null {
   if (v.t !== K.Date || v.v.y < 100) return null;
   const d = v.v;
   const ms = utcDayMs(d.y, d.m, d.d) + (d.time ?? 0) / NS_PER_MS;
-  const opts: Intl.DateTimeFormatOptions = { dateStyle: 'full', timeZone: 'UTC' };
+  const opts: Intl.DateTimeFormatOptions = { dateStyle: 'full', timeZone: 'UTC', calendar: 'gregory' };
   if (d.time !== null) opts.timeStyle = 'short';
   try { return new Intl.DateTimeFormat(lang, opts).format(ms); } catch { return null; }
 }
