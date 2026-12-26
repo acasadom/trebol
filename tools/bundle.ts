@@ -24,6 +24,7 @@ import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { K, load, scriptStart, spell, text, type Cell, type StringCell } from '../src/core/index.ts';
 import { INTER, interCss, inRange } from '../src/host/fonts.ts';
+import { GENERATOR, refusal } from './replace-dir.ts';
 
 /** The files copied next to the page, by extension. */
 const ASSETS = new Set([
@@ -37,7 +38,7 @@ const ASSETS = new Set([
 const LEFT_OUT = new Set(['index.html', 'package.json', 'package-lock.json']);
 
 /** Tells a page made here, so a second build may replace its folder. */
-const MARK = '<meta name="generator" content="trebol build">';
+const MARK = GENERATOR;
 
 /** The fonts every page has: Latin and Latin Extended. */
 const ALWAYS = new Set(['inter-latin.woff2', 'inter-latin-ext.woff2']);
@@ -204,11 +205,8 @@ export async function buildApp(folder: string, out?: string, options: BuildOptio
   const dest = resolve(out ?? join(root, 'build'));
   if (!existsSync(join(root, 'app.trb'))) throw new Error(`no app.trb in ${folder}`);
   if (dest === root || root.startsWith(dest + sep)) throw new Error('the out folder cannot hold the app');
-  if (existsSync(dest)) {
-    const entries = await readdir(dest);
-    const ours = entries.includes('index.html') && (await readFile(join(dest, 'index.html'), 'utf8')).includes(MARK);
-    if (entries.length > 0 && !ours) throw new Error(`${dest} has files not made by trebol build; give another --out`);
-  }
+  const why = refusal(dest);
+  if (why !== null) throw new Error(why);
 
   const files = await filesOf(root, dest);
   const sources = files.filter(f => f.endsWith('.trb') && !f.endsWith('.test.trb'));

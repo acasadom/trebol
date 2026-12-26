@@ -158,7 +158,7 @@ test('a build replaces only a folder it made', async () => {
   await buildApp(root);
   assert.ok(!existsSync(join(root, 'build', 'stale.txt')));
   const other = folder({ 'notes.txt': 'mine' });
-  await assert.rejects(buildApp(root, other), /has files not made by trebol build/);
+  await assert.rejects(buildApp(root, other), /has files not made by a Trebol tool/);
   assert.equal(readFileSync(join(other, 'notes.txt'), 'utf8'), 'mine');
   await assert.rejects(buildApp(root, root), /cannot hold the app/);
   await assert.rejects(buildApp(other), /no app\.trb/);
