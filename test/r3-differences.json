@@ -530,5 +530,29 @@
   {
     "test": "[b: [a 1 B 2] remove/key b 'b b = [a 1]]",
     "why": "remove/key in a block matches a key as select does (capitals and the kind of word do not matter); R3 remove/key uses strict equality there, unlike its own select."
+  },
+  {
+    "test": "[e: try [load-xml {<a k=\"1\" k=\"2\"/>}] all [e/id = 'xml to logic! find e/message \"k twice\"]]",
+    "why": "load-xml and to-xml are not in this R3; Trebol has XML built in, in the shape of Red's community codec."
+  },
+  {
+    "test": "[not error? try [load-xml \"<a><b-></b-></a>\"]]",
+    "why": "load-xml and to-xml are not in this R3; Trebol has XML built in, in the shape of Red's community codec."
+  },
+  {
+    "test": "[(mold load-xml \"<a/>t<b/>\") = mold [a [] none none \"t\" none b [] none]]",
+    "why": "load-xml and to-xml are not in this R3; Trebol has XML built in, in the shape of Red's community codec."
+  },
+  {
+    "test": "[e: try [to-xml [\"x><script>alert(1)</script\" \"text\" none]] all [error? e e/id = 'bad-xml]]",
+    "why": "load-xml and to-xml are not in this R3; Trebol has XML built in, in the shape of Red's community codec."
+  },
+  {
+    "test": "[(to-xml [\"fe:Facturae\" [] [\"xml:lang\" \"es\"]]) = {<fe:Facturae xml:lang=\"es\"/>}]",
+    "why": "load-xml and to-xml are not in this R3; Trebol has XML built in, in the shape of Red's community codec."
+  },
+  {
+    "test": "[(to-xml [\"año-2.0\" [] none]) = \"<año-2.0/>\"]",
+    "why": "load-xml and to-xml are not in this R3; Trebol has XML built in, in the shape of Red's community codec."
   }
 ]
