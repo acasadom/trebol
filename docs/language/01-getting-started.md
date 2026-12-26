@@ -130,7 +130,7 @@ small server of its own while it is being written. When the app's server is one 
 `--proxy /api=http://localhost:8080` sends every request under `/api` to it, WebSockets and event streams
 included (see [Talking to a server](../ui/09-server.md)). Only this machine reaches it, and only by a local name
 (`localhost`, `127.0.0.1`), so a page of another site cannot read the folder through it; hidden files and folders
-(`.env`, `.git`) are never served. `--host` opens it to the network, to try the app on a phone, and then anyone on the
+(`.env`, `.git`) are never served, nor what a link in the folder points to outside it. `--host` opens it to the network, to try the app on a phone, and then anyone on the
 network can read the folder.
 
 ## Trebol in the editor

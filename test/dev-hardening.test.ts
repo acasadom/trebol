@@ -2,7 +2,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -72,6 +72,25 @@ test('an opened server takes any host name: other machines reach it by theirs', 
   const dev = await startDev({ root: folder(), port: 0, open: true });
   try {
     assert.equal(await raw(dev.port, '/', 'my-laptop.lan'), 'HTTP/1.1 200 OK');
+  } finally {
+    await dev.close();
+  }
+});
+
+test('a link in the folder that points out of it is not followed', async () => {
+  const app = folder();
+  const outside = mkdtempSync(join(tmpdir(), 'trebol-out-'));
+  writeFileSync(join(outside, 'secret.txt'), 'SECRET');
+  symlinkSync(join(outside, 'secret.txt'), join(app, 'leak.txt'));
+  symlinkSync(outside, join(app, 'out'));
+  writeFileSync(join(app, 'real.txt'), 'fine');
+  symlinkSync(join(app, 'real.txt'), join(app, 'alias.txt'));
+  const dev = await startDev({ root: app, port: 0 });
+  const base = `http://localhost:${dev.port}`;
+  try {
+    assert.equal((await fetch(`${base}/leak.txt`)).status, 403);
+    assert.equal((await fetch(`${base}/out/secret.txt`)).status, 403);
+    assert.equal(await (await fetch(`${base}/alias.txt`)).text(), 'fine');
   } finally {
     await dev.close();
   }

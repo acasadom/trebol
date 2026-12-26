@@ -20,8 +20,8 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { Socket } from 'node:net';
 import type { Duplex } from 'node:stream';
-import { readFile, stat } from 'node:fs/promises';
-import { readFileSync, watch, type FSWatcher } from 'node:fs';
+import { readFile, realpath, stat } from 'node:fs/promises';
+import { readFileSync, realpathSync, watch, type FSWatcher } from 'node:fs';
 import { dirname, join, extname, normalize, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { stripTypeScriptTypes } from 'node:module';
@@ -149,6 +149,7 @@ export function loopback(address: string | undefined): boolean {
 /** Starts the dev server; resolves once it listens. */
 export async function startDev(options: DevOptions = {}): Promise<Dev> {
   const root = normalize(resolve(options.root ?? '.'));
+  const realRoot = realpathSync(root);
   const mod = options.api !== undefined
     ? (await import(pathToFileURL(resolve(options.api)).href)) as { handleApi: ApiHandler; handleUpgrade?: UpgradeHandler }
     : null;
@@ -195,6 +196,12 @@ export async function startDev(options: DevOptions = {}): Promise<Dev> {
     let path = name.startsWith(PREFIX) ? inside(TREBOL, name.slice(PREFIX.length)) : inside(root, name);
     // import 'name looks for node_modules/name/ going up: the folder's own, or one of a folder above it
     if (path !== null && name.startsWith('/node_modules/') && !(await stat(path).catch(() => null))) path = await above(root, name) ?? path;
+    // a link in the folder may point anywhere; what it reaches outside the folder is not served (node_modules is
+    // left alone: npm link and pnpm make its packages links)
+    if (path !== null && !name.startsWith(PREFIX) && !name.startsWith('/node_modules/')) {
+      const real = await realpath(path).catch(() => null);
+      if (real !== null && real !== realRoot && !real.startsWith(realRoot.endsWith(sep) ? realRoot : realRoot + sep)) path = null;
+    }
     if (path === null) {
       res.writeHead(403).end();
       return;
