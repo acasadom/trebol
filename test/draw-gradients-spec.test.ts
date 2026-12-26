@@ -375,8 +375,7 @@ describe('gradients: shapes with no width or no height', () => {
   // no height. The docs promise a linear one runs across the shape left to right, so a flat line drawn
   // with a gradient pen must still be painted: it may not rely on the bounding box.
   for (const [name, cmd] of [['flat line', 'line 0x5 10x5'], ['vertical line', 'line 5x0 5x10'], ['flat polyline', 'line 0x5 5x5 10x5']] as const) {
-    // fixed by a later step of the draw-paint integration branch, which takes this skip away
-    test(`a ${name} with a gradient pen and no points is not left to an empty bounding box`, { skip: 'flat lines are fixed in a later step' }, () => {
+    test(`a ${name} with a gradient pen is not left to an empty bounding box`, () => {
       const k = ok(`pen linear red blue line-width 4 ${cmd}`);
       const g = gradientOf(k, shapes(k)[0]!.attrs.stroke);
       assert.equal(units(g), 'canvas', `a ${name} has a zero-size bounding box, so an objectBoundingBox gradient paints nothing`);
