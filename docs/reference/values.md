@@ -724,6 +724,13 @@ to-decimal value
 
 - `value` (any value)
 
+A text of a whole number too big for an integer still gives the nearest decimal, as in R3:
+
+```trebol-console
+>> to decimal! "9223372036854775808"
+== 9223372036854780000.0
+```
+
 (fn-to-percent)=
 ## to-percent
 
@@ -734,6 +741,15 @@ to-percent value
 ```
 
 - `value` (any value)
+
+A text gives the figure of the percent and a number its fraction, as in R3:
+
+```trebol-console
+>> to percent! "5"
+== 5%
+>> to percent! 5
+== 500%
+```
 
 (fn-to-money)=
 ## to-money

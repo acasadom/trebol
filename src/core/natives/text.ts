@@ -148,6 +148,13 @@ function toNumberCell(v: Cell): Cell | null {
   return null;
 }
 
+/** A text of a whole number too big for an integer, as the nearest decimal (R3 converts it so); null otherwise. */
+function wholeTooBig(v: Cell): Cell | null {
+  if (!isAnyString(v.t)) return null;
+  const t = text(v as StringCell).trim();
+  return /^[+-]?\d+$/.test(t) ? decimal(Number(t)) : null;
+}
+
 /**
  * A time from its hours, minutes and seconds, as R3: to time! [9 30] is 9:30, [9 30 15.5] 9:30:15.5; minutes
  * and seconds over 59 carry, and the sign of the hours is the sign of the whole time: [-1 30] is -1:30.
@@ -199,10 +206,12 @@ function toKind(k: Kind, v: Cell): Cell | string {
       return r === null ? 'number is too big for integer!' : integer(r);
     }
     case K.Decimal: case K.Percent: {
-      const n = v.t === K.Time && k === K.Decimal ? decimal(v.v / 1e9) : toNumberCell(v);
+      const n = v.t === K.Time && k === K.Decimal ? decimal(v.v / 1e9) : toNumberCell(v) ?? wholeTooBig(v);
       if (n === null) return bad();
       const x = n.t === K.Money ? decToNumber(n.v) : n.t === K.Integer ? I64.toNumber(n.v) : (n as { v: number }).v;
-      return k === K.Decimal ? decimal(x) : percent(x);
+      // a text gives the figure of the percent, as R3: to percent! "5" is 5%, to percent! 5 is 500%
+      const figure = k === K.Percent && isAnyString(v.t) && n.t !== K.Percent;
+      return k === K.Decimal ? decimal(x) : percent(figure ? x / 100 : x);
     }
     case K.Money: {
       const n = toNumberCell(v);
