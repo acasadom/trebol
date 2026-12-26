@@ -392,6 +392,23 @@ describe('validation', () => {
     }
   });
 
+  test('a check rule that raises is told once, also when its layout is shown again', async () => {
+    const told: string[] = [];
+    const warn = output.warn;
+    output.warn = t => { told.push(t); };
+    try {
+      await ev(`
+        spec: [form [field a "Amount" check [1 / 0]  submit "Go" []]]
+        loop 3 [
+          v: view spec  a: v/pane/1/pane/1
+          ui-input a "x"  validate-face a
+        ]`);
+      assert.equal(told.length, 1, JSON.stringify(told));
+    } finally {
+      output.warn = warn;
+    }
+  });
+
   test('each check rule that raises is told once, naming its field', async () => {
     const told: string[] = [];
     const warn = output.warn;

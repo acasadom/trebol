@@ -93,7 +93,8 @@ validate-face: function [
 ]
 
 ; The rules told to the console already: a rule that raises is told once, not at every key. A rule
-; of its own is known by its name; an inline check by its very block, so each one is told.
+; of its own is known by its name; an inline check by its field and its text, so each one is told, and
+; a layout shown again (a dialog, rows made anew) copies its blocks but does not tell it again.
 rules-told: copy []
 
 ; Runs the body of a rule. One that raises is a bug of the program: the field says so, which
@@ -103,9 +104,9 @@ rule-run: function [f body key] [
     v: try [run-handler f body]
     unless error? :v [return :v]
     text: either string? v/message [v/message] [form v/message]
-    told: either key = 'check [body] [key]
-    unless find/only/same rules-told :told [
-        append/only rules-told :told
+    told: either key = 'check [rejoin ["check|" label-of f "|" mold body]] [key]
+    unless find/case rules-told :told [
+        append rules-told :told
         host-warn rejoin [key " of " label-of f ": the rule raised an error, so the field is not valid: " text]
     ]
     message 'rule-failed []
