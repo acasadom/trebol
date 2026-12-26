@@ -91,6 +91,27 @@ test('the packages the app imports by name go inside the page, under node_module
   await assert.rejects(buildApp(folder({ 'app.trb': "import 'nope" })), /imports the package nope, which is not in node_modules/);
 });
 
+test('a package with its own version of another keeps it inside the page', async () => {
+  const root = folder({
+    'node_modules/trebol-x/package.json': '{"trebol": "x.trb"}',
+    'node_modules/trebol-x/x.trb': "Trebol []\nimport 'trebol-y",
+    'node_modules/trebol-x/node_modules/trebol-y/package.json': '{"trebol": "y.trb", "version": "2.0.0"}',
+    'node_modules/trebol-x/node_modules/trebol-y/y.trb': "Trebol []\nimport 'trebol-z\nversion: 2",
+    'node_modules/trebol-y/package.json': '{"trebol": "y.trb", "version": "1.0.0"}',
+    'node_modules/trebol-y/y.trb': 'Trebol []\nversion: 1',
+    'node_modules/trebol-z/package.json': '{"trebol": "z.trb"}',
+    'node_modules/trebol-z/z.trb': 'Trebol []',
+    'app.trb': "Trebol []\nimport 'trebol-x\nimport 'trebol-y",
+  });
+  const b = await buildApp(root);
+  const files = JSON.parse(script(readFileSync(b.page, 'utf8'), '<script type="application/json" id="trebol-files">')) as Record<string, string>;
+  assert.equal(files['node_modules/trebol-y/y.trb'], 'Trebol []\nversion: 1');
+  assert.equal(files['node_modules/trebol-x/node_modules/trebol-y/y.trb'], "Trebol []\nimport 'trebol-z\nversion: 2");
+  // the nested one finds trebol-z going up, as on disk
+  assert.equal(files['node_modules/trebol-z/z.trb'], 'Trebol []');
+  assert.equal(files['node_modules/trebol-x/node_modules/trebol-z/z.trb'], undefined);
+});
+
 test('a page in Latin has only the Latin fonts', async () => {
   const root = folder({ 'app.trb': 'view [text "Año ¿qué? Łódź"]' });
   const out = join(mkdtempSync(join(tmpdir(), 'trebol-out-')), 'site');

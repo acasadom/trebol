@@ -326,6 +326,8 @@ That file is a module as any other: it runs once, its exports become words of th
 own files by their path from it. A package can be a whole library or only a few words, like the
 [rules](../ui/02-forms.md#rules-of-your-own) of a country's forms. `trebol build` puts the packages an app imports
 inside its page, and `trebol dev` serves them from the `node_modules/` of the app's folder or of one above it.
+A package is looked for as Node does, in the `node_modules/` next to the file that imports it and then in the
+folders above, so a package that keeps its own version of another gets that one, in the page too.
 
 ## When the file is not there
 
