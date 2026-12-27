@@ -18,6 +18,15 @@
     "Programming Languages",
     "Debuggers"
   ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "In a folder you have not trusted, the language server and the debugger do not run the trebol in the folder's node_modules; only the one that trebol.debug.runtime names in your user settings.",
+      "restrictedConfigurations": [
+        "trebol.debug.runtime"
+      ]
+    }
+  },
   "contributes": {
     "languages": [
       {

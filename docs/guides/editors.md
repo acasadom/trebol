@@ -12,6 +12,11 @@ editor that speaks the protocol needs nothing else from Trebol. Setting it up is
 debugger: install `trebol` in the project (`npm install trebol`) and copy `editors/vscode` into
 VS Code's extensions folder, as the extension's README says.
 
+The server is the `trebol` in the project's `node_modules`, so opening a folder runs code from it. In a folder you
+have not trusted (VS Code's *Restricted Mode*) the extension does not run that one: it runs only the `trebol` the
+extension came with, or the one `trebol.debug.runtime` names in your user settings, and otherwise waits until you
+trust the folder.
+
 ## What you get
 
 Take this file, `prices.trb`:

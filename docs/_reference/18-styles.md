@@ -168,6 +168,8 @@ A number picked by moving a handle along a line, with the number it stands at af
 `slider volume "Volume" 0 50 step 5`. The two numbers are the least and the most it takes, 0 and 100 unless
 given, and `step` how far one move takes it, 1 unless given; a decimal step gives decimal values. It starts at
 its least. The arrow keys, Home, End, Page Up and Page Down move it too. A screen test sets it with `type`.
+Its ends, its step and the numbers it stops at are exact up to 2 ** 53 (9007199254740992), as the browser
+places the handle with the numbers JavaScript holds; for a whole number past that, use a `number` field.
 
 ## radio
 

@@ -22,7 +22,8 @@ export function consoleHost(dir = process.cwd()): Host {
   // browse opens the system's browser, as R3's console does; a file is taken from dir
   page.open = url => {
     const href = /^[a-z][a-z0-9+.-]*:/i.test(url) ? url : new URL(url, pathToFileURL(dir + '/')).href;
-    const [cmd, ...args] = process.platform === 'darwin' ? ['open'] : process.platform === 'win32' ? ['cmd', '/c', 'start', '""'] : ['xdg-open'];
+    // on Windows no cmd: it would read & | ^ in the address as commands
+    const [cmd, ...args] = process.platform === 'darwin' ? ['open'] : process.platform === 'win32' ? ['rundll32', 'url.dll,FileProtocolHandler'] : ['xdg-open'];
     spawn(cmd!, [...args, href], { stdio: 'ignore', detached: true }).on('error', () => {}).unref();
     return true;
   };

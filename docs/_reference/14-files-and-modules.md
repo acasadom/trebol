@@ -67,6 +67,10 @@ In the browser the address opens in a new tab, which cannot reach back to the pa
 page's own address. In the console it opens in the system's browser, as R3 does. Browsers open new tabs only
 when the user has just done something, so call it from a button or a link, not from a timer.
 
+It opens `http`, `https`, `mailto`, `tel` and `file` addresses; any other, such as `javascript:` or `data:`, is
+an `access` error, since it could run code in the page when the address comes from data. A `file!` is always a
+path, even when its name reads like an address.
+
 ## write-clipboard
 
 The names are Red's. Browsers let a page write to the clipboard when the user has just done something, such as

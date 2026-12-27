@@ -48,13 +48,32 @@ handler-for: function [f name] [
     all [f/events  select f/events name]
 ]
 
+whole-digits: charset "0123456789"
+
+number-of: function [
+    {A number typed into a field: a whole one as integer! with every digit, a decimal one as decimal!,
+    and a decimal that is a whole number an integer! can hold as that integer!; none when it is no number.}
+    text
+] [
+    if none? :text [return none]
+    unless string? :text [text: form :text]
+    ; a whole number, also typed as 12.0: to decimal! first would round past 2 ** 53; one too big for 64 bits
+    ; goes on as a decimal
+    if parse text [copy whole [opt ["+" | "-"] some whole-digits] opt ["." some "0"]] [
+        if n: attempt [to integer! whole] [return n]
+    ]
+    unless n: attempt [to decimal! text] [return none]
+    ; to integer! fails on a decimal past 64 bits instead of raising here; == as = takes 1.000000000000001 for 1
+    any [all [i: attempt [to integer! n]  n == to decimal! i  i]  n]
+]
+
 ui-input: function [
     "Called by the host when the user changes a field."
     f new
 ] [
     f/value: switch/default f/style [
-        number [any [attempt [to decimal! new]  none]]
-        slider [slider-at f attempt [to decimal! new]]
+        number [number-of new]
+        slider [slider-at f number-of new]
         ; the host gives the amount as 1234.5, whatever the language
         money [all [new  attempt [to money! rejoin [any [f/currency ""] "$" new]]]]
         ; and a date as 2026-11-03
@@ -66,9 +85,6 @@ ui-input: function [
         check [to logic! new]
         toggle [to logic! new]
     ] [new]
-    if find [number slider] f/style [
-        if all [decimal? f/value  f/value = to integer! f/value] [f/value: to integer! f/value]
-    ]
     ; text that is not a number, amount or date stays on screen, with its message
     f/typed: all [find [number money date date-range time] f/style  new  none? f/value  new]
     changed f

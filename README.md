@@ -95,6 +95,8 @@ example is the real app running under its code; a reference of every function; a
 Rebol; guides to how Trebol is built; and the [notes of every release](https://trebol-lang.com/docs/releases.html).
 
 `npm run docs:serve` builds it from `docs/` and serves it at http://localhost:8000/.
+It builds with the exact versions of Sphinx and its packages in `docs/requirements.txt`; after a change to
+`docs/requirements.in`, `npm run docs:lock` writes that file again.
 
 ## Layout
 

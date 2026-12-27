@@ -1,0 +1,6 @@
+# Docs build dependencies. The site is Sphinx + MyST (Markdown). This file names
+# them; `npm run docs:lock` writes docs/requirements.txt from it, every package
+# pinned to one version, and `npm run docs` installs exactly that through uv.
+sphinx
+myst-parser
+furo

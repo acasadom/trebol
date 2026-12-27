@@ -89,8 +89,12 @@ decimal separator of the language, `48,50` in Spanish; while it is not being edi
 `number` field works the same way: in Spanish it shows and takes `0,04`, in English `0.04`. A number takes only
 digits, signs, separators and spaces, plus an exponent (`1e5`, or `1,5e3` in Spanish); a number so big or so
 small that Trebol writes it with an exponent shows with one too (`1,0e300`, a percent `1e302%`), and an integer keeps every digit
-when it is edited. A letter or a currency sign leaves it as text
-with its message. What the program receives is the same in any language: a `date!`, a `money!` and a `0.04`,
+when it is edited and when it is typed, all 64 bits of it; one bigger than that becomes a decimal. Thousands count only
+where the language groups them: `1,234.5` is a number in English, `1,2,3.4` is not, and in Indian English `12,34,567`
+is. A letter or a currency sign leaves it as text
+with its message. Whatever a language writes reads back: its own digits (`١٢٫٥` in Egyptian Arabic), its minus sign
+(`−12,5` in Swedish) and its words for am and pm (`9:30 p. m.`, `오후 9:30`). Dates are always written in the
+calendar of `date!`, the Gregorian one, even in a language that uses another on its own, such as Persian or Thai. What the program receives is the same in any language: a `date!`, a `money!` and a `0.04`,
 never the text that was typed.
 
 In code, `localize` gives a value as the active language shows it, as a string:

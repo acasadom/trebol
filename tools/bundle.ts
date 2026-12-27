@@ -6,7 +6,8 @@
 // sounds, videos, scripts and data files of the folder are copied next to it with the same paths;
 // anything else (the app's backend, package.json, dotfiles) stays out. A package the app imports by
 // name (`import 'trebol-es`), found in node_modules as Node finds it, goes in too: its package.json
-// and its .trb, under node_modules/<name>/, where the page looks for them.
+// and its .trb, under node_modules/<name>/, where the page looks for them; a package's own version of
+// another goes under its own node_modules/, as on disk.
 //
 // The page has only the fonts its own text needs beyond Latin: Latin and Latin Extended always, the
 // Cyrillic, Greek and Vietnamese files only when some .trb has one of their letters. Other letters
@@ -23,6 +24,7 @@ import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { K, load, scriptStart, spell, text, type Cell, type StringCell } from '../src/core/index.ts';
 import { INTER, interCss, inRange } from '../src/host/fonts.ts';
+import { GENERATOR, refusal } from './replace-dir.ts';
 
 /** The files copied next to the page, by extension. */
 const ASSETS = new Set([
@@ -36,7 +38,7 @@ const ASSETS = new Set([
 const LEFT_OUT = new Set(['index.html', 'package.json', 'package-lock.json']);
 
 /** Tells a page made here, so a second build may replace its folder. */
-const MARK = '<meta name="generator" content="trebol build">';
+const MARK = GENERATOR;
 
 /** The fonts every page has: Latin and Latin Extended. */
 const ALWAYS = new Set(['inter-latin.woff2', 'inter-latin-ext.woff2']);
@@ -103,22 +105,34 @@ function packageDir(from: string, name: string): string {
   }
 }
 
-/** The texts of every package the sources import, and of those these import, by path from the page. */
+/**
+ * The texts of every package the sources import, and of those these import, by path from the page. Each
+ * package goes where the page's own lookup finds it, going up from the importer as on disk, so a package that
+ * keeps its own version of another in its node_modules gets that one, not the version the app has.
+ */
 async function packagesOf(root: string, texts: Record<string, string>): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
-  const done = new Set<string>();
-  const todo = Object.values(texts).flatMap(src => packagesIn(src).map(name => ({ name, from: root })));
+  // the folder on disk of each package taken, by its path in the page
+  const placed = new Map<string, string>();
+  const todo = Object.values(texts).flatMap(src => packagesIn(src).map(name => ({ name, from: root, at: '' })));
   while (todo.length > 0) {
-    const { name, from } = todo.shift()!;
-    if (done.has(name)) continue;
-    done.add(name);
+    const { name, from, at } = todo.shift()!;
     const dir = packageDir(from, name);
-    out[`node_modules/${name}/package.json`] = await readFile(join(dir, 'package.json'), 'utf8');
+    // as many folders up from the importer as on disk, but never above the page
+    const up = relative(from, resolve(dir, '..', '..')).split(sep).filter(s => s === '..').length;
+    let base = at.split('/').filter(s => s !== '');
+    base = base.slice(0, Math.max(0, base.length - up));
+    const path = [...base, 'node_modules', name].join('/');
+    const was = placed.get(path);
+    if (was === dir) continue;
+    if (was !== undefined) throw new Error(`two versions of the package ${name} would go in ${path}: ${was} and ${dir}`);
+    placed.set(path, dir);
+    out[`${path}/package.json`] = await readFile(join(dir, 'package.json'), 'utf8');
     for (const f of await filesOf(dir, '')) {
       if (!f.endsWith('.trb') || f.endsWith('.test.trb')) continue;
       const src = await readFile(join(dir, f), 'utf8');
-      out[`node_modules/${name}/${f}`] = src;
-      for (const n of packagesIn(src)) todo.push({ name: n, from: dir });
+      out[`${path}/${f}`] = src;
+      for (const n of packagesIn(src)) todo.push({ name: n, from: dir, at: path });
     }
   }
   return out;
@@ -191,11 +205,8 @@ export async function buildApp(folder: string, out?: string, options: BuildOptio
   const dest = resolve(out ?? join(root, 'build'));
   if (!existsSync(join(root, 'app.trb'))) throw new Error(`no app.trb in ${folder}`);
   if (dest === root || root.startsWith(dest + sep)) throw new Error('the out folder cannot hold the app');
-  if (existsSync(dest)) {
-    const entries = await readdir(dest);
-    const ours = entries.includes('index.html') && (await readFile(join(dest, 'index.html'), 'utf8')).includes(MARK);
-    if (entries.length > 0 && !ours) throw new Error(`${dest} has files not made by trebol build; give another --out`);
-  }
+  const why = refusal(dest);
+  if (why !== null) throw new Error(why);
 
   const files = await filesOf(root, dest);
   const sources = files.filter(f => f.endsWith('.trb') && !f.endsWith('.test.trb'));

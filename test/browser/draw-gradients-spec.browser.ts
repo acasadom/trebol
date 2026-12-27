@@ -79,8 +79,7 @@ test('a control: a plain red flat line paints red pixels (the harness reads the 
   await page.close();
 });
 
-// fixed by a later step of the draw-paint integration branch, which takes this skip away
-test('a flat line with a gradient pen paints, running red to blue left to right (10-charts.md:120-121)', { skip: 'flat lines are fixed in a later step' }, async () => {
+test('a flat line with a gradient pen paints, running red to blue left to right (10-charts.md:120-121)', async () => {
   const page = await open();
   const p = await pixels(page, 'flat');
   const n = p.all.filter(colored).length;
@@ -90,8 +89,7 @@ test('a flat line with a gradient pen paints, running red to blue left to right 
   await page.close();
 });
 
-// fixed by a later step of the draw-paint integration branch, which takes this skip away
-test('a vertical line with a gradient pen paints', { skip: 'flat lines are fixed in a later step' }, async () => {
+test('a vertical line with a gradient pen paints', async () => {
   const page = await open();
   const p = await pixels(page, 'vertical');
   const n = p.all.filter(colored).length;

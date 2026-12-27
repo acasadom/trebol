@@ -125,6 +125,14 @@ before(async () => {
         else res.write(`data: ${req.headers['last-event-id']}\n\n`);
         return;
       }
+      case '/cr-end': {
+        // lines that end in CR alone, the last block right at the end of the stream; the next one stays open
+        const n = streamCalls.crEnd = (streamCalls.crEnd ?? 0) + 1;
+        res.writeHead(200, { 'content-type': 'text/event-stream' });
+        if (n === 1) res.end('data: a\r\rid: 9\rretry: 20\rdata: last\r\r');
+        else res.write(`data: ${req.headers['last-event-id']}\n\n`);
+        return;
+      }
       case '/refuse':
         res.writeHead(Number(url.searchParams.get('status')));
         res.end();
@@ -286,6 +294,12 @@ describe('http', () => {
       assert.equal(await ev('read-clipboard'), 'none');
       assert.equal(await ev('browse https://example.org/a?b=1 browse %help.html'), '');
       assert.deepEqual(opened, ['https://example.org/a?b=1', 'help.html']);
+      // an address that would run code in the page is refused; a file! named like one stays a file
+      assert.equal(await evErr('browse to url! "javascript:alert(1)"'), 'no-browse');
+      assert.equal(await evErr('browse to url! "JavaScript:alert(1)"'), 'no-browse');
+      assert.equal(await evErr('browse to url! "data:text/html,<b>x</b>"'), 'no-browse');
+      assert.equal(await ev('browse mailto:ana@example.org browse to file! "javascript:alert(1)"'), '');
+      assert.deepEqual(opened.slice(2), ['mailto:ana@example.org', './javascript:alert(1)']);
       assert.equal(await ev('write-clipboard "Año 2026"'), 'true');
       assert.equal(await ev('read-clipboard'), '"Año 2026"');
       page.writeClipboard = () => Promise.resolve(false);
@@ -480,6 +494,14 @@ describe('streams', () => {
       on-message s [append/only got reduce [value id]]
       wait 0.15 close-stream s got`);
     assert.equal(r, '[false ["one" "7"] true ["7" "7"]]');
+  });
+
+  test('a block that ends in CR at the very end of a stream is delivered, with its id kept for the next one', async () => {
+    const r = await ev(`got: copy []
+      s: open-events base/cr-end
+      on-message s [append/only got reduce [value id]]
+      wait 0.15 close-stream s got`);
+    assert.equal(r, '[["a" none] ["last" "9"] ["9" "9"]]');
   });
 
   test('a 4xx stops the stream with on-error and on-close; a 204 only closes it', async () => {

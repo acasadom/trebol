@@ -169,7 +169,23 @@ A path with a colon at its end sets what it names, and its last part may be a pa
 
 ## to-decimal
 
+A text of a whole number too big for an integer still gives the nearest decimal, as in R3:
+
+```trebol-console
+>> to decimal! "9223372036854775808"
+== 9223372036854780000.0
+```
+
 ## to-percent
+
+A text gives the figure of the percent and a number its fraction, as in R3:
+
+```trebol-console
+>> to percent! "5"
+== 5%
+>> to percent! 5
+== 500%
+```
 
 ## to-money
 

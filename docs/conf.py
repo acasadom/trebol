@@ -23,7 +23,7 @@ root_doc = "index"
 # _reference holds the notes tools/reference.ts writes the reference from (npm run reference).
 exclude_patterns = ["_build", "design.md", "screenshots", "_reference"]
 
-html_theme = "furo"  # modern, responsive, dark-mode; install via docs/requirements.txt
+html_theme = "furo"  # modern, responsive, dark-mode; pinned in docs/requirements.txt
 html_title = "Trebol"
 html_static_path = ["_static"]
 # the red four-leaf clover; the favicon draws its stem heavier, to show at 16 px

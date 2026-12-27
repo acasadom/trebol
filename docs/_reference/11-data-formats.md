@@ -82,8 +82,9 @@ attributes are a map, or `none` when it has none. A text is `none`, the text and
 Names are words when they read as one, as the keys of `load-json`, and strings otherwise: `"fe:Facturae"`,
 `"xmlns:fe"`. Entities (`&amp;`, `&#233;`) and CDATA sections load as text; an entity XML does not define
 stays as written. Comments, processing instructions, the `<?xml ...?>` line, the DOCTYPE and the spaces only
-between tags are left out. A tag that is never closed, or closed by another, is a syntax error that says
-on which line.
+between tags are left out. A tag that is never closed, or closed by another, a name XML does not allow
+(`<1a/>`) and an attribute given twice are syntax errors that say on which line. A fragment loads too, as
+`to-xml` writes one: several elements one after another, and text around them.
 
 In a block written in code, `none` is a word, not the `none` value that `load-xml` puts there: both mold
 the same, but they are not equal. Compare loaded XML with `none? name`.
@@ -104,6 +105,9 @@ its text:
 Values are written as `to-csv` writes them: dates in ISO 8601, amounts as plain numbers. An attribute whose
 value is `none` is left out. `/declaration` starts with `<?xml version="1.0" encoding="UTF-8"?>`, which a
 whole document needs; without it the text can also go inside other XML.
+
+A tag or attribute name must be one XML allows (`fe:Facturae`, `xml:lang`, `año-2.0`); any other, such as one
+with spaces, `<` or `>`, is a `script/bad-xml` error, so a name taken from data cannot write markup of its own.
 
 ## to-query
 

@@ -7,6 +7,9 @@ import {
   decToNumber, I64, utcDayMs,
   type Cell, type ObjectCell, type StringCell, type WordCell, type MapCell, type Runtime,
 } from '../core/index.ts';
+import { separators } from './reading.ts';
+
+export { readLocal, readNumber, readDate, readRange, readTime } from './reading.ts';
 
 /** How much a number, a percent or an amount is, as a JavaScript number; null for anything else. */
 export function amountOf(c: Cell): number | null {
@@ -71,7 +74,8 @@ export function formatLocal(c: Cell, lang: string): string | null {
     case K.Date: {
       const d = c.v;
       const ms = utcDayMs(d.y, d.m, d.d) + (d.time ?? 0) / NS_PER_MS;
-      const opts: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'numeric', day: 'numeric', timeZone: 'UTC' };
+      // in the calendar of date!, whatever the language's own: what a date field shows must read back
+      const opts: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'numeric', day: 'numeric', timeZone: 'UTC', calendar: 'gregory' };
       if (d.time !== null) Object.assign(opts, { hour: 'numeric', minute: '2-digit' });
       // a year before 100, written short, would read as 19xx
       if (d.y < 100) return null;
@@ -85,14 +89,6 @@ export function formatLocal(c: Cell, lang: string): string | null {
     }
   }
   return null;
-}
-
-/** The decimal and group separators of a language: `,` and `.` in `es`. */
-function separators(lang: string): { decimal: string; group: string } {
-  let parts: Intl.NumberFormatPart[] = [];
-  try { parts = new Intl.NumberFormat(lang).formatToParts(12345.6); } catch { /* unknown language tag */ }
-  const find = (type: string): string | undefined => parts.find(p => p.type === type)?.value;
-  return { decimal: find('decimal') ?? '.', group: find('group') ?? ',' };
 }
 
 /**
@@ -120,106 +116,6 @@ export function editLocal(c: Cell, lang: string): string {
   const amount = formatDec(c.v) as unknown as number;
   const opts = { useGrouping: false, minimumFractionDigits: 2, maximumFractionDigits: Math.max(2, c.v.e) };
   return safe(() => new Intl.NumberFormat(lang, opts).format(amount)) ?? formatDec(c.v);
-}
-
-/**
- * An amount typed in a language as Trebol reads it (`1234.5`), or null when it is not one.
- * Currency signs and spaces are dropped. Thousands only count in groups of three; a single
- * other separator is the decimal one, so `12.5` is twelve and a half in `es` too.
- */
-export function readLocal(s: string, lang: string): string | null {
-  const { decimal, group } = separators(lang);
-  const sep = (ch: string): boolean => ch === decimal || ch === group || ch === '.' || ch === ',';
-  let t = [...s].filter(ch => /[0-9+-]/.test(ch) || sep(ch)).join('');
-  if (t.includes(decimal)) {
-    const [whole, ...rest] = t.split(decimal);
-    if (rest.length > 1) return null;
-    t = `${grouped(whole!, group)}.${rest[0]}`;
-  } else if (/^[+-]?\d{1,3}([.,]\d{3})+$/.test(t) && [...t].filter(sep).every(ch => ch === group)) {
-    t = grouped(t, group);
-  } else if ([...t].filter(sep).length === 1) {
-    t = t.replace(/[.,]/, '.');
-  }
-  return /^[+-]?(\d+\.?\d*|\.\d+)$/.test(t) ? t : null;
-}
-
-/**
- * A number typed in a language as Trebol reads it (`0.04`), or null when it is not one.
- * Unlike an amount, only digits, signs, separators and spaces count (a currency sign or a
- * letter makes it no number), and an exponent (`1e5`, `1,5e3` in `es`) goes as typed.
- */
-export function readNumber(s: string, lang: string): string | null {
-  const t = s.trim();
-  if (/^[+-]?(\d+\.?\d*|\.\d+)[eE][+-]?\d+$/.test(t)) return t;
-  // with the language's own decimal separator before the exponent: 1,5e3 in es
-  const { decimal } = separators(lang);
-  const local = t.replace(decimal, '.');
-  if (decimal !== '.' && local !== t && /^[+-]?(\d+\.\d*|\.\d+)[eE][+-]?\d+$/.test(local)) return local;
-  if (!/^[0-9+\-.,\s\u00a0\u202f']*$/.test(t)) return null;
-  return readLocal(t, lang);
-}
-
-/** The whole part of an amount without its thousands separators. */
-function grouped(whole: string, group: string): string {
-  return whole.split(group).join('');
-}
-
-/** The order of day, month and year in the dates of a language: `dmy` in `es`, `mdy` in `en`. */
-function dateOrder(lang: string): string {
-  let parts: Intl.DateTimeFormatPart[] = [];
-  try { parts = new Intl.DateTimeFormat(lang, { timeZone: 'UTC' }).formatToParts(Date.UTC(2026, 10, 23)); } catch { /* unknown language tag */ }
-  const order = parts.map(p => p.type[0]).filter(c => c === 'd' || c === 'm' || c === 'y').join('');
-  return order.length === 3 ? order : 'dmy';
-}
-
-/**
- * A date typed in a language as Trebol reads it (`2026-11-03`), or null when it is not one.
- * Day, month and year go in the order of the language with any separator; `2026-11-03`
- * reads in every language, and a two-digit year is in this century.
- */
-export function readDate(s: string, lang: string): string | null {
-  const nums = s.trim().split(/[^0-9]+/).filter(n => n !== '');
-  if (nums.length !== 3) return null;
-  const order = nums[0]!.length === 4 ? 'ymd' : dateOrder(lang);
-  const at = (c: string): number => Number(nums[order.indexOf(c)]);
-  let y = at('y');
-  const m = at('m'), d = at('d');
-  if (nums[order.indexOf('y')]!.length <= 2) y += 2000;
-  const t = new Date(Date.UTC(y, m - 1, d));
-  if (y < 100 || t.getUTCFullYear() !== y || t.getUTCMonth() !== m - 1 || t.getUTCDate() !== d) return null;
-  return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-}
-
-/**
- * Two dates typed for a range, as `2026-11-03 2026-11-10` with the start first, or null. They are
- * written apart by a dash with spaces around it, as `3/11/2026 – 10/11/2026` or `3/11/2026 - 10/11/2026`,
- * or by a space alone; a range typed end first is turned round.
- */
-export function readRange(s: string, lang: string): string | null {
-  let parts = s.trim().split(/\s*[\u2013\u2014]\s*|\s+-\s+/);
-  if (parts.length === 1) parts = s.trim().split(/\s+/);
-  if (parts.length !== 2) return null;
-  const [a, b] = parts.map(p => readDate(p, lang));
-  if (a == null || b == null) return null;
-  return a <= b ? `${a} ${b}` : `${b} ${a}`;
-}
-
-/**
- * A time typed in any language, as `09:30`, or null: `9:30`, `9.30`, `9h30`, `930`, `21`, and with am or pm,
- * `9:30 pm` or `9pm`. Minutes go from 00 to 59 and hours from 0 to 23, or 1 to 12 with am or pm.
- */
-export function readTime(s: string): string | null {
-  const t = /^(\d{1,2})(?:\s*[:.h]\s*(\d{2})|(\d{2}))?\s*h?\s*(?:([ap])\.?\s*m\.?)?$/i.exec(s.trim());
-  if (t === null) return null;
-  let h = Number(t[1]);
-  const m = Number(t[2] ?? t[3] ?? 0);
-  const half = t[4]?.toLowerCase();
-  if (m > 59) return null;
-  if (half !== undefined) {
-    if (h < 1 || h > 12) return null;
-    h = (h % 12) + (half === 'p' ? 12 : 0);
-  } else if (h > 23) return null;
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
 /** The first day of the week in a language, 1 for Monday to 7 for Sunday. */

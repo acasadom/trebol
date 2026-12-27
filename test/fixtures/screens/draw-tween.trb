@@ -10,6 +10,10 @@ view [
     button "Square" [dial/draw: [fill-pen primary box 10x10 50x50]]
     global sketch: canvas 200x100 "Pad" []
         on-over [if event/down? [sketch/draw: compose [fill-pen accent circle (event/offset) 8]]]
+    button "Repeat" [dial/draw: [fill-pen linear red blue 0x0 20x0 repeat circle 100x50 40]]
+    button "Padded" [dial/draw: [fill-pen linear red blue 0x0 20x0 pad circle 100x50 45]]
+    button "Focus" [dial/draw: [fill-pen radial red blue 100x50 40 90x40 circle 100x50 40]]
+    button "Centre" [dial/draw: [fill-pen radial red blue 100x50 40 circle 100x50 45]]
 ]
 
 dial/draw: dot 10 'primary

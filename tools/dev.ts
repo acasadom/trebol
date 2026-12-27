@@ -20,8 +20,8 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { Socket } from 'node:net';
 import type { Duplex } from 'node:stream';
-import { readFile, stat } from 'node:fs/promises';
-import { readFileSync, watch, type FSWatcher } from 'node:fs';
+import { readFile, realpath, stat } from 'node:fs/promises';
+import { readFileSync, realpathSync, watch, type FSWatcher } from 'node:fs';
 import { dirname, join, extname, normalize, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { stripTypeScriptTypes } from 'node:module';
@@ -100,6 +100,24 @@ function importMap(): string {
   return `<script type="importmap">${JSON.stringify({ imports })}</script>`;
 }
 
+/** The URL of a request, or null when it is not one. */
+export function requestUrl(req: IncomingMessage): URL | null {
+  try {
+    return new URL(req.url ?? '/', 'http://x');
+  } catch {
+    return null;
+  }
+}
+
+/** A URL path with its escapes read, or null when one is malformed. */
+export function decoded(path: string): string | null {
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return null;
+  }
+}
+
 /** Joins a URL path to a folder; null when it would leave the folder. */
 function inside(dir: string, urlPath: string): string | null {
   const path = normalize(join(dir, urlPath));
@@ -115,6 +133,14 @@ async function above(root: string, urlPath: string): Promise<string | null> {
   }
 }
 
+/** Whether a Host header names this machine. Another name reaching a server that only this machine
+ * can reach is a page of another site whose DNS name was pointed here (DNS rebinding). */
+export function localHost(host: string | undefined): boolean {
+  if (host === undefined) return false;
+  const name = host.replace(/:\d+$/, '').toLowerCase();
+  return name === 'localhost' || name.endsWith('.localhost') || name === '[::1]' || /^127\.\d+\.\d+\.\d+$/.test(name);
+}
+
 /** Whether a peer address is this machine. */
 export function loopback(address: string | undefined): boolean {
   return address !== undefined && (address === '::1' || address.startsWith('127.') || address.startsWith('::ffff:127.'));
@@ -123,6 +149,7 @@ export function loopback(address: string | undefined): boolean {
 /** Starts the dev server; resolves once it listens. */
 export async function startDev(options: DevOptions = {}): Promise<Dev> {
   const root = normalize(resolve(options.root ?? '.'));
+  const realRoot = realpathSync(root);
   const mod = options.api !== undefined
     ? (await import(pathToFileURL(resolve(options.api)).href)) as { handleApi: ApiHandler; handleUpgrade?: UpgradeHandler }
     : null;
@@ -136,7 +163,10 @@ export async function startDev(options: DevOptions = {}): Promise<Dev> {
   const asked = new Set<string>();
 
   const server = createServer(async (req, res) => {
-    const url = new URL(req.url ?? '/', 'http://x');
+    // a request no browser sends (a bad URL or escape) gets a 400; it must not stop the server
+    const url = requestUrl(req);
+    if (url === null) return void res.writeHead(400, { 'content-type': 'text/plain' }).end('bad request');
+    if (options.open !== true && !localHost(req.headers.host)) return void res.writeHead(403, { 'content-type': 'text/plain' }).end('not this host');
     if (url.pathname === '/__reload') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
       res.write(': connected\n\n');
@@ -159,10 +189,19 @@ export async function startDev(options: DevOptions = {}): Promise<Dev> {
       });
       if (answered) return;
     }
-    const name = decodeURIComponent(url.pathname);
+    const name = decoded(url.pathname);
+    if (name === null) return void res.writeHead(400, { 'content-type': 'text/plain' }).end('bad request');
+    // .env, .git and other hidden files hold secrets, never pages
+    if (name.split('/').some(part => part.startsWith('.') && part !== '.' && part !== '..')) return void res.writeHead(403).end();
     let path = name.startsWith(PREFIX) ? inside(TREBOL, name.slice(PREFIX.length)) : inside(root, name);
     // import 'name looks for node_modules/name/ going up: the folder's own, or one of a folder above it
     if (path !== null && name.startsWith('/node_modules/') && !(await stat(path).catch(() => null))) path = await above(root, name) ?? path;
+    // a link in the folder may point anywhere; what it reaches outside the folder is not served (node_modules is
+    // left alone: npm link and pnpm make its packages links)
+    if (path !== null && !name.startsWith(PREFIX) && !name.startsWith('/node_modules/')) {
+      const real = await realpath(path).catch(() => null);
+      if (real !== null && real !== realRoot && !real.startsWith(realRoot.endsWith(sep) ? realRoot : realRoot + sep)) path = null;
+    }
     if (path === null) {
       res.writeHead(403).end();
       return;
@@ -198,7 +237,8 @@ export async function startDev(options: DevOptions = {}): Promise<Dev> {
   });
 
   server.on('upgrade', (req: IncomingMessage, socket: Duplex, head: Buffer) => {
-    const url = new URL(req.url ?? '/', 'http://x');
+    const url = requestUrl(req);
+    if (url === null || (options.open !== true && !localHost(req.headers.host))) return void socket.destroy();
     const proxy = proxyFor(proxies, url.pathname);
     if (proxy !== null) forwardUpgrade(proxy, req, socket, head);
     else if (upgrade === null || !upgrade(req, socket, head, url)) socket.destroy();

@@ -12,6 +12,8 @@ Start it in a second terminal, in the shop's folder, and leave it running:
 npx trebol supplier
 ```
 
+It answers on `http://localhost:8089`, and only this machine reaches it.
+
 ## Asking
 
 `fetch` reads what a web address answers. JSON comes back as Trebol values: an object is a map, a list is a

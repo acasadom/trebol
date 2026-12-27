@@ -2,7 +2,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseSse, nextDelay, FIRST_DELAY, LAST_DELAY, type SseEvent } from '../src/host/net/events.ts';
+import { parseSse, endSse, nextDelay, FIRST_DELAY, LAST_DELAY, type SseEvent } from '../src/host/net/events.ts';
 
 const parse = (text: string): { events: SseEvent[]; rest: string } => {
   const events: SseEvent[] = [];
@@ -38,6 +38,19 @@ test('a CR that ends a chunk waits for the next, which may bring its LF', () => 
   for (const chunk of ['data: a\r', '\n', 'data: b\r', '\n\r', '\n']) buf = parseSse(buf + chunk, e => seen.push(e));
   assert.deepEqual(seen.map(e => e.data), ['a\nb']);
   assert.equal(buf, '');
+});
+
+test('when the stream ends, a block that ends in a CR is complete and goes out; an unfinished one is dropped', () => {
+  const ended = (text: string): SseEvent[] => {
+    const seen: SseEvent[] = [];
+    endSse(parseSse(text, e => seen.push(e)), e => seen.push(e));
+    return seen;
+  };
+  assert.deepEqual(ended('data: ok\r\r').map(e => e.data), ['ok']);
+  assert.deepEqual(ended('data: a\r\n\r').map(e => e.data), ['a']);
+  assert.deepEqual(ended('id: 7\rretry: 900\r\r').map(e => [e.id, e.retry]), [['7', 900]]);
+  assert.deepEqual(ended('data: a\n\ndata: b\r\r').map(e => e.data), ['a', 'b']);
+  for (const unfinished of ['data: ok\r', 'data: ok', 'data: ok\n', '']) assert.deepEqual(ended(unfinished), [], JSON.stringify(unfinished));
 });
 
 test('the wait doubles from a second up to thirty', () => {

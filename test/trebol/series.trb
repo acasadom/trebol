@@ -279,6 +279,13 @@ Trebol [
 [error? try [load-xml {</a>}]]
 [error? try [load-xml {a < b}]]
 [error? try [load-xml {<a b=c/>}]]
+; an attribute twice or a name XML does not allow is not well formed
+[e: try [load-xml {<a k="1" k="2"/>}] all [e/id = 'xml  to logic! find e/message "k twice"]]
+[error? try [load-xml {<1a/>}]]
+[error? try [load-xml {<a 1k="v"/>}]]
+[not error? try [load-xml {<a><b-></b-></a>}]]
+; a fragment loads, as to-xml writes one: several elements, text around them
+[(mold load-xml {<a/>t<b/>}) = mold [a [] none none "t" none b [] none]]
 [(to-xml [a [b [none "x & <y>" none] none c [] none] #(id: "7")]) = {<a id="7"><b>x &amp; &lt;y&gt;</b><c/></a>}]
 [(to-xml [a "Ana" [k {say "hi"}]]) = {<a k="say &quot;hi&quot;">Ana</a>}]
 [(to-xml reduce ['f 11-Nov-2026 none 't $12.5 #(cur: "EUR" none: none)]) = {<f>2026-11-11</f><t cur="EUR">12.50</t>}]
@@ -286,6 +293,13 @@ Trebol [
 [(to-xml []) = ""]
 [error? try [to-xml [a []]]]
 [error? try [to-xml [1 [] none]]]
+; a name XML cannot have would write markup of its own: an error, for tags and attributes
+[e: try [to-xml ["x><script>alert(1)</script" "text" none]] all [error? e e/id = 'bad-xml]]
+[error? try [to-xml [a [] ["x onload" "1"]]]]
+[error? try [to-xml [a [] ["1x" "1"]]]]
+[error? try [to-xml ["" [] none]]]
+[(to-xml ["fe:Facturae" [] ["xml:lang" "es"]]) = {<fe:Facturae xml:lang="es"/>}]
+[(to-xml ["año-2.0" [] none]) = {<año-2.0/>}]
 [x: {<r n="1"><s:t a="&amp;">é &lt; 1</s:t><e/></r>} x = to-xml load-xml x]
 
 "difference of dates"

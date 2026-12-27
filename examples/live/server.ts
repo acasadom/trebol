@@ -13,8 +13,9 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer, type WebSocket } from 'ws';
+import { sameOrigin, MAX_BODY } from '../origin.ts';
 
-const chat = new WebSocketServer({ noServer: true });
+const chat = new WebSocketServer({ noServer: true, maxPayload: MAX_BODY });
 const watchers = new Set<ServerResponse>();
 
 function notify(note: string | null): void {
@@ -54,6 +55,11 @@ export function handleLive(req: IncomingMessage, res: ServerResponse, url: URL):
 /** Takes the request to open /api/chat as a WebSocket; returns false for any other path. */
 export function handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer, url: URL): boolean {
   if (url.pathname !== '/api/chat') return false;
+  // a page of another site could talk in the chat as this user: no WebSocket for it
+  if (!sameOrigin(req)) {
+    socket.end('HTTP/1.1 403 Forbidden\r\nconnection: close\r\n\r\n');
+    return true;
+  }
   const name = (url.searchParams.get('name') ?? '').trim() || 'Someone';
   chat.handleUpgrade(req, socket, head, ws => chat.emit('connection', ws, name));
   return true;

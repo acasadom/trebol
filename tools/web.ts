@@ -12,6 +12,7 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { buildApp } from './bundle.ts';
+import { replaceDir } from './replace-dir.ts';
 
 const ROOT = join(import.meta.dirname, '..');
 const DOCS = join(ROOT, 'docs', '_build', 'html');
@@ -72,7 +73,7 @@ export function folderIndexes(dir: string): string[] {
 
 export async function buildWeb(out: string): Promise<void> {
   if (!existsSync(join(DOCS, 'index.html'))) throw new Error('no documentation in docs/_build/html: run npm run docs first');
-  rmSync(out, { recursive: true, force: true });
+  replaceDir(out);
   await buildApp(join(ROOT, 'site'), out);
   cpSync(DOCS, join(out, 'docs'), { recursive: true });
   rmSync(join(out, 'docs', '.buildinfo'), { force: true });

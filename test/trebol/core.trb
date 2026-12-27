@@ -214,6 +214,13 @@ Trebol [
 [(to decimal! 1:30) = 5400.0]
 [(to integer! 0:01:30.5) = 90]
 [(to decimal! 0:00:00.25) = 0.25]
+; a whole number too big for an integer still converts to a decimal, as R3
+[(to decimal! "9223372036854775808") = 9223372036854775808.0]
+[(to decimal! "-99999999999999999999") = -1e20]
+[(to percent! "99999999999999999999") = 1e20%]
+; a text gives the figure of the percent, a number its fraction, as R3
+[(reduce [to percent! "5"  to percent! "-2.5"  to percent! "5%"  to percent! "1e3"  to percent! 5]) = [5% -2.5% 5% 1000% 500%]]
+[error? try [to integer! "9223372036854775808"]]
 [x: ada@shop.example  all [x/user = "ada"  x/host = "shop.example"]]
 [e: try [x: ada@shop.example  x/name]  e/message = "cannot pick name in an email!"]
 

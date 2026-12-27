@@ -137,7 +137,7 @@ export function pointText(ms: number, span: number, allDay: boolean, lang: strin
 
 function format(ms: number, o: Intl.DateTimeFormatOptions, lang: string): string {
   try {
-    return new Intl.DateTimeFormat(lang, o).format(ms);
+    return new Intl.DateTimeFormat(lang, { calendar: 'gregory', ...o }).format(ms);
   } catch {
     return new Intl.DateTimeFormat('en', o).format(ms);
   }

@@ -146,6 +146,24 @@ test('a user who asks for less motion sees the new drawing at once', async () =>
   await page.close();
 });
 
+test('a move ends on the very drawing a user who asks for less motion sees: what the new one leaves out is gone', async () => {
+  const end = async (motion: 'reduce' | 'no-preference', first: string, then: string): Promise<string> => {
+    const page = await open(motion);
+    await page.getByRole('button', { name: first }).click();
+    await page.waitForTimeout(500);
+    await page.getByRole('button', { name: then }).click();
+    await radii(page, 500);
+    const html = await dial(page).innerHTML();
+    await page.close();
+    return html;
+  };
+  for (const [first, then] of [['Repeat', 'Padded'], ['Focus', 'Centre']]) {
+    const moved = await end('no-preference', first!, then!);
+    assert.equal(moved, await end('reduce', first!, then!), `${first} then ${then}`);
+    assert.ok(!/spreadMethod|fx=|fy=/.test(moved), `${first} then ${then}: ${moved}`);
+  }
+});
+
 test('no errors in the console', () => {
   assert.deepEqual(errors, []);
 });
