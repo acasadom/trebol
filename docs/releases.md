@@ -14,6 +14,11 @@ that extends the draw dialect without a change to Trebol. An app that never pain
   app and import it once, before the first drawing that paints. Without it, `shadow`, `clip` and `image` are
   unknown commands and `linear` or `radial` after a pen is not a color, so the canvas stops there with that error.
   With it, every drawing is drawn exactly as in 0.13.0.
+- **A built app that paints needs a server.** `trebol build` puts `trebol-paint` next to the page as a JavaScript
+  module, and a browser loads those only from a server: the page no longer opens from the disk with a double click.
+- **A page that brings Trebol from a CDN imports paint by its address**, with Trebol's version:
+  `import https://cdn.jsdelivr.net/npm/trebol-paint@<version>/dist/paint.js`. Such a page has no `node_modules/`
+  folder for `import 'trebol-paint` to find.
 
 ### New
 

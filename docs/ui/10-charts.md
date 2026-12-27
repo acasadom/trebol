@@ -132,7 +132,9 @@ import 'trebol-paint
 
 Without it, `shadow`, `clip` and `image` are commands the drawing does not know, and `linear` or `radial`
 after a pen is not a color: the canvas stops there and the console says so. `trebol build` takes the package
-into the built app, next to the page.
+into the built app, next to the page; it is a JavaScript module, so the built app needs a server, and no longer
+opens from the disk with a double click. A page that brings Trebol from a CDN imports paint by its address
+instead ([A first screen](01-first-screen)).
 
 ## Colors that run into each other
 

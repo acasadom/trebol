@@ -19,6 +19,13 @@ test('pin puts the exact version and the hash in every tag, and does it once', (
   assert.equal(tagsIn(once), 2);
 });
 
+test('pin puts the same version in the CDN address of an add-on package, which has no integrity to give', () => {
+  const page = 'import https://cdn.jsdelivr.net/npm/trebol-paint@0.11/dist/paint.js\n';
+  const once = pin(page, '0.14.0', 'sha384-x');
+  assert.equal(once, 'import https://cdn.jsdelivr.net/npm/trebol-paint@0.14.0/dist/paint.js\n');
+  assert.equal(pin(once, '0.14.0', 'sha384-x'), once);
+});
+
 test('integrity is the sha384 of the file in base64', () => {
   assert.equal(integrity(''), 'sha384-OLBgp1GsljhM2TJ+sbHjaiH9txEUvgdDTAzHv2P24donTt6/529l+9Ua0vFImLlb');
 });

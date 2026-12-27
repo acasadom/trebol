@@ -26,8 +26,12 @@ export const integrity = (js: string): string => 'sha384-' + createHash('sha384'
 export const tagFor = (version: string, hash: string): string =>
   `<script type="module" src="https://cdn.jsdelivr.net/npm/trebol@${version}/dist/trebol.js" integrity="${hash}" crossorigin="anonymous"></script>`;
 
-/** The page with every such tag for this version and hash. */
-export const pin = (page: string, version: string, hash: string): string => page.replace(TAG, tagFor(version, hash));
+/** The jsDelivr address of an add-on package of addons/ (trebol-paint), which goes out with Trebol's version. */
+const ADDON = /(https:\/\/cdn\.jsdelivr\.net\/npm\/trebol-[a-z0-9-]+@)[^/"'\s]+\//g;
+
+/** The page with every such tag for this version and hash, and every add-on address for this version. */
+export const pin = (page: string, version: string, hash: string): string =>
+  page.replace(TAG, tagFor(version, hash)).replace(ADDON, `$1${version}/`);
 
 /** How many tags a page holds. */
 export const tagsIn = (page: string): number => page.match(TAG)?.length ?? 0;
