@@ -124,6 +124,25 @@ export function seeThrough(color: string, part: number): string {
 export class DrawError extends Error {}
 
 /**
+ * Runs what an add-on gives (a command's read, a pen kind, a hook): anything it throws that is no DrawError is
+ * the drawing's error, named by the command drawing, so a bug in an add-on never takes the page's render down.
+ */
+function addOn<T>(cmd: string, f: () => T): T {
+  try {
+    return f();
+  } catch (e) {
+    if (e instanceof DrawError) throw e;
+    let says: string;
+    try {
+      says = e instanceof Error ? e.message : String(e);
+    } catch {
+      says = 'it failed';
+    }
+    throw new DrawError(`draw: ${cmd}: ${says}`);
+  }
+}
+
+/**
  * How far a stretched drawing spreads its points: x and y times the canvas's own space. Only where things are
  * spreads; sizes (radii, widths of lines, text) stay what they say.
  */
@@ -201,15 +220,17 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Kit): void
     if (ps.length < least) fail(cmd);
     return ps;
   };
+  // the command being drawn, to name it when an add-on's hook fails
+  let drawing = '';
   // what add-ons put on everything drawn (shadows, clips)
   const shade = (a: Record<string, string | number>): Record<string, string | number> => {
-    for (const h of shades) h(a, st, kit);
+    for (const h of shades) addOn(drawing, () => h(a, st, kit));
     return a;
   };
   // the pen of a shape drawn through these points, as add-ons make it (a gradient laid across the shape)
   const penOf = (ps: Array<[number, number]>): string => {
     for (const h of strokes) {
-      const p = h(st.pen, ps, st.width, kit);
+      const p = addOn(drawing, () => h(st.pen, ps, st.width, kit));
       if (p !== undefined) return p ?? 'none';
     }
     return st.pen ?? 'none';
@@ -238,6 +259,7 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Kit): void
       throw new DrawError(cmd === null ? `draw: a command was expected, not ${kindOf(c)}` : `draw: unknown command ${cmd}`);
     }
     i++;
+    drawing = cmd;
     const target = into;
     const from = into.length;
     switch (cmd) {
@@ -245,7 +267,7 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Kit): void
         const w = word(d[i]);
         const kind = w === null ? undefined : pens.find(p => p.names.includes(w));
         if (kind !== undefined) {
-          const g = kind.read(d, i, spread, kit);
+          const g = addOn(cmd, () => kind.read(d, i, spread, kit));
           i = g.i;
           if (cmd === 'pen') st.pen = g.url;
           else st.fill = g.url;
@@ -424,7 +446,7 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Kit): void
             run(block, { ...st, ext: { ...ext } }, g.kids, spread, kit);
           },
         };
-        i = commands.get(cmd)!.read(at);
+        i = addOn(cmd, () => commands.get(cmd)!.read(at));
       }
     }
     if (name !== null) {

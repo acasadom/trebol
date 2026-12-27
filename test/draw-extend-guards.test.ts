@@ -64,3 +64,42 @@ describe('the same add-on twice', () => {
     }
   });
 });
+
+describe('an add-on that throws while drawing', () => {
+  const bug = (what: unknown) => () => { throw what; };
+  const after = (parts: Any, src: string) => {
+    host.draw.extend({ name: 'buggy', ...parts });
+    try { return draw(src); } finally { host.draw.extend({ name: 'buggy' }); }
+  };
+
+  test("a command's read: the drawing's error names the command, and drawing stops there", () => {
+    const r = after({ commands: { oops: { form: 'oops', read: bug(new TypeError('x is not a function')) } } }, 'box 0x0 1x1 oops box 0x0 2x2');
+    assert.equal(r.error, 'draw: oops: x is not a function');
+    assert.equal(r.kids.length, 1);
+  });
+
+  test('something thrown that is no Error says what it is', () => {
+    assert.equal(after({ commands: { oops: { form: 'oops', read: bug('just text') } } }, 'oops').error, 'draw: oops: just text');
+    assert.equal(after({ commands: { oops: { form: 'oops', read: bug(undefined) } } }, 'oops').error, 'draw: oops: undefined');
+  });
+
+  test("a pen kind's read: the error names pen or fill-pen", () => {
+    const pens = [{ names: ['broken'], form: 'broken', says: 'broken', read: bug(new RangeError('bad')) }];
+    assert.equal(after({ pens }, 'pen broken box 0x0 1x1').error, 'draw: pen: bad');
+    assert.equal(after({ pens }, 'fill-pen broken').error, 'draw: fill-pen: bad');
+  });
+
+  test('a stroke or shade hook: the error names the command drawing', () => {
+    assert.equal(after({ stroke: bug(new Error('no stroke')) }, 'pen red circle 1x1 1').error, 'draw: circle: no stroke');
+    assert.equal(after({ shade: bug(new Error('no shade')) }, 'text 0x0 "a"').error, 'draw: text: no shade');
+  });
+
+  test('a DrawError of its own stays as it is', () => {
+    const r = after({ commands: { oops: { form: 'oops', read: bug(new host.draw.DrawError('draw: oops is upset')) } } }, 'oops');
+    assert.equal(r.error, 'draw: oops is upset');
+  });
+
+  test('after the error the add-on is gone and drawing works again', () => {
+    assert.equal(draw('pen red circle 1x1 1 text 0x0 "a"').error, null);
+  });
+});

@@ -92,7 +92,7 @@ loads its picture, or `null` for any other value.
 | `color(word)` | a color word as CSS, `null` for `off`, `undefined` when the word is no color |
 | `seeThrough(color, part)` | the color with only `part` (0 to 1) of it showing |
 | `isCommand(word)` | whether a word is a command of the dialect, its own or an add-on's |
-| `DrawError` | the error to throw: drawing stops there and its message is the drawing's error |
+| `DrawError` | the error to throw: drawing stops there and its message is the drawing's error; anything else a `read` or a hook throws stops it too, as `draw: <command>: <message>` |
 | `matrix` | `IDENTITY`, `times(a, b)`, `inverse(m)`, `translated(x, y)`, `rotated(deg, center)`, `scaled(x, y)` |
 
 ## Extending the draw dialect
