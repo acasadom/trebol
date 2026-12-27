@@ -54,6 +54,14 @@ export function parseSse(buffer: string, onEvent: (e: SseEvent) => void): string
   }
 }
 
+/**
+ * The end of the stream: what parseSse left waiting for an LF that may never come is a whole block when it
+ * ends in a CR, so it goes out; a block with no blank line after it is dropped, as the standard says.
+ */
+export function endSse(buffer: string, onEvent: (e: SseEvent) => void): void {
+  if (buffer.endsWith('\r')) parseSse(buffer + '\n', onEvent);
+}
+
 /** How long to wait before the next attempt: after `delay`, double it up to 30 s. */
 export const FIRST_DELAY = 1000;
 export const LAST_DELAY = 30_000;
@@ -104,16 +112,20 @@ async function attempt(ev: Events): Promise<boolean> {
   const dec = new TextDecoder();
   let buf = '';
   let delivered = false;
+  const take = (e: SseEvent): void => {
+    if (e.id !== null) ev.lastId = e.id;
+    if (e.retry !== null) ev.retry = e.retry;
+    if (e.data === null) return;
+    delivered = true;
+    emit(ev.st, 'message', { value: messageValue(e.data), event: word(e.event), id: ev.lastId === '' ? NONE : string(ev.lastId) });
+  };
   for (;;) {
     const { done, value: chunk } = await reader.read();
-    if (done) return delivered;
-    buf = parseSse(buf + dec.decode(chunk, { stream: true }), e => {
-      if (e.id !== null) ev.lastId = e.id;
-      if (e.retry !== null) ev.retry = e.retry;
-      if (e.data === null) return;
-      delivered = true;
-      emit(ev.st, 'message', { value: messageValue(e.data), event: word(e.event), id: ev.lastId === '' ? NONE : string(ev.lastId) });
-    });
+    if (done) {
+      endSse(parseSse(buf + dec.decode(), take), take);
+      return delivered;
+    }
+    buf = parseSse(buf + dec.decode(chunk, { stream: true }), take);
   }
 }
 

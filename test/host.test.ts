@@ -125,6 +125,14 @@ before(async () => {
         else res.write(`data: ${req.headers['last-event-id']}\n\n`);
         return;
       }
+      case '/cr-end': {
+        // lines that end in CR alone, the last block right at the end of the stream; the next one stays open
+        const n = streamCalls.crEnd = (streamCalls.crEnd ?? 0) + 1;
+        res.writeHead(200, { 'content-type': 'text/event-stream' });
+        if (n === 1) res.end('data: a\r\rid: 9\rretry: 20\rdata: last\r\r');
+        else res.write(`data: ${req.headers['last-event-id']}\n\n`);
+        return;
+      }
       case '/refuse':
         res.writeHead(Number(url.searchParams.get('status')));
         res.end();
@@ -486,6 +494,14 @@ describe('streams', () => {
       on-message s [append/only got reduce [value id]]
       wait 0.15 close-stream s got`);
     assert.equal(r, '[false ["one" "7"] true ["7" "7"]]');
+  });
+
+  test('a block that ends in CR at the very end of a stream is delivered, with its id kept for the next one', async () => {
+    const r = await ev(`got: copy []
+      s: open-events base/cr-end
+      on-message s [append/only got reduce [value id]]
+      wait 0.15 close-stream s got`);
+    assert.equal(r, '[["a" none] ["last" "9"] ["9" "9"]]');
   });
 
   test('a 4xx stops the stream with on-error and on-close; a 204 only closes it', async () => {
