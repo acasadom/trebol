@@ -23,6 +23,8 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci
+      # The add-on packages of addons/ are built first: the docs examples and tests import them.
+      - run: npm run addons
       - run: npm run typecheck
       # One test file at a time, and a test that hangs fails by name after two minutes instead of stalling the job.
       - run: node --test --test-concurrency=1 --test-timeout=120000 "test/**/*.test.ts"
