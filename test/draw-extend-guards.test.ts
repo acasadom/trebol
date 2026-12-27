@@ -103,3 +103,36 @@ describe('an add-on that throws while drawing', () => {
     assert.equal(draw('pen red circle 1x1 1 text 0x0 "a"').error, null);
   });
 });
+
+describe('what a read gives back', () => {
+  const after = (parts: Any, src: string) => {
+    host.draw.extend({ name: 'gives', ...parts });
+    try { return draw(src); } finally { host.draw.extend({ name: 'gives' }); }
+  };
+  const cmdGiving = (r: (at: Any) => unknown) => ({ commands: { back: { form: 'back number', read: r } } });
+
+  test('a command position before its own, past the block, or no whole number: an error, never a loop', () => {
+    for (const r of [(at: Any) => at.i - 1, (at: Any) => at.d.length + 1, () => NaN, () => undefined, (at: Any) => at.i + 0.5, (at: Any) => String(at.i + 1)]) {
+      assert.equal(after(cmdGiving(r), 'back 1 box 0x0 1x1').error, 'draw: back is written back number');
+    }
+  });
+
+  test('at.i itself and the end of the block are fine', () => {
+    assert.equal(after(cmdGiving((at: Any) => at.i), 'back').error, null);
+    assert.equal(after(cmdGiving((at: Any) => at.d.length), 'back 1 2 3').error, null);
+  });
+
+  test('a pen kind position not past its word, past the block, or no paint: an error', () => {
+    const kind = (g: (d: Any, i: number) => unknown) => ({ pens: [{ names: ['odd'], form: 'odd', says: 'odd', read: g }] });
+    for (const g of [(_d: Any, i: number) => ({ url: 'u', i }), (_d: Any, i: number) => ({ url: 'u', i: i - 1 }),
+      (d: Any) => ({ url: 'u', i: d.length + 1 }), () => ({ url: 'u' }), (_d: Any, i: number) => ({ url: 3, i: i + 1 }),
+      () => null, () => 'url(#x)']) {
+      assert.match(after(kind(g), 'pen odd box 0x0 1x1').error!, /^draw: pen is written pen color \[percent\], .*or pen odd$/);
+    }
+    assert.equal(after(kind((_d: Any, i: number) => ({ url: 'url(#x)', i: i + 1 })), 'fill-pen odd box 0x0 1x1').kids[0]!.attrs['fill'], 'url(#x)');
+  });
+
+  test('a stroke hook that gives no pen, no null and no undefined: an error naming the command', () => {
+    assert.equal(after({ stroke: () => 7 }, 'pen red box 0x0 1x1').error, 'draw: box: the stroke hook gives 7, not a pen');
+  });
+});

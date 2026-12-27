@@ -127,6 +127,10 @@ export class DrawError extends Error {}
  * Runs what an add-on gives (a command's read, a pen kind, a hook): anything it throws that is no DrawError is
  * the drawing's error, named by the command drawing, so a bug in an add-on never takes the page's render down.
  */
+/** Whether a position an add-on gives is a whole number from `least` to `most`. */
+const within = (n: unknown, least: number, most: number): n is number =>
+  typeof n === 'number' && Number.isInteger(n) && n >= least && n <= most;
+
 function addOn<T>(cmd: string, f: () => T): T {
   try {
     return f();
@@ -231,6 +235,9 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Kit): void
   const penOf = (ps: Array<[number, number]>): string => {
     for (const h of strokes) {
       const p = addOn(drawing, () => h(st.pen, ps, st.width, kit));
+      if (p !== undefined && p !== null && typeof p !== 'string') {
+        throw new DrawError(`draw: ${drawing}: the stroke hook gives ${String(p)}, not a pen`);
+      }
       if (p !== undefined) return p ?? 'none';
     }
     return st.pen ?? 'none';
@@ -268,6 +275,7 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Kit): void
         const kind = w === null ? undefined : pens.find(p => p.names.includes(w));
         if (kind !== undefined) {
           const g = addOn(cmd, () => kind.read(d, i, spread, kit));
+          if (g === null || typeof g !== 'object' || typeof g.url !== 'string' || !within(g.i, i + 1, d.length)) fail(cmd);
           i = g.i;
           if (cmd === 'pen') st.pen = g.url;
           else st.fill = g.url;
@@ -446,7 +454,10 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Kit): void
             run(block, { ...st, ext: { ...ext } }, g.kids, spread, kit);
           },
         };
-        i = addOn(cmd, () => commands.get(cmd)!.read(at));
+        const next = addOn(cmd, () => commands.get(cmd)!.read(at));
+        // never back, never past the block: a read that gives anything else would loop or lose the rest
+        if (!within(next, i, d.length)) fail(cmd);
+        i = next;
       }
     }
     if (name !== null) {

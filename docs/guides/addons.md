@@ -104,7 +104,8 @@ another add-on already has is an error, and stays that add-on's.
 
 **`commands`**: a command by name, each with `form` (how it is written, for its errors) and `read(at)`. A name
 the dialect already has as its own (`pen`, `box`, `push` and the rest) is an error. `read` gets `at` and gives
-the position after what it read:
+the position after what it read, a whole number from `at.i` to the end of the block (`at.d.length`); anything
+else is the error `draw: <command> is written <form>`:
 
 | | |
 |---|---|
@@ -123,12 +124,13 @@ the rest of the block, and `push` and `at.nest` start with a copy, so a value is
 the key a new one.
 
 **`pens`**: a list of pen kinds, each `{names, form, says, read}`. When the word after `pen` or `fill-pen` is
-one of `names`, `read(d, i, spread, kit)` reads from it and gives `{url, i}`: the paint, and the position after.
+one of `names`, `read(d, i, spread, kit)` reads from it and gives `{url, i}`: the paint, a string, and the position
+after, past `i` and not past the end of the block.
 `form` goes in the errors of `pen` and `fill-pen` (`pen color [percent], or pen` *form*), and `says` in the one
 for a word that is no color (`... off, or` *says*).
 
 **`stroke(pen, points, width, kit)`**: called for each shape's pen with its corners; gives the pen to draw with,
-or `undefined` to leave it to the next hook, or as it is.
+or `null` for none, or `undefined` to leave it to the next hook, or as it is. Anything else is an error.
 
 **`shade(attrs, st, kit)`**: called for each element drawn, shape, text or picture, with its attributes and the
 state in force; sets what it adds on `attrs`.
