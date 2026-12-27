@@ -42,7 +42,7 @@ like any other value.
 A page needs two lines, one that brings Trebol and one that runs the app:
 
 ```html
-<script type="module" src="https://cdn.jsdelivr.net/npm/trebol@0.12.0/dist/trebol.js" integrity="sha384-OxaKaliRwrOdoQHKyVqdikE7G10e9Jzu0TsQriaNngh6cyF8Y+umIzUl4fkrsi8E" crossorigin="anonymous"></script>
+<script type="module" src="https://cdn.jsdelivr.net/npm/trebol@0.13.0/dist/trebol.js" integrity="sha384-KHUsjZVGQJJZA+72JaLTt2Rq9CLFA+vn6RgTHqbR4FeU6T/UsmDCWPqDBO1v+aqg" crossorigin="anonymous"></script>
 <script type="text/trebol" src="app.trb"></script>
 ```
 
