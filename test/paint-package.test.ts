@@ -98,7 +98,14 @@ describe('import \'trebol-paint', () => {
   });
 
   test('a second import in the same program installs it once and gives the same module', async () => {
-    assert.equal(await run(dir, "a: import 'trebol-paint b: import 'trebol-paint if not same? a b [do make error! \"two modules\"]"), null);
+    let installs = 0;
+    // a new copy of the module whose install counts its calls
+    const counted = async (href: string) => {
+      const ns = await import(href) as { install: (h: unknown) => unknown };
+      return { install: (h: unknown) => { installs++; return ns.install(h); } };
+    };
+    assert.equal(await run(dir, "a: import 'trebol-paint b: import 'trebol-paint if not same? a b [do make error! \"two modules\"]", counted), null);
+    assert.equal(installs, 1);
   });
 
   test('the package is found going up from the file that imports it', async () => {
