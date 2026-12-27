@@ -11,7 +11,7 @@
 import { K, I64, spell, text, type Cell, type BlockCell, type WordCell, type StringCell } from '../core/index.ts';
 import { arcExtent, curveExtent } from './draw-extent.ts';
 import { times, translated, rotated, scaled, IDENTITY, type Matrix } from './draw-matrix.ts';
-import { commands, pens, strokes, shades, isCommand, drawForm, type Kit, type At } from './draw-ext.ts';
+import { commands, pens, strokes, shades, isCommand, drawForm, type Kit, type At, type ExtState } from './draw-ext.ts';
 
 export { isCommand, drawForm, drawCommands, extendDraw } from './draw-ext.ts';
 
@@ -227,8 +227,12 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Kit): void
   // the command being drawn, to name it when an add-on's hook fails
   let drawing = '';
   // what add-ons put on everything drawn (shadows, clips)
+  // what add-ons see of the state in force: their slots (live: a command sets them) and the transform, never
+  // the pens and lines, which only the dialect's own commands set
+  const view = (): ExtState => Object.freeze({ ext: st.ext, m: st.m, space: st.space });
   const shade = (a: Record<string, string | number>): Record<string, string | number> => {
-    for (const h of shades) addOn(drawing, () => h(a, st, kit));
+    const seen = view();
+    for (const h of shades) addOn(drawing, () => h(a, seen, kit));
     return a;
   };
   // the pen of a shape drawn through these points, as add-ons make it (a gradient laid across the shape)
@@ -444,7 +448,7 @@ function run(b: BlockCell, st: State, out: El[], spread: Spread, kit: Kit): void
       default: {
         const own = into;
         const at: At = {
-          d, i, spread, st, kit, into: own,
+          d, i, spread, st: view(), kit, into: own,
           paint: (closed, ps) => ({ ...paint(closed), stroke: penOf(ps) }),
           shade,
           mark: () => ++kit.marks,

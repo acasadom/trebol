@@ -112,7 +112,7 @@ else is the error `draw: <command> is written <form>`:
 |---|---|
 | `at.d`, `at.i` | the block's cells, and the position just after the command's word |
 | `at.spread` | `{x, y, view}`: how far points spread, and the canvas's own size when known |
-| `at.st` | `{ext, m, space}`: the add-ons' state in force, the transform in force, and its number |
+| `at.st` | `{ext, m, space}`, frozen: the add-ons' state in force, the transform in force, and its number. Pens and lines are not in it: only the dialect's own commands set them |
 | `at.kit` | what the drawing shares: `defs` (put in the SVG's `<defs>`), `ids` (the canvas's id prefix), `count` (ids used so far), `marks`, `view`, and `store`, a `Map` an add-on keeps its own things in |
 | `at.into` | where the command puts the elements it draws |
 | `at.paint(closed, points)` | the attributes of a shape with the pen, fill, line and hooks in force; `points` are its corners, for the `stroke` hook |
@@ -135,7 +135,7 @@ for a word that is no color (`... off, or` *says*).
 or `null` for none, or `undefined` to leave it to the next hook, or as it is. Anything else is an error.
 
 **`shade(attrs, st, kit)`**: called for each element drawn, shape, text or picture, with its attributes and the
-state in force; sets what it adds on `attrs`.
+state in force, the same frozen `{ext, m, space}` as `at.st`; sets what it adds on `attrs`.
 
 ## Without the add-on
 

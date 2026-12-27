@@ -161,3 +161,48 @@ describe('names an add-on gives', () => {
     assert.equal(draw('fine').error, 'draw: unknown command fine');
   });
 });
+
+describe('the state an add-on sees', () => {
+  const seen: Any[] = [];
+  const after = (parts: Any, src: string) => {
+    host.draw.extend({ name: 'peek', ...parts });
+    try { return draw(src); } finally { host.draw.extend({ name: 'peek' }); }
+  };
+
+  test('at.st holds only ext, m and space, and setting anything on it changes nothing drawn', () => {
+    seen.length = 0;
+    const r = after({ commands: { meddle: { form: 'meddle', read: (at: Any) => {
+      seen.push(Object.keys(at.st).sort());
+      try { at.st.pen = 'var(--evil)'; at.st.m = [9, 9, 9, 9, 9, 9]; } catch { /* frozen */ }
+      return at.i;
+    } } } }, 'pen red meddle box 0x0 1x1 rotate 10 meddle circle 1x1 1');
+    assert.equal(r.error, null);
+    assert.deepEqual(seen, [['ext', 'm', 'space'], ['ext', 'm', 'space']]);
+    const shapes = all(r.kids).filter(e => e.tag === 'rect' || e.tag === 'circle');
+    assert.deepEqual(shapes.map(e => e.attrs['stroke']), ['var(--tb-c-red)', 'var(--tb-c-red)']);
+    assert.equal(r.kids[1]!.attrs['transform'], 'rotate(10)');
+  });
+
+  test("the shade hook's st is the same view; its ext is the live one, so slots set by commands show", () => {
+    seen.length = 0;
+    const r = after({
+      commands: { tag: { form: 'tag word', read: (at: Any) => { at.st.ext['peek.tag'] = host.core.word(at.d[at.i]); return at.i + 1; } } },
+      shade: (a: Any, st: Any) => {
+        seen.push(Object.keys(st).sort());
+        try { st.pen = 'var(--evil)'; } catch { /* frozen */ }
+        if (st.ext['peek.tag'] !== undefined) a['data-tag'] = st.ext['peek.tag'];
+      },
+    }, 'pen red box 0x0 1x1 tag hi box 0x0 1x1');
+    assert.equal(r.error, null);
+    assert.deepEqual(seen[0], ['ext', 'm', 'space']);
+    assert.deepEqual(r.kids.map(e => [e.attrs['stroke'], e.attrs['data-tag']]), [['var(--tb-c-red)', undefined], ['var(--tb-c-red)', 'hi']]);
+  });
+});
+
+/** Every element of the tree, depth first. */
+function all(els: El[]): El[] {
+  const out: El[] = [];
+  const walk = (es: El[]): void => { for (const e of es) { out.push(e); walk(e.kids); } };
+  walk(els);
+  return out;
+}
