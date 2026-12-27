@@ -134,7 +134,8 @@ Without it, `shadow`, `clip` and `image` are commands the drawing does not know,
 after a pen is not a color: the canvas stops there and the console says so. `trebol build` takes the package
 into the built app, next to the page; it is a JavaScript module, so the built app needs a server, and no longer
 opens from the disk with a double click. A page that brings Trebol from a CDN imports paint by its address
-instead ([A first screen](01-first-screen)).
+instead ([A first screen](01-first-screen)). Paint is for the whole page: once any program on it imports the
+package, every drawing on the page paints, so import it in each app that paints rather than count on another.
 
 ## Colors that run into each other
 

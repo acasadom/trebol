@@ -59,6 +59,9 @@ view [
 - **`install(host)` runs once.** The first `import` of the module calls it, before `import` gives its value;
   later imports of the same module, by any program on the page, do not call it again. It may give a promise:
   `import` waits for it.
+- **What it registers is for the whole page.** Commands, pen kinds and hooks go to the one draw dialect of the
+  page, so once any program on the page has imported the add-on, every drawing on it has them, those of a
+  program that never imported it too.
 - **`install` is not a word.** The module's object has a word for every other export, as any JavaScript
   module's has, but none for `install`.
 - **An exception is an import error.** If `install` throws, or its promise rejects, `import` fails with a
