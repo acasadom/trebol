@@ -3,6 +3,94 @@
 What changed in each version of the `trebol` package, newest first. The same text is the version's
 [release on GitHub](https://github.com/acasadom/trebol/releases).
 
+## 0.13.0
+
+Released 2026-12-27.
+
+Drawings get gradients, shadows, clips and pictures, and move from one to the next. Faces glide, fade and fold
+when they come, go or change place. Number fields speak the active language. Widget props, dev tools, build tools
+and the examples' servers are hardened.
+
+### What changes for existing code
+
+- **A file name becomes an escaped address.** `%icons.svg#star` asks for a file called `icons.svg#star`, and
+  `%a.png?v=2` for one called `a.png?v=2`; the host's asset hook gets the escaped name.
+- **The asset hook's answer is kept for the life of the page**, per address, instead of being asked again each time.
+- **`global` on a word that is already a function is an error.**
+- **A number field follows the active language**, as money does: it shows and reads its separators, and takes only
+  digits, separators and an exponent.
+- **A readonly field is drawn as a locked one** in every skin, though its text stays readable; only a disabled field
+  is dimmed.
+- **Widget props and tags that could run script are skipped**, with a warning on the console: props
+  that take HTML or change the element, addresses that run script, lists, XML or other `data:` pages and script
+  tags. The other props are still set.
+
+### New in the UI dialect
+
+- **Gradients**: a pen or fill-pen may be a linear or radial gradient, across the shape or between points.
+- **Shadows**: `shadow` casts shadows under the shapes after it, or inside them, blurred, grown and colored.
+- **Clips**: `clip` shows the shapes after it only inside a box, replaced, intersected, joined, xored or excluded.
+- **Pictures**: `image` draws a picture from a file, an address or a word, at its own size or stretched to a box,
+  cut with `crop` and shown in part with a percent.
+- **A canvas moves to its next drawing** of the same shape, numbers running and colors blending; at once while
+  dragged or when less motion is asked.
+- **Canvas events** `on-down`, `on-up` and `on-over` give `event/offset` in the canvas's own space and
+  `event/shape`, the name a set-word gives a shape. A canvas that takes the focus is named by its text.
+- **Motion**: faces put in or taken out of a pane, and rows of a rows field, fade in or out while the rest glide; a
+  row moved to another table or list travels there; a tree folder unfolds and folds. A theme's motion sets how long
+  a change of place takes or turns it off; a face marked still never moves. Motion off stills only the app, not the
+  page around it.
+- **A number field and a slider keep every digit of a 64-bit integer** and never raise on a huge number. A slider is
+  exact up to `2 ** 53`.
+- **Fields read back whatever their language writes**: digits of other scripts, local minus signs, am/pm words, and
+  thousands only where the language groups them (Indian grouping included). Dates are always written in the
+  Gregorian calendar.
+- **Check rules and calc formulas that raise are told**: the field is marked, the person gets a plain text, and the
+  console gets the error once per rule, naming its field. A formula that reads a field no one has is told too.
+- A rule of your own may name its field, like `email`. `global` before a field sets its word, as before a table.
+- The label of a segmented radio shows in the label column of a form.
+
+### Language and tools
+
+- `to decimal!` of a whole number too big for an integer gives the nearest decimal, and `to percent! "5"` is `5%`,
+  as in R3.
+- The largest decimal molds with every digit instead of as `Infinity.0`.
+- A `while` turn in `parse` that changes nothing stops instead of hanging the page.
+- `load-xml` refuses an attribute given twice or a name XML does not allow; `to-xml` refuses such names instead of
+  writing raw markup.
+- Server-sent events may end their lines in CR alone, as the standard allows.
+- `browse` opens only http, https, mailto, tel and file addresses; on Windows the console opens them without `cmd`.
+- The language server, the debugger and the editor client drop a message that is not JSON instead of stopping.
+- The VS Code extension does not run the `trebol` of `node_modules` in a folder that is not trusted, and each
+  release has the extension attached as a `.vsix`.
+- `trebol build` and the website build compare output folders as physical paths and empty only a folder a Trebol
+  tool made; a package's own version of another goes in its `node_modules` inside the page.
+- The dev server does not serve hidden files, does not follow links out of its folder, refuses other host names and
+  answers a malformed URL with a 400. The supplier listens only on this machine and answers a too-big order with a
+  413. The examples' API and chat refuse pages of other sites and bodies over 64 KB.
+- The package holds one copy of the Inter font instead of three (1.8 MB to 1.7 MB packed).
+
+### Fixes
+
+- Charts: a narrow chart over time always shows when its points are; a date too far for the calendar, or an axis
+  with no points, leaves the points labelled.
+- Draw: numbers past 1e15 count as 1e15, radii below 0 as 0, arcs of many turns never hang, flat lines and boxes
+  with a gradient pen draw along their length, a shadow spread past 470 counts as 470, `scale 0.001` never vanishes.
+- WebKit: a click on a submit right after typing runs its action, and the x of one lookup chip after another removes
+  each.
+- A face hidden or shown inside a closed dialog changes at once, never still fading when the dialog opens.
+- A second finger on a canvas neither ends nor joins the drag of the first, and a lost pointer ends the drag.
+- A focused readonly field shows an outline in every look.
+- A font name cannot leave its quotes in the page's CSS.
+- Devtools: an error that stops the page is also written to the console.
+
+### Docs
+
+- A page with the notes of every release; the release refuses a version with no notes there.
+- The CDN script tag pins an exact version and its integrity; `npm run sri` writes them.
+- The site has a Download page for the designer and Trebol Desktop, and the Trebol Desktop chapters 6 (Node.js)
+  and 7 (Zig).
+
 ## 0.12.0
 
 Released 2026-12-12.
