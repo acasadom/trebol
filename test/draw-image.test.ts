@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { load, context, intern, bindSeries, type BlockCell } from '../src/core/index.ts';
 import { drawSvg, type El, type Spread } from '../src/host/draw.ts';
 import { tweenTo, tweenAt } from '../src/host/draw-tween.ts';
+import '../src/host/paint-builtin.ts';
 
 const b = (src: string): BlockCell => load(`[${src}]`).s.data[0] as BlockCell;
 const draw = (src: string, spread?: Spread) => drawSvg(b(src), spread);

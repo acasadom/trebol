@@ -10,6 +10,7 @@ import { drawSvg, type El, type Spread } from '../src/host/draw.ts';
 import { tweenTo, tweenAt } from '../src/host/draw-tween.ts';
 import { inverse } from '../src/host/draw-matrix.ts';
 import { all, parseTransform, apply, region, inBox, type Pt } from './draw-clip-helpers.ts';
+import '../src/host/paint-builtin.ts';
 
 const b = (src: string): BlockCell => load(`[${src}]`).s.data[0] as BlockCell;
 const draw = (src: string, spread?: Spread, ids?: string) => drawSvg(b(src), spread, ids);

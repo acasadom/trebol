@@ -6,6 +6,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { load, type BlockCell } from '../src/core/index.ts';
 import { drawSvg, type El } from '../src/host/draw.ts';
+import '../src/host/paint-builtin.ts';
 
 const b = (src: string): BlockCell => load(`[${src}]`).s.data[0] as BlockCell;
 

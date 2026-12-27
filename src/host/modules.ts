@@ -29,6 +29,7 @@ import {
   type Cell, type BlockCell, type StringCell, type ObjectCell, type Runtime, type WordCell, type Series, type Task, type Step, type NativeFrame,
 } from '../core/index.ts';
 import { jsModule } from './js.ts';
+import { installAddOn } from './addons.ts';
 import { devLog } from './devlog.ts';
 
 export interface Loader {
@@ -267,12 +268,18 @@ native('import', '["Runs a module and gives its exports; a word is a package by 
       const load = loader.importJs ?? ((h: string) => import(/* @vite-ignore */ h) as Promise<Record<string, unknown>>);
       return {
         k: 'await',
-        p: load(href).then(ns => {
+        p: load(href).then(ns => ns, (e: unknown) => {
+          throw makeError('access', 'cannot-open', `cannot open ${mold(f.args[0]!)}: ${(e as Error)?.message ?? String(e)}`);
+        }).then(async ns => {
+          // an add-on is installed before its words are given
+          try {
+            await installAddOn(ns);
+          } catch (e) {
+            throw makeError('script', 'bad-module', (e as Error).message);
+          }
           const obj = jsModule(ns);
           if (typeof obj === 'string') throw makeError('script', 'bad-module', obj);
           return obj;
-        }, (e: unknown) => {
-          throw makeError('access', 'cannot-open', `cannot open ${mold(f.args[0]!)}: ${(e as Error)?.message ?? String(e)}`);
         }).then(obj => {
           entry.obj = obj;
           entry.settle(true, obj);

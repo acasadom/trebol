@@ -158,7 +158,8 @@ export function jsModule(ns: Record<string, unknown>): ObjectCell | string {
   const ctx = context();
   ctx.self = true;
   for (const [key, x] of Object.entries(ns)) {
-    if (key === 'default') continue;
+    // install is an add-on's, run by import (addons.ts), never a word
+    if (key === 'default' || (key === 'install' && typeof x === 'function')) continue;
     const name = trebolName(key);
     let v: Cell;
     if (typeof x === 'function') {

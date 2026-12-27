@@ -33,6 +33,7 @@ import { output, runSource, report, startHost, startUi } from '../src/host/index
 import { Repl, consoleHost, PROMPT, MORE } from '../tools/console.ts';
 import { startSupplier } from '../docs/_servers/supplier.ts';
 import { installWorkshop } from '../docs/_servers/workshop.ts';
+import '../src/host/paint-builtin.ts';
 
 const DOCS = fileURLToPath(new URL('../docs/', import.meta.url));
 const ROOT = join(DOCS, '..');

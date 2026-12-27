@@ -8,23 +8,36 @@
 // them, so drawing the same block again gives the same ids and the picture
 // keeps its shape for a move.
 
-import { K, I64, spell, type Cell, type WordCell } from '../core/index.ts';
-import { svgEl, drawColor, bounded, DrawError, DRAW_COMMANDS, type El, type Spread } from './draw.ts';
-import { inverse, type Matrix } from './draw-matrix.ts';
+import type { Cell, WordCell } from '../core/index.ts';
+import type { El, Spread } from './draw.ts';
+import type { Kit } from './draw-ext.ts';
+import type { Matrix } from './draw-matrix.ts';
+import type { Host } from './addons.ts';
+import { host } from './paint-host.ts';
 
-/** What a drawing paints with beyond plain colors: the defs it makes, and how it names them. */
-export interface Paint {
-  defs: El[];
-  ids: string;
-  count: number;
+// Trebol's, through the host paint is installed into
+const svgEl = (...a: Parameters<Host['draw']['svgEl']>): El => host.draw.svgEl(...a);
+const bounded = (n: number): number => host.draw.bounded(n);
+
+/** What paint keeps for one drawing, in its kit's store. */
+interface Kept {
   /** The filters and clips made so far, by where their shadows and space come from or what the clip says: shapes under the same ones share one. */
   filters: Map<string, string>;
-  /** How many shadow and transform commands the block has run so far, to number them. */
-  marks: number;
-  /** The canvas's own width and height, when known. */
-  view: [number, number] | null;
   /** The gradients that run across their shape's box, by url: a straight line needs its own copy. */
   boxed: Map<string, El>;
+}
+
+/** A drawing's kit, with what paint keeps for it. */
+export type Paint = Kit;
+
+/** What paint keeps for the drawing whose kit this is, made the first time. */
+export function kept(kit: Kit): Kept {
+  let k = kit.store.get('paint') as Kept | undefined;
+  if (k === undefined) {
+    k = { filters: new Map(), boxed: new Map() };
+    kit.store.set('paint', k);
+  }
+  return k;
 }
 
 /** A shadow a shape casts: how far it falls, how blurred, how much bigger, its color, and whether inside. */
@@ -46,17 +59,15 @@ export const GRADIENT_FORMS = {
   radial: 'radial color [offset] color [offset] ... [center radius [focal]] [pad | repeat | reflect]',
 };
 
-const word = (c: Cell | undefined): string | null =>
-  c !== undefined && (c.t === K.Word || c.t === K.LitWord) ? spell((c as WordCell).sym).toLowerCase() : null;
-const num = (c: Cell | undefined): number | null =>
-  c === undefined ? null : c.t === K.Integer ? bounded(I64.toNumber(c.v)) : c.t === K.Decimal ? bounded(c.v) : null;
+const word = (c: Cell | undefined): string | null => host.core.word(c as Cell);
+const num = (c: Cell | undefined): number | null => host.core.number(c as Cell);
 
 /** The color the word at i names, null for off, undefined when it names none or is the command text. */
 function colorAt(d: Cell[], i: number): string | null | undefined {
   const w = word(d[i]);
   // text is a color and a command: followed by a point and a string, it is the command
-  if (w === null || (w === 'text' && d[i + 1]?.t === K.Pair && d[i + 2]?.t === K.String)) return undefined;
-  return drawColor(w);
+  if (w === null || (w === 'text' && d[i + 1]?.t === host.core.K.Pair && d[i + 2]?.t === host.core.K.String)) return undefined;
+  return host.draw.color(w);
 }
 
 /** Whether the word after a pen or fill-pen starts a gradient rather than naming a color. */
@@ -70,11 +81,11 @@ export function readGradient(d: Cell[], at: number, spread: Spread, paint: Paint
   let i = at;
   const kind = word(d[i++]);
   if (kind === 'diamond') {
-    throw new DrawError('draw: SVG has no diamond gradient; use linear or radial');
+    throw new host.draw.DrawError('draw: SVG has no diamond gradient; use linear or radial');
   }
   const form = GRADIENT_FORMS[kind as 'linear' | 'radial'];
   const fail = (): never => {
-    throw new DrawError(`draw: a gradient is written ${form}`);
+    throw new host.draw.DrawError(`draw: a gradient is written ${form}`);
   };
   // the colors, each maybe seen through and maybe with where it stands, 0 to 1
   // each color as itself and how much of it shows: a stop's color never mixes with transparent, which SVG
@@ -87,7 +98,7 @@ export function readGradient(d: Cell[], at: number, spread: Spread, paint: Paint
     i++;
     const part = d[i];
     let shown = color === null ? 0 : 1;
-    if (part !== undefined && part.t === K.Percent) {
+    if (part !== undefined && part.t === host.core.K.Percent) {
       if (color !== null) shown = Math.max(0, Math.min(1, part.v));
       i++;
     }
@@ -98,12 +109,12 @@ export function readGradient(d: Cell[], at: number, spread: Spread, paint: Paint
   }
   if (colors.length < 2) {
     const next = word(d[i]);
-    if (next !== null && !Object.hasOwn(DRAW_COMMANDS, next)) throw new DrawError(`draw: ${spell((d[i] as WordCell).sym)} is not a color: ${form}`);
+    if (next !== null && !host.draw.isCommand(next)) throw new host.draw.DrawError(`draw: ${host.core.spell((d[i] as WordCell).sym)} is not a color: ${form}`);
   }
-  if (colors.length < 2) throw new DrawError(`draw: a gradient takes two colors or more: ${form}`);
+  if (colors.length < 2) throw new host.draw.DrawError(`draw: a gradient takes two colors or more: ${form}`);
   const point = (): [number, number] | null => {
     const c = d[i];
-    if (c === undefined || c.t !== K.Pair) return null;
+    if (c === undefined || c.t !== host.core.K.Pair) return null;
     i++;
     return [bounded(c.x) * spread.x, bounded(c.y) * spread.y];
   };
@@ -116,7 +127,7 @@ export function readGradient(d: Cell[], at: number, spread: Spread, paint: Paint
       Object.assign(a, { x1: start[0], y1: start[1], x2: end[0], y2: end[1] });
     } else {
       const r = num(d[i]) ?? fail();
-      if (r < 0) throw new DrawError(`draw: a gradient's radius is 0 or more: ${form}`);
+      if (r < 0) throw new host.draw.DrawError(`draw: a gradient's radius is 0 or more: ${form}`);
       i++;
       Object.assign(a, { cx: start[0], cy: start[1], r });
       const focal = point();
@@ -143,7 +154,7 @@ export function readGradient(d: Cell[], at: number, spread: Spread, paint: Paint
   const g = svgEl(kind === 'linear' ? 'linearGradient' : 'radialGradient', a, stops);
   paint.defs.push(g);
   const url = `url(#${a['id']})`;
-  if (start === null) paint.boxed.set(url, g);
+  if (start === null) kept(paint).boxed.set(url, g);
   return { url, i };
 }
 
@@ -155,7 +166,7 @@ export function readGradient(d: Cell[], at: number, spread: Spread, paint: Paint
  * sloped keeps the same parts and moves there.
  */
 export function penOnLine(pen: string | null, ps: Array<[number, number]>, width: number, kit: Paint): string | null {
-  const g = pen === null ? undefined : kit.boxed.get(pen);
+  const g = pen === null ? undefined : kept(kit).boxed.get(pen);
   if (g === undefined || ps.length === 0) return pen;
   // a loop, as spreading a hundred thousand points into Math.min overflows the stack
   let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
@@ -172,7 +183,7 @@ export function penOnLine(pen: string | null, ps: Array<[number, number]>, width
   if (x1 === x0) { x0 -= half; x1 += half; }
   if (y1 === y0) { y0 -= half; y1 += half; }
   const key = JSON.stringify(flat ? ['line', pen, x0, x1, y0, y1] : ['line', pen]);
-  const made = kit.filters.get(key);
+  const made = kept(kit).filters.get(key);
   if (made !== undefined) return made;
   const id = `${kit.ids}-${++kit.count}`;
   // the same attributes either way, so that one becomes the other as a drawing moves: across the box for
@@ -185,7 +196,7 @@ export function penOnLine(pen: string | null, ps: Array<[number, number]>, width
   const copy: Record<string, string | number> = { ...g.attrs, id, ...at };
   kit.defs.push(svgEl(g.tag, copy, g.kids.map(k => ({ ...k, attrs: { ...k.attrs } }))));
   const url = `url(#${id})`;
-  kit.filters.set(key, url);
+  kept(kit).filters.set(key, url);
   return url;
 }
 
@@ -221,7 +232,7 @@ export function readShadow(d: Cell[], at: number): { shadow: Shadow | null; i: n
   let i = at;
   if (word(d[i]) === 'off') return { shadow: null, i: i + 1 };
   const off = d[i];
-  if (off === undefined || off.t !== K.Pair) throw new DrawError(`draw: shadow is written ${SHADOW_FORM}`);
+  if (off === undefined || off.t !== host.core.K.Pair) throw new host.draw.DrawError(`draw: shadow is written ${SHADOW_FORM}`);
   i++;
   const blur = num(d[i]);
   if (blur !== null) i++;
@@ -238,7 +249,7 @@ export function readShadow(d: Cell[], at: number): { shadow: Shadow | null; i: n
     color = c ?? color;
     shown = c === null ? 0 : 1;
     const part = d[i];
-    if (part !== undefined && part.t === K.Percent) {
+    if (part !== undefined && part.t === host.core.K.Percent) {
       if (c !== null) shown = Math.max(0, Math.min(1, part.v));
       i++;
     }
@@ -255,7 +266,7 @@ export function readShadow(d: Cell[], at: number): { shadow: Shadow | null; i: n
  */
 export function shadowFilter(shadows: Shadow[], m: Matrix, from: string, kit: Paint): string {
   const key = `shadow ${from}`;
-  const made = kit.filters.get(key);
+  const made = kept(kit).filters.get(key);
   if (made !== undefined) return made;
   const region = shadowRoom(m, kit.view);
   const id = `${kit.ids}-${++kit.count}`;
@@ -284,7 +295,7 @@ export function shadowFilter(shadows: Shadow[], m: Matrix, from: string, kit: Pa
   steps.push(svgEl('feMerge', {}, [...under, 'SourceGraphic', ...over].map(r => svgEl('feMergeNode', { in: r }))));
   kit.defs.push(svgEl('filter', { id, filterUnits: 'userSpaceOnUse', ...region }, steps));
   const url = `url(#${id})`;
-  kit.filters.set(key, url);
+  kept(kit).filters.set(key, url);
   return url;
 }
 
@@ -297,7 +308,7 @@ export function shadowFilter(shadows: Shadow[], m: Matrix, from: string, kit: Pa
 function shadowRoom(m: Matrix, view: [number, number] | null): Record<string, string | number> {
   if (view === null) return { x: '-100%', y: '-100%', width: '300%', height: '300%' };
   const [w, h] = view;
-  const back = inverse(m);
+  const back = host.draw.matrix.inverse(m);
   const corners = [[-w, -h], [2 * w, -h], [2 * w, 2 * h], [-w, 2 * h]].map(([x, y]) =>
     [back[0] * x! + back[2] * y! + back[4], back[1] * x! + back[3] * y! + back[5]] as const);
   const xs = corners.map(c => c[0]);

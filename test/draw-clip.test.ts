@@ -7,6 +7,7 @@ import { drawSvg, type Spread } from '../src/host/draw.ts';
 import { tweenTo, tweenAt } from '../src/host/draw-tween.ts';
 import { times, rotated, translated, IDENTITY } from '../src/host/draw-matrix.ts';
 import { ok, region, inBox } from './draw-clip-helpers.ts';
+import '../src/host/paint-builtin.ts';
 
 const b = (src: string): BlockCell => load(`[${src}]`).s.data[0] as BlockCell;
 const draw = (src: string, spread?: Spread) => drawSvg(b(src), spread);
