@@ -136,3 +136,28 @@ describe('what a read gives back', () => {
     assert.equal(after({ stroke: () => 7 }, 'pen red box 0x0 1x1').error, 'draw: box: the stroke hook gives 7, not a pen');
   });
 });
+
+describe('names an add-on gives', () => {
+  const cmd = { form: 'x', read: (at: Any) => at.i };
+  const kind = (names: string[]) => ({ names, form: 'x', says: 'x', read: (_d: Any, i: number) => ({ url: 'u', i: i + 1 }) });
+
+  test('a command name that is not lowercase is refused: words are read lowercase, so it would never be reached', () => {
+    assert.throws(() => host.draw.extend({ name: 'cased', commands: { Star: cmd } }), /draw: command names are lowercase, not Star/);
+    assert.throws(() => host.draw.extend({ name: 'cased', commands: { Box: cmd } }), /draw: command names are lowercase, not Box/);
+    assert.throws(() => host.draw.extend({ name: 'cased', commands: { '': cmd } }), /draw: command names are lowercase, not $/);
+    assert.equal(draw('box 0x0 1x1').kids[0]!.tag, 'rect');
+  });
+
+  test('a pen kind name that is not lowercase, or is a color or off, is refused', () => {
+    assert.throws(() => host.draw.extend({ name: 'cased', pens: [kind(['Dots'])] }), /draw: pen kind names are lowercase, not Dots/);
+    for (const w of ['red', 'primary', 'off']) {
+      assert.throws(() => host.draw.extend({ name: 'cased', pens: [kind([w])] }), new RegExp(`draw: ${w} is a color, not a pen kind`));
+    }
+    assert.equal(draw('pen red box 0x0 1x1').kids[0]!.attrs['stroke'], 'var(--tb-c-red)');
+  });
+
+  test('a refused extend registers nothing of it', () => {
+    assert.throws(() => host.draw.extend({ name: 'cased', commands: { fine: cmd, Bad: cmd } }));
+    assert.equal(draw('fine').error, 'draw: unknown command fine');
+  });
+});

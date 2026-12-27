@@ -103,7 +103,8 @@ copies, or one file at two addresses) counts once: give every copy of it the sam
 another add-on already has is an error, and stays that add-on's.
 
 **`commands`**: a command by name, each with `form` (how it is written, for its errors) and `read(at)`. A name
-the dialect already has as its own (`pen`, `box`, `push` and the rest) is an error. `read` gets `at` and gives
+the dialect already has as its own (`pen`, `box`, `push` and the rest) is an error, and so is a name with
+capitals: the dialect reads its words lowercase, so `star` is reached by `star`, `Star` and `STAR`. `read` gets `at` and gives
 the position after what it read, a whole number from `at.i` to the end of the block (`at.d.length`); anything
 else is the error `draw: <command> is written <form>`:
 
@@ -123,7 +124,8 @@ else is the error `draw: <command> is written <form>`:
 the rest of the block, and `push` and `at.nest` start with a copy, so a value is never changed in place: give
 the key a new one.
 
-**`pens`**: a list of pen kinds, each `{names, form, says, read}`. When the word after `pen` or `fill-pen` is
+**`pens`**: a list of pen kinds, each `{names, form, says, read}`. Names are lowercase too, and none may be a
+color, a role or `off`. When the word after `pen` or `fill-pen` is
 one of `names`, `read(d, i, spread, kit)` reads from it and gives `{url, i}`: the paint, a string, and the position
 after, past `i` and not past the end of the block.
 `form` goes in the errors of `pen` and `fill-pen` (`pen color [percent], or pen` *form*), and `says` in the one

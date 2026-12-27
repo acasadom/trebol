@@ -5,6 +5,7 @@
 import type { Cell, BlockCell } from '../core/index.ts';
 import type { El, Spread } from './draw.ts';
 import type { Matrix } from './draw-matrix.ts';
+import { drawColor } from './draw.ts';
 
 /** What one drawing shares: the defs it makes, how it names them, and what add-ons keep for it. */
 export interface Kit {
@@ -130,8 +131,14 @@ export function extendDraw(p: DrawParts): void {
       if ((q.pens ?? []).some(k => k.names.includes(w))) throw new Error(`draw: the pen kind ${w} comes from the add-on ${other}`);
     }
   }
+  // words are read lowercase: a name with capitals would never be reached, or would pass for one of the dialect's
   for (const c of Object.keys(p.commands ?? {})) {
+    if (c === '' || c !== c.toLowerCase()) throw new Error(`draw: command names are lowercase, not ${c}`);
     if (Object.hasOwn(CORE_COMMANDS, c)) throw new Error(`draw already has a command ${c}`);
+  }
+  for (const w of (p.pens ?? []).flatMap(k => k.names)) {
+    if (typeof w !== 'string' || w === '' || w !== w.toLowerCase()) throw new Error(`draw: pen kind names are lowercase, not ${String(w)}`);
+    if (drawColor(w) !== undefined) throw new Error(`draw: ${w} is a color, not a pen kind`);
   }
   parts.set(name, p);
   commands.clear();
