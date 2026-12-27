@@ -28,7 +28,9 @@ jobs:
       - run: npm ci
       - name: The docs pin this build's version and integrity (npm run sri writes them in the bump PR)
         run: npm run sri -- --check
-      - run: npm run check
+      - run: npm run typecheck
+      # One test file at a time, as in check.yml: all files at once take the runner down.
+      - run: node --test --test-concurrency=1 --test-timeout=120000 "test/**/*.test.ts"
 
   stage:
     needs: check
