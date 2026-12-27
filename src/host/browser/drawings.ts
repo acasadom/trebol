@@ -141,7 +141,7 @@ function move(m: Mounted, svg: SVGSVGElement, t: Tween): void {
 
 /**
  * Changes the nodes drawn from one picture so they show another of the same shape: only the attributes and
- * texts that differ. False when the nodes are not those of the first picture, so they must be made again.
+ * texts that differ, and the attributes it no longer has taken away. False when the nodes are not those of the first picture, so they must be made again.
  */
 function repaint(parent: Element, was: El[], now: El[]): boolean {
   const nodes = parent.children;
@@ -152,6 +152,8 @@ function repaint(parent: Element, was: El[], now: El[]): boolean {
     const b = now[k]!;
     if (n.localName !== b.tag) return false;
     for (const [key, v] of Object.entries(b.attrs)) if (a.attrs[key] !== v) setAttr(n, key, v);
+    // what the new picture leaves out goes, as a gradient's spreadMethod or focal point
+    for (const key of Object.keys(a.attrs)) if (!Object.hasOwn(b.attrs, key)) n.removeAttribute(key);
     if (b.text !== undefined && a.text !== b.text) n.textContent = b.text;
     if (b.kids.length > 0 || a.kids.length > 0) {
       if (!repaint(n, a.kids, b.kids)) return false;
