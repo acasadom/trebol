@@ -158,8 +158,11 @@ An add-on that more than one app uses goes in an npm package of its own. Its `pa
 ```
 
 `import` finds it in the first `node_modules/trebol-stars/` going up from the file that imports it, and
-`trebol build` copies its `.js` files next to the built page, under the same `node_modules/` path: a browser
-imports a script from a server, so the built app needs one, as for the app's own `.js` files.
+`trebol build` copies the `.js` and `.mjs` files of the module's folder, and of the folders in it, next to the
+built page, under the same `node_modules/` path: the module and the chunks it imports go, the package's own tools
+in other folders stay out. A browser imports a script from a server, so the built app needs one, as for the app's
+own `.js` files. The module must be a file of the package itself: a link, or a path that leads out of the package,
+is an error.
 
 The add-on takes nothing of Trebol in: what it uses comes through `host`, so it works with whatever Trebol the
 app runs, and Trebol's own registries stay one. It may import Trebol's types to check its code, never its code.

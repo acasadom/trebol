@@ -26,7 +26,7 @@ that extends the draw dialect without a change to Trebol. An app that never pain
   a versioned object (`host.version` is 1) through which it registers draw commands, pen kinds and hooks. See the
   add-on guide.
 - **A package's module may be JavaScript**: its `package.json` names it as `"trebol"`, and `trebol build` copies
-  its `.js` files next to the built page.
+  the `.js` files of that module's folder next to the built page.
 
 ## 0.13.0
 

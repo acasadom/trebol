@@ -167,6 +167,43 @@ describe('trebol build of an app that imports trebol-paint', () => {
     }
   });
 
+  test('only the scripts of the folder of the package\'s module go next to the page, not its tools', async () => {
+    const app = await mkdtemp(join(tmpdir(), 'trebol-paint-'));
+    try {
+      const pkg = join(app, 'node_modules', 'trebol-stars');
+      await mkdir(join(pkg, 'dist', 'parts'), { recursive: true });
+      await mkdir(join(pkg, 'bin'));
+      await writeFile(join(pkg, 'package.json'), '{"name": "trebol-stars", "type": "module", "trebol": "dist/stars.js"}');
+      await writeFile(join(pkg, 'dist', 'stars.js'), 'export * from "./parts/sky.js";\n');
+      await writeFile(join(pkg, 'dist', 'parts', 'sky.js'), 'export const sky = 1;\n');
+      await writeFile(join(pkg, 'bin', 'make.js'), 'export const make = 1;\n');
+      await writeFile(join(pkg, 'build.mjs'), 'export const b = 1;\n');
+      await writeFile(join(app, 'app.trb'), "import 'trebol-stars\n");
+      const built = await buildApp(app, join(app, 'out'));
+      assert.deepEqual(built.copied.filter(f => f.startsWith('node_modules/')).sort(),
+        ['node_modules/trebol-stars/dist/parts/sky.js', 'node_modules/trebol-stars/dist/stars.js']);
+    } finally {
+      await rm(app, { recursive: true, force: true });
+    }
+  });
+
+  test('a package whose module is a link, or outside the package, is an error that says so', async () => {
+    const app = await mkdtemp(join(tmpdir(), 'trebol-paint-'));
+    try {
+      const pkg = join(app, 'node_modules', 'trebol-stars');
+      await mkdir(join(pkg, 'dist'), { recursive: true });
+      await writeFile(join(app, 'real.js'), 'export const x = 1;\n');
+      await symlink(join(app, 'real.js'), join(pkg, 'dist', 'stars.js'));
+      await writeFile(join(pkg, 'package.json'), '{"name": "trebol-stars", "type": "module", "trebol": "dist/stars.js"}');
+      await writeFile(join(app, 'app.trb'), "import 'trebol-stars\n");
+      await assert.rejects(buildApp(app, join(app, 'out')), /the package trebol-stars names dist\/stars\.js as its module, which is not a file of the package/);
+      await writeFile(join(pkg, 'package.json'), '{"name": "trebol-stars", "type": "module", "trebol": "../../real.js"}');
+      await assert.rejects(buildApp(app, join(app, 'out')), /the package trebol-stars names \.\.\/\.\.\/real\.js as its module, which is not a file of the package/);
+    } finally {
+      await rm(app, { recursive: true, force: true });
+    }
+  });
+
   test('a package of Trebol code gets no JavaScript copied', async () => {
     const app = await mkdtemp(join(tmpdir(), 'trebol-paint-'));
     try {

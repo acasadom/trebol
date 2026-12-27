@@ -137,8 +137,14 @@ async function packagesOf(root: string, texts: Record<string, string>): Promise<
     if (js && !existsSync(join(dir, main))) {
       throw new Error(`the package ${name} has no ${main}, the module its package.json names: build it first`);
     }
-    for (const f of await filesOf(dir, '')) {
-      if (js && /\.m?js$/i.test(f)) scripts.push({ from: join(dir, f), to: `${path}/${f}` });
+    const files = await filesOf(dir, '');
+    // a JavaScript module brings the scripts of its own folder (its chunks), not the package's tools; the module
+    // must be a plain file of the package, as filesOf takes no link
+    const own = js ? relative(dir, resolve(dir, main)).split(sep).join('/') : '';
+    if (js && !files.includes(own)) throw new Error(`the package ${name} names ${main} as its module, which is not a file of the package`);
+    const folder = own.includes('/') ? own.slice(0, own.lastIndexOf('/') + 1) : '';
+    for (const f of files) {
+      if (js && /\.m?js$/i.test(f) && f.startsWith(folder)) scripts.push({ from: join(dir, f), to: `${path}/${f}` });
       if (!f.endsWith('.trb') || f.endsWith('.test.trb')) continue;
       const src = await readFile(join(dir, f), 'utf8');
       out[`${path}/${f}`] = src;
