@@ -12,6 +12,7 @@ Cog & Chain rates its bikes with stars. The draw dialect has no star, so the sho
 export function install(host) {
   const { K } = host.core;
   host.draw.extend({
+    name: 'stars',
     commands: {
       star: {
         form: 'star center radius [points]',
@@ -96,11 +97,14 @@ loads its picture, or `null` for any other value.
 
 ## Extending the draw dialect
 
-`host.draw.extend` takes an object with any of four parts. It can be called more than once.
+`host.draw.extend` takes an object with `name`, the add-on's name, and any of four parts. Extending again
+under the same name replaces everything that name registered before, so an add-on that reaches a page twice (two
+copies, or one file at two addresses) counts once: give every copy of it the same name. A command or pen kind
+another add-on already has is an error, and stays that add-on's.
 
 **`commands`**: a command by name, each with `form` (how it is written, for its errors) and `read(at)`. A name
-the dialect already has as its own (`pen`, `box`, `push` and the rest) is an error; an add-on's name given again
-replaces it. `read` gets `at` and gives the position after what it read:
+the dialect already has as its own (`pen`, `box`, `push` and the rest) is an error. `read` gets `at` and gives
+the position after what it read:
 
 | | |
 |---|---|

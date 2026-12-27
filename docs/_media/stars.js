@@ -3,6 +3,7 @@
 export function install(host) {
   const { K } = host.core;
   host.draw.extend({
+    name: 'stars',
     commands: {
       star: {
         form: 'star center radius [points]',

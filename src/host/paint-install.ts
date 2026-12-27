@@ -19,6 +19,7 @@ const clip = (st: ExtState): Region | null => (st.ext['paint.clip'] as Region | 
 export function install(h: Host): void {
   useHost(h);
   h.draw.extend({
+    name: 'paint',
     pens: [{
       names: ['linear', 'radial', 'diamond'],
       form: `${Object.keys(GRADIENT_FORMS).join(' | ')} color color ...`,

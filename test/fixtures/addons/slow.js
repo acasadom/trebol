@@ -8,6 +8,7 @@ function record() {
 export async function install(host) {
   await new Promise(resolve => setTimeout(resolve, 30));
   host.draw.extend({
+    name: 'slow',
     commands: {
       'slow-dot': {
         form: 'slow-dot',

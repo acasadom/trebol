@@ -117,6 +117,7 @@ describe('paint next to another add-on', () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     h = (globalThis as any).__trebolAddonSpec.host;
     h.draw.extend({
+      name: 'spec',
       commands: {
         'use-id': {
           form: 'use-id',

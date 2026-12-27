@@ -2,6 +2,7 @@
 
 export function install(host) {
   host.draw.extend({
+    name: 'throws',
     commands: {
       'half-done': {
         form: 'half-done',

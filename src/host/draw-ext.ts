@@ -62,6 +62,8 @@ export type StrokeHook = (pen: string | null, points: Array<[number, number]>, w
 export type ShadeHook = (a: Attrs, st: ExtState, kit: Kit) => void;
 
 export interface DrawParts {
+  /** The add-on's name: extending again with it replaces everything it registered before. */
+  name: string;
   commands?: Record<string, Command>;
   pens?: PenKind[];
   stroke?: StrokeHook;
@@ -72,6 +74,9 @@ export const commands = new Map<string, Command>();
 export const pens: PenKind[] = [];
 export const strokes: StrokeHook[] = [];
 export const shades: ShadeHook[] = [];
+
+/** What each add-on registered, by its name, in the order the names first came. */
+const parts = new Map<string, DrawParts>();
 
 /** The dialect's own commands, and how each is written: add-ons add theirs through extendDraw. */
 const CORE_COMMANDS: Record<string, string> = {
@@ -108,13 +113,35 @@ export function drawForm(cmd: string): string {
   return cmd === 'pen' || cmd === 'fill-pen' ? own + pens.map(p => `, or ${cmd} ${p.form}`).join('') : own;
 }
 
-/** Adds an add-on's commands, pen kinds and hooks. A name the dialect has as its own is refused. */
-export function extendDraw(parts: DrawParts): void {
-  for (const [name, c] of Object.entries(parts.commands ?? {})) {
-    if (Object.hasOwn(CORE_COMMANDS, name)) throw new Error(`draw already has a command ${name}`);
-    commands.set(name, c);
+/**
+ * Adds an add-on's commands, pen kinds and hooks, under its name: the same name again replaces what it had, so
+ * an add-on loaded twice (two copies, two addresses) counts once. A command the dialect has as its own, or a
+ * command or pen kind another add-on has, is refused.
+ */
+export function extendDraw(p: DrawParts): void {
+  const name = p?.name;
+  if (typeof name !== 'string' || name === '') throw new Error('draw: extend takes the add-on\'s name, as name');
+  for (const [other, q] of parts) {
+    if (other === name) continue;
+    for (const c of Object.keys(p.commands ?? {})) {
+      if (Object.hasOwn(q.commands ?? {}, c)) throw new Error(`draw: the command ${c} comes from the add-on ${other}`);
+    }
+    for (const w of (p.pens ?? []).flatMap(k => k.names)) {
+      if ((q.pens ?? []).some(k => k.names.includes(w))) throw new Error(`draw: the pen kind ${w} comes from the add-on ${other}`);
+    }
   }
-  pens.push(...(parts.pens ?? []));
-  if (parts.stroke !== undefined) strokes.push(parts.stroke);
-  if (parts.shade !== undefined) shades.push(parts.shade);
+  for (const c of Object.keys(p.commands ?? {})) {
+    if (Object.hasOwn(CORE_COMMANDS, c)) throw new Error(`draw already has a command ${c}`);
+  }
+  parts.set(name, p);
+  commands.clear();
+  pens.length = 0;
+  strokes.length = 0;
+  shades.length = 0;
+  for (const q of parts.values()) {
+    for (const [c, cmd] of Object.entries(q.commands ?? {})) commands.set(c, cmd);
+    pens.push(...(q.pens ?? []));
+    if (q.stroke !== undefined) strokes.push(q.stroke);
+    if (q.shade !== undefined) shades.push(q.shade);
+  }
 }

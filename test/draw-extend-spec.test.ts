@@ -47,6 +47,7 @@ before(async () => {
   await runSource(fsHost(), 'import %addons/probe.js import %addons/star.js import %addons/hooks-a.js import %addons/hooks-b.js', 'x.trb');
   h = record().host;
   h.draw.extend({
+    name: 'spec',
     commands: {
       'probe-at': {
         form: 'probe-at number',
@@ -92,7 +93,6 @@ before(async () => {
       tally: say(at => { const n = (at.kit.store.get('t.tally') ?? 0) + 1; at.kit.store.set('t.tally', n); return String(n); }),
       mk: say(at => String(at.mark())),
       boom: { form: 'boom', read() { throw new h.draw.DrawError('draw: boom went off'); } },
-      dup: say(() => 'one'),
     },
     pens: [{
       names: ['dots', 'dotted'],
@@ -186,15 +186,17 @@ describe('a command from an add-on', () => {
     assert.notEqual(m4.space, m1.space);
   });
 
-  test('an add-on name given again replaces the command', () => {
+  test('an add-on name given again replaces what it registered', () => {
+    h.draw.extend({ name: 'dup', commands: { dup: say(() => 'one'), gone: say(() => 'gone') } });
     assert.deepEqual(texts(draw('dup').kids), ['one']);
-    h.draw.extend({ commands: { dup: say(() => 'two') } });
+    h.draw.extend({ name: 'dup', commands: { dup: say(() => 'two') } });
     assert.deepEqual(texts(draw('dup').kids), ['two']);
+    assert.equal(draw('gone').error, 'draw: unknown command gone');
   });
 
   test("a name the dialect has as its own is an error, and the dialect's command stays", () => {
     for (const name of ['pen', 'box', 'push', 'translate']) {
-      assert.throws(() => h.draw.extend({ commands: { [name]: say(() => 'taken') } }), name);
+      assert.throws(() => h.draw.extend({ name: 'taken', commands: { [name]: say(() => 'taken') } }), new RegExp(`draw already has a command ${name}`));
     }
     const r = draw('pen red box 0x0 2x2 push [translate 1x1 circle 0x0 1]');
     assert.equal(r.error, null);
