@@ -71,6 +71,8 @@ export function canvasEvents(m: Mounted): void {
     ['ctrl?', b(ev.ctrlKey)], ['shift?', b(ev.shiftKey)], ['alt?', b(ev.altKey)], ['meta?', b(ev.metaKey)],
   ];
   let pressed = false;
+  // the pointer that pressed: a second finger neither ends its drag nor joins it
+  let presser: number | null = null;
   const seen = { pressed: false, moved: -Infinity };
   pointers.set(m, seen);
   // moves come faster than frames: the last one of each frame is told
@@ -89,29 +91,33 @@ export function canvasEvents(m: Mounted): void {
     tellMove();
   };
   node.addEventListener('pointerdown', ev => {
-    if (ev.button !== 0) return;
+    if (ev.button !== 0 || presser !== null) return;
     flush();
     pressed = true;
+    presser = ev.pointerId;
     seen.pressed = true;
     // the canvas keeps the pointer while the button is down, so a drag goes on outside it
     if (down || up || over) node.setPointerCapture(ev.pointerId);
     if (down) fireEvent(f, 'on-down', fields(ev));
   });
   const release = (ev: PointerEvent): void => {
-    if (!pressed) return;
+    if (!pressed || ev.pointerId !== presser) return;
     flush();
     pressed = false;
+    presser = null;
     seen.pressed = false;
     if (up) fireEvent(f, 'on-up', fields(ev));
   };
   node.addEventListener('pointerup', release);
   node.addEventListener('pointercancel', release);
+  // the canvas lost the pointer (taken from the page, or the canvas went): its release would never come
+  node.addEventListener('lostpointercapture', release);
   if (over) {
     node.addEventListener('pointerenter', ev => {
       if (!pressed) fireEvent(f, 'on-over', [...fields(ev), ['away?', FALSE], ['down?', FALSE]]);
     });
     node.addEventListener('pointermove', ev => {
-      if (!pressed && !flag(f, 'all-over')) return;
+      if (pressed ? ev.pointerId !== presser : !flag(f, 'all-over')) return;
       seen.moved = performance.now();
       moved = ev;
       if (frame === 0) frame = requestAnimationFrame(tellMove);

@@ -105,4 +105,28 @@ test('a canvas that takes the focus is named by its text, with keys for itself w
   assert.equal(await page.getByRole('img', { name: 'Pad' }).count(), 0);
 });
 
+test('a second finger on the canvas neither ends nor joins the drag of the first', async () => {
+  const touch = await browser.newPage({ viewport: { width: 900, height: 700 }, hasTouch: true });
+  touch.on('pageerror', e => errors.push(String(e)));
+  await touch.goto(`http://localhost:${dev.port}/`);
+  await touch.locator('.tb-canvas svg circle').waitFor({ state: 'attached', timeout: 5000 });
+  const r = (await touch.locator('.tb-canvas.tb-stretch svg').boundingBox())!;
+  const pt = (x: number, y: number, id: number) => ({ x: r.x + (x / 200) * r.width, y: r.y + (y / 100) * r.height, id });
+  const cdp = await touch.context().newCDPSession(touch);
+  const send = (type: 'touchStart' | 'touchEnd' | 'touchMove', touchPoints: ReturnType<typeof pt>[]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const shows = async (re: RegExp): Promise<void> => { await touch.getByText(re).first().waitFor({ timeout: 3000 }); };
+  await send('touchStart', [pt(50, 50, 0)]);
+  await shows(/^down 50x50 sun$/);
+  await send('touchStart', [pt(50, 50, 0), pt(150, 20, 1)]);
+  // the points still down: leaving the second out lifts it
+  await send('touchMove', [pt(50, 50, 0)]);
+  await send('touchMove', [pt(100, 90, 0)]);
+  await shows(/^100x90 none true false$/);
+  // the second finger told nothing: the first one's press is still what was said
+  assert.equal(await touch.getByText(/^(down|up) /).first().innerText(), 'down 50x50 sun');
+  await send('touchEnd', []);
+  await shows(/^up 100x90 none$/);
+  await touch.close();
+});
+
 test('no errors on the page', () => assert.deepEqual(errors, []));
