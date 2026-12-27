@@ -3,6 +3,26 @@
 What changed in each version of the `trebol` package, newest first. The same text is the version's
 [release on GitHub](https://github.com/acasadom/trebol/releases).
 
+## Unreleased
+
+Paint moves out of Trebol into an add-on package, `trebol-paint`, and any JavaScript module can now be an add-on
+that extends the draw dialect without a change to Trebol. An app that never paints downloads 11 KB less.
+
+### What changes for existing code
+
+- **Gradients, shadows, clips and pictures need `import 'trebol-paint`.** `npm install trebol-paint` next to the
+  app and import it once, before the first drawing that paints. Without it, `shadow`, `clip` and `image` are
+  unknown commands and `linear` or `radial` after a pen is not a color, so the canvas stops there with that error.
+  With it, every drawing is drawn exactly as in 0.13.0.
+
+### New
+
+- **Add-ons**: a JavaScript module that exports `install` gets it called once, by its first `import`, with `host`,
+  a versioned object (`host.version` is 1) through which it registers draw commands, pen kinds and hooks. See the
+  add-on guide.
+- **A package's module may be JavaScript**: its `package.json` names it as `"trebol"`, and `trebol build` copies
+  its `.js` files next to the built page.
+
 ## 0.13.0
 
 Released 2026-12-27.

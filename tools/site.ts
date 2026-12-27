@@ -8,14 +8,19 @@
 // not served as JavaScript). The documentation's live examples load
 // _trebol/host/browser.js this way, and _trebol/workshop.js, the pretend server
 // of the UI tutorial (docs/_servers/workshop.ts), which answers their requests to /api/.
+//
+// In _live/node_modules/ next to the folder go the add-on packages of addons/ (built: `npm run addons`), each
+// its package.json and dist/, so a live example's `import 'trebol-paint` finds it in its page's own folder,
+// the first place `import` looks.
 
-import { cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { stripTypeScriptTypes } from 'node:module';
 import { replaceDir } from './replace-dir.ts';
 
 const SRC = join(import.meta.dirname, '..', 'src');
 const PARTS = ['core', 'host', 'ui'];
+const ADDONS = join(import.meta.dirname, '..', 'addons');
 const WORKSHOP = join(import.meta.dirname, '..', 'docs', '_servers', 'workshop.ts');
 
 /** A module's JavaScript: types stripped, relative `.ts` imports made `.js`. */
@@ -41,6 +46,20 @@ export function writeRuntime(out: string): void {
   writeFileSync(join(out, 'workshop.js'), toJs(readFileSync(WORKSHOP, 'utf8')));
 }
 
+/** Writes each add-on package of addons/ into `modules` (a node_modules folder), as npm would install it. */
+export function writeAddOns(modules: string): void {
+  for (const e of readdirSync(ADDONS, { withFileTypes: true })) {
+    if (!e.isDirectory() || e.name.startsWith('.')) continue;
+    const dir = join(ADDONS, e.name);
+    const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { name: string; trebol: string };
+    if (!existsSync(join(dir, pkg.trebol))) throw new Error(`no ${pkg.trebol} in addons/${e.name}: run npm run addons first`);
+    const to = join(modules, pkg.name);
+    mkdirSync(to, { recursive: true });
+    cpSync(join(dir, 'package.json'), join(to, 'package.json'));
+    cpSync(join(dir, 'dist'), join(to, 'dist'), { recursive: true });
+  }
+}
+
 if (process.argv[1] !== undefined && import.meta.filename === process.argv[1]) {
   const out = process.argv[2];
   if (out === undefined) {
@@ -49,4 +68,5 @@ if (process.argv[1] !== undefined && import.meta.filename === process.argv[1]) {
   }
   mkdirSync(dirname(out), { recursive: true });
   writeRuntime(out);
+  writeAddOns(join(dirname(out), '_live', 'node_modules'));
 }

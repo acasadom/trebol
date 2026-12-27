@@ -1,4 +1,4 @@
-// Paint (gradient pens, shadow, clip, image) installed from src/host/paint-builtin.ts: drawings and errors
+// Paint (gradient pens, shadow, clip, image), the add-on of addons/paint installed into the host: drawings and errors
 // are exactly what they were when paint was part of the dialect, and paint works next to other add-ons.
 
 import { test, describe, before } from 'node:test';
@@ -9,7 +9,7 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 import { load } from '../src/core/index.ts';
 import { startHost, runSource } from '../src/host/index.ts';
 import { drawSvg, type El } from '../src/host/draw.ts';
-import '../src/host/paint-builtin.ts';
+import './paint.ts';
 
 const draw = (src: string) => drawSvg(load(`[${src}]`).s.data[0]!, { x: 1, y: 1 }, 'cv');
 
@@ -33,7 +33,7 @@ const redBlue = 'stop[offset=0 stop-color=var(--tb-c-red) stop-opacity=1] stop[o
 const roles = 'a role (primary accent danger success warning muted text border border-strong surface raised bg), '
   + 'a color (red maroon orange brown gold yellow olive green teal aqua cyan sky blue navy violet purple magenta pink silver gray black white)';
 
-describe('paint installed from the repo draws as before', () => {
+describe('paint installed as an add-on draws as when it was part of the dialect', () => {
   test('linear and radial gradients', () => {
     assert.equal(show(draw('fill-pen linear red blue box 0x0 10x10 fill-pen radial red blue circle 5x5 5').kids),
       `defs[]{linearGradient[id=cv-1]{${redBlue}} radialGradient[id=cv-2]{${redBlue}}} `

@@ -115,6 +115,25 @@ The canvas is 100 units wide, so the six days sit 20 apart, and on a wide card t
 last dot has a ring of `raised`, the color of the card under it, so it stands out from the line. Make the
 window narrower and the line follows it.
 
+## Paint, an add-on
+
+Gradients, shadows, clips and pictures are paint, and paint is not part of Trebol: it is an add-on, the
+package `trebol-paint`, so an app that never paints never downloads it. Install it next to your app:
+
+```sh
+npm install trebol-paint
+```
+
+and import it once, before the first drawing that paints, as the examples below do:
+
+```trebol
+import 'trebol-paint
+```
+
+Without it, `shadow`, `clip` and `image` are commands the drawing does not know, and `linear` or `radial`
+after a pen is not a color: the canvas stops there and the console says so. `trebol build` takes the package
+into the built app, next to the page.
+
 ## Colors that run into each other
 
 After `pen` or `fill-pen`, `linear` or `radial` and two colors or more paint a gradient instead of one color.
@@ -122,6 +141,7 @@ With nothing more, a linear one runs across the shape from its left side to its 
 spreads from its middle to its edge:
 
 ```trebol-ui
+import 'trebol-paint
 view [
     row [
         canvas 220x80 "Cog & Chain badge" [
@@ -145,6 +165,7 @@ one spreads from a center over a radius, from a focal point if a third is given.
 keeps its last colors, or with `repeat` starts again and with `reflect` runs back, so a few units make stripes:
 
 ```trebol-ui
+import 'trebol-paint
 view [
     canvas 240x24 "Under construction" [
         pen off
@@ -167,6 +188,7 @@ showing. `inset` casts it inside the shape instead, over it, as if pressed in. `
 `push` keeps the ones it casts to itself:
 
 ```trebol-ui
+import 'trebol-paint
 view [
     canvas 300x120 "Two cards" [
         pen off fill-pen raised
@@ -193,6 +215,7 @@ share; `union` takes both; `xor` what only one covers; `exclude` takes the box a
 only that block is clipped:
 
 ```trebol-ui
+import 'trebol-paint
 view [
     canvas 300x120 "A window" [
         pen off fill-pen linear sky navy 0x0 0x120 box 0x0 300x120
@@ -218,6 +241,7 @@ one, it sits there at its own size; with none, at the top-left corner. Shadows, 
 as they reach any shape, and a percent after it shows that much of it:
 
 ```trebol-ui
+import 'trebol-paint
 view [
     canvas 300x120 "A badge" [
         pen off fill-pen linear raised surface box 0x0 300x120 12

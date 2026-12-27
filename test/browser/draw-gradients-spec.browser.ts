@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { chromium, type Browser, type Page } from 'playwright';
 import { buildApp } from '../../tools/bundle.ts';
+import { withPaint } from './paint.ts';
 import { startDev, type Dev } from '../../tools/dev.ts';
 
 let dir = '';
@@ -20,6 +21,7 @@ before(async () => {
   const src = join(dir, 'src');
   await mkdir(src, { recursive: true });
   await copyFile(new URL('../fixtures/screens/draw-gradients-spec.trb', import.meta.url), join(src, 'app.trb'));
+  await withPaint(dir);
   await buildApp(src, join(dir, 'site'));
   dev = await startDev({ root: join(dir, 'site'), port: 0 });
   browser = await chromium.launch();

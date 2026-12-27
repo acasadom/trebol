@@ -1,4 +1,4 @@
-// Paint in the draw dialect (src/host/draw-paint.ts): gradients, as plain elements,
+// Paint in the draw dialect (addons/paint/src/draw-paint.ts): gradients, as plain elements,
 // and how a gradient moves when its drawing changes into one of the same shape.
 
 import { test, describe } from 'node:test';
@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { load, type BlockCell } from '../src/core/index.ts';
 import { drawSvg, type El, type Spread } from '../src/host/draw.ts';
 import { tweenTo, tweenAt, blendColors } from '../src/host/draw-tween.ts';
-import '../src/host/paint-builtin.ts';
+import './paint.ts';
 
 const b = (src: string): BlockCell => load(`[${src}]`).s.data[0] as BlockCell;
 const draw = (src: string, spread?: Spread, ids?: string) => drawSvg(b(src), spread, ids);

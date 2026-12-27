@@ -9,9 +9,9 @@
 // `image` face. Red's key color (a color made transparent) has no exact SVG filter, and Red's four-point
 // form (a skewed picture) is not drawn by Red either: both are errors that say so.
 
-import type { Cell, WordCell } from '../core/index.ts';
-import type { El, Spread } from './draw.ts';
-import type { Host } from './addons.ts';
+import type { Cell, WordCell } from '../../../src/core/index.ts';
+import type { El, Spread } from '../../../src/host/draw.ts';
+import type { Host } from '../../../src/host/addons.ts';
 import { host } from './paint-host.ts';
 
 // Trebol's, through the host paint is installed into

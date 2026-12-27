@@ -1,5 +1,7 @@
 Trebol [title: "Clips"]
 
+import 'trebol-paint
+
 many: copy [pen off fill-pen black clip 0x0 50x100]
 repeat i 1000 [append many [box 0x0 100x100]]
 

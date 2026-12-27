@@ -19,7 +19,10 @@ import { fileURLToPath } from 'node:url';
 import { K, spell, mold, form, load, intern, ctxFind, type Cell, type BlockCell, type Ctx, type MapCell, type ObjectCell } from '../src/core/index.ts';
 import { DEFAULT_THEME, THEME_WORDS, LOOKS } from '../src/host/theme.ts';
 import { drawCommands, drawForm, DRAW_COLORS, DRAW_ROLES } from '../src/host/draw.ts';
-import '../src/host/paint-builtin.ts';
+import { host as addOnHost } from '../src/host/addons.ts';
+import { install as installPaint } from '../addons/paint/src/paint.ts';
+
+installPaint(addOnHost);
 import { startHost, startUi } from '../src/host/index.ts';
 
 const DOCS = join(import.meta.dirname, '..', 'docs');

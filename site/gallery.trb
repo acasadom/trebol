@@ -1,5 +1,8 @@
 Trebol [title: "Gallery"]
 
+; the drawing with depth paints: gradients, shadows, a clip and a picture
+import 'trebol-paint
+
 ; The gallery: each sample is a layout, live, with its own code beside it. The code shown is the sample's
 ; block itself, molded, so it can never drift from what runs.
 

@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { chromium, type Browser, type Page } from 'playwright';
 import { buildApp } from '../../tools/bundle.ts';
+import { withPaint } from './paint.ts';
 import { startDev, type Dev } from '../../tools/dev.ts';
 
 let dir = '';
@@ -21,6 +22,7 @@ before(async () => {
   const src = join(dir, 'src');
   await mkdir(src, { recursive: true });
   await copyFile(new URL('../fixtures/screens/draw-image-spec.trb', import.meta.url), join(src, 'app.trb'));
+  await withPaint(dir);
   await writeFile(join(src, 'pic.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20" viewBox="0 0 40 20">'
     + '<rect width="20" height="20" fill="#000"/><rect x="20" width="20" height="20" fill="#f00"/></svg>');
   await writeFile(join(src, 'blue.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20" viewBox="0 0 40 20">'

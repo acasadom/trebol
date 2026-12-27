@@ -49,3 +49,6 @@ jobs:
       # no install scripts of dependencies run while the token can be minted
       - run: npm ci --ignore-scripts
       - run: npm stage publish
+      # the add-on packages of addons/ go out with the same version (test/addons-version.test.ts)
+      - run: npm stage publish
+        working-directory: addons/paint

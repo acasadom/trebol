@@ -7,7 +7,9 @@
 // anything else (the app's backend, package.json, dotfiles) stays out. A package the app imports by
 // name (`import 'trebol-es`), found in node_modules as Node finds it, goes in too: its package.json
 // and its .trb, under node_modules/<name>/, where the page looks for them; a package's own version of
-// another goes under its own node_modules/, as on disk.
+// another goes under its own node_modules/, as on disk. A package whose module is JavaScript (an add-on, as
+// trebol-paint) has its .js and .mjs copied next to the page at that path, as the folder's own .js are: a
+// browser imports a script from a server, never from inside the page.
 //
 // The page has only the fonts its own text needs beyond Latin: Latin and Latin Extended always, the
 // Cyrillic, Greek and Vietnamese files only when some .trb has one of their letters. Other letters
@@ -110,8 +112,9 @@ function packageDir(from: string, name: string): string {
  * package goes where the page's own lookup finds it, going up from the importer as on disk, so a package that
  * keeps its own version of another in its node_modules gets that one, not the version the app has.
  */
-async function packagesOf(root: string, texts: Record<string, string>): Promise<Record<string, string>> {
+async function packagesOf(root: string, texts: Record<string, string>): Promise<{ texts: Record<string, string>; scripts: Array<{ from: string; to: string }> }> {
   const out: Record<string, string> = {};
+  const scripts: Array<{ from: string; to: string }> = [];
   // the folder on disk of each package taken, by its path in the page
   const placed = new Map<string, string>();
   const todo = Object.values(texts).flatMap(src => packagesIn(src).map(name => ({ name, from: root, at: '' })));
@@ -127,15 +130,32 @@ async function packagesOf(root: string, texts: Record<string, string>): Promise<
     if (was === dir) continue;
     if (was !== undefined) throw new Error(`two versions of the package ${name} would go in ${path}: ${was} and ${dir}`);
     placed.set(path, dir);
-    out[`${path}/package.json`] = await readFile(join(dir, 'package.json'), 'utf8');
+    const json = await readFile(join(dir, 'package.json'), 'utf8');
+    out[`${path}/package.json`] = json;
+    const main = mainOf(json);
+    const js = main !== null && /\.m?js$/i.test(main);
+    if (js && !existsSync(join(dir, main))) {
+      throw new Error(`the package ${name} has no ${main}, the module its package.json names: build it first`);
+    }
     for (const f of await filesOf(dir, '')) {
+      if (js && /\.m?js$/i.test(f)) scripts.push({ from: join(dir, f), to: `${path}/${f}` });
       if (!f.endsWith('.trb') || f.endsWith('.test.trb')) continue;
       const src = await readFile(join(dir, f), 'utf8');
       out[`${path}/${f}`] = src;
       for (const n of packagesIn(src)) todo.push({ name: n, from: dir, at: path });
     }
   }
-  return out;
+  return { texts: out, scripts };
+}
+
+/** The "trebol" file a package.json names, or null when it names none. */
+function mainOf(json: string): string | null {
+  try {
+    const main = (JSON.parse(json) as { trebol?: unknown }).trebol;
+    return typeof main === 'string' ? main : null;
+  } catch {
+    return null;
+  }
 }
 
 /** The header's `title:`, `description:` (strings) and `icon:` (a file), as the page's head shows them. */
@@ -215,7 +235,7 @@ export async function buildApp(folder: string, out?: string, options: BuildOptio
   if (clash !== undefined) throw new Error(`${clash} would take the place of the runtime or its fonts; move it to build with --csp`);
   const texts: Record<string, string> = {};
   for (const f of sources) texts[f] = await readFile(join(root, f), 'utf8');
-  const packages = await packagesOf(root, texts);
+  const { texts: packages, scripts } = await packagesOf(root, texts);
   Object.assign(texts, packages);
 
   // the letters of the app choose its fonts
@@ -269,5 +289,12 @@ ${tail}`;
     await mkdir(dirname(join(dest, f)), { recursive: true });
     await cp(join(root, f), join(dest, f));
   }
-  return { page: join(dest, 'index.html'), size: (await stat(join(dest, 'index.html'))).size, sources: [...sources, ...Object.keys(packages).filter(f => f.endsWith('.trb'))], copied, split };
+  for (const s of scripts) {
+    await mkdir(dirname(join(dest, s.to)), { recursive: true });
+    await cp(s.from, join(dest, s.to));
+  }
+  return {
+    page: join(dest, 'index.html'), size: (await stat(join(dest, 'index.html'))).size,
+    sources: [...sources, ...Object.keys(packages).filter(f => f.endsWith('.trb'))], copied: [...copied, ...scripts.map(s => s.to)], split,
+  };
 }
