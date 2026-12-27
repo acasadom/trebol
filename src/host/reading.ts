@@ -8,6 +8,8 @@ const DIRECTION = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
 
 /** Spaces a language may group thousands with, and a space typed for them. */
 const SPACE = /[\s\u00a0\u202f]/;
+/** Stands for a space or an apostrophe typed between digits in a language that groups with neither. */
+const OTHER_GROUP = '\uE000';
 
 interface Local {
   digits: Map<string, string>;
@@ -110,8 +112,12 @@ export function readLocal(s: string, lang: string): string | null {
     // a currency name and the dots it is written with, as `EUR` or `ج.م.`
     .replace(/[.,]*\p{L}[\p{L}.,]*/gu, '')
     // a space typed between digits groups them when the language groups with a space; elsewhere it goes
-    .replace(/(?<=\d)[\s\u00a0\u202f]+(?=\d)/g, SPACE.test(l.group) ? l.group : '')
-    .replace(/(?<=\d)['\u2019](?=\d)/g, l.group === '\u2019' || l.group === "'" ? l.group : "'");
+    .replace(/(?<=\d)[\s\u00a0\u202f]+(?=\d)/g, SPACE.test(l.group) ? l.group : OTHER_GROUP)
+    .replace(/(?<=\d)['\u2019](?=\d)/g, l.group === '\u2019' || l.group === "'" ? l.group : OTHER_GROUP);
+  // and an apostrophe or a space where the language groups otherwise only where it would group
+  let misplaced = false;
+  t = t.replace(/\d+(?:\uE000\d+)+/g, run => ungrouped(run, { ...l, group: OTHER_GROUP }) ?? (misplaced = true, ''));
+  if (misplaced) return null;
   t = [...t].filter(ch => /[0-9+-]/.test(ch) || sep(ch)).join('');
   if (t.includes(l.decimal)) {
     const [whole, ...rest] = t.split(l.decimal);

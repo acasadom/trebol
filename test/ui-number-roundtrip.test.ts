@@ -62,6 +62,25 @@ describe('a number typed into a field', () => {
     assert.equal(await typed('n', '12,5', 'es'), '[decimal! 12.5]');
   });
 
+  test('a decimal a hair off a whole number stays a decimal, and a whole one typed with .0 keeps every digit', async () => {
+    // mold/all, as mold writes 15 digits, as R3 does
+    for (const t of ['1.000000000000001', '-2.0000000000000004']) {
+      assert.equal(await ev(`ui-input n ${JSON.stringify(t)}  mold/all n/value`), JSON.stringify(t), t);
+      assert.equal(await ev("type? n/value"), "decimal!", t);
+    }
+    assert.equal(await typed('n', '9007199254740993.0', 'en'), '[integer! 9007199254740993]');
+    assert.equal(await typed('n', '9007199254740993,00', 'es'), '[integer! 9007199254740993]');
+  });
+
+  test('digits apart by a space or an apostrophe count only in groups of thousands', async () => {
+    for (const bad of ['1 2 3.4', "1'2'3.4", '12 5', "12'5", '1 23 456']) assert.equal(readNumber(bad, 'en'), null, bad);
+    assert.equal(readNumber('1 234.5', 'en'), '1234.5');
+    assert.equal(readNumber("1'234'567", 'en'), '1234567');
+    assert.equal(readNumber('1 234,5', 'es'), '1234.5');
+    assert.equal(readNumber('1 23 456', 'en-IN'), '123456');
+    assert.equal(readNumber('12 345,6', 'fr'), '12345.6');
+  });
+
   test('what a field shows to edit reads back as the same value, in every language', async () => {
     const values = [int(0n), int(-12n), int(9007199254740993n), int(-9223372036854775808n), int(9223372036854775807n),
       dec(-12.5), dec(1234.5), dec(0.04), dec(1.5e300), dec(-2.5e-9)];
