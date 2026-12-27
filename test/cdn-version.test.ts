@@ -12,7 +12,8 @@ const ROOT = join(import.meta.dirname, '..');
 test('CDN links name the current version', () => {
   const version: string = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version;
   const files = execFileSync('git', ['ls-files', '*.md', '*.html', '*.trb'], { cwd: ROOT, encoding: 'utf8' })
-    .split('\n').filter(f => f !== '');
+    // The release notes keep each version's own text, links to the version then current among them.
+    .split('\n').filter(f => f !== '' && f !== 'docs/releases.md');
   const found: string[] = [];
   const wrong: string[] = [];
   for (const f of files) {

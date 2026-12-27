@@ -100,11 +100,12 @@ export function timeTicks(from: number, to: number, width: number, lang: string,
       if (d.getTime() >= from) out.push({ ms: d.getTime(), text: tickText(d, unit, lang) });
       if (out.length > 400) break;
     }
+    // a step with no round moment inside the time says nothing: a longer step is tried
     const widest = Math.max(0, ...out.map(t => t.text.length));
-    if (out.length * (widest * charPx + 16) <= width) return out;
+    if (out.length > 0 && out.length * (widest * charPx + 16) <= width) return out;
   }
-  const last = STEPS[STEPS.length - 1]!;
-  return [floorTo(from, last[0], last[1])].map(d => ({ ms: d.getTime(), text: tickText(d, 'year', lang) }));
+  // nothing fits: the year of the first point, placed at it, so the axis always says when it is
+  return [{ ms: from, text: tickText(new Date(from), 'year', lang) }];
 }
 
 function tickText(d: Date, unit: Unit, lang: string): string {

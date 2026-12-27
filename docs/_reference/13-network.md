@@ -144,6 +144,8 @@ Each event comes to `on-message` with three words:
 | `event` | the event's `event:` field as a word, `'message` when it has none |
 | `id` | the last `id:` the server sent, as a string, or `none` when it sent none |
 
+The server may end its lines in CR LF, LF or CR alone, as the standard allows.
+
 A stream that fails or that the server ends opens again by itself on the same handle, so the handlers set on
 it go on working, as a browser's `EventSource` does. Before each new attempt it waits: the `retry:` the server
 sent, in milliseconds, or else one second that doubles up to 30 seconds, and goes back to one after a stream

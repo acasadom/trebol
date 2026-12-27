@@ -25,6 +25,21 @@ test('a retry that is not digits and an id with NUL are ignored', () => {
   assert.deepEqual(events, [{ event: 'message', data: 'x', id: null, retry: null }]);
 });
 
+test('a line may end in CR alone, LF alone or CR LF, mixed in one stream', () => {
+  const { events, rest } = parse('data: a\r\rdata: b\ndata: c\r\n\ndata: d\r\n\revent: x\rdata: e\r\rdata: f\r\r');
+  assert.deepEqual(events.map(e => [e.event, e.data]), [['message', 'a'], ['message', 'b\nc'], ['message', 'd'], ['x', 'e']]);
+  // the last CR may be the first half of a CR LF: that block waits for the next chunk
+  assert.equal(rest, 'data: f\r\r');
+});
+
+test('a CR that ends a chunk waits for the next, which may bring its LF', () => {
+  const seen: SseEvent[] = [];
+  let buf = '';
+  for (const chunk of ['data: a\r', '\n', 'data: b\r', '\n\r', '\n']) buf = parseSse(buf + chunk, e => seen.push(e));
+  assert.deepEqual(seen.map(e => e.data), ['a\nb']);
+  assert.equal(buf, '');
+});
+
 test('the wait doubles from a second up to thirty', () => {
   const waits = [FIRST_DELAY];
   while (waits.length < 8) waits.push(nextDelay(waits.at(-1)!));

@@ -109,6 +109,15 @@ function report(e: ObjectCell): string {
 const MONTH_ABBR = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /**
+ * `n` to 15 significant digits, as mold shows it; `n` itself when rounding would pass the largest
+ * decimal (1.7976931348623157e308 to 15 digits is 1.79769313486232e308, which no decimal holds).
+ */
+function to15(n: number): number {
+  const r = Number(n.toPrecision(15));
+  return Number.isFinite(r) ? r : n;
+}
+
+/**
  * A decimal as Trebol writes it. As in R3, mold shows 15 significant digits,
  * so 0.1 + 0.2 reads 0.3; `exact` (mold/all) gives the shortest text that
  * loads back to the very same number.
@@ -116,7 +125,7 @@ const MONTH_ABBR = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep
 export function formatDecimal(n: number, exact = true): string {
   if (Number.isNaN(n)) return '1.#NaN';
   if (!Number.isFinite(n)) return n > 0 ? '1.#INF' : '-1.#INF';
-  let s = String(exact ? n : Number(n.toPrecision(15)));
+  let s = String(exact ? n : to15(n));
   if (s.includes('e')) {
     s = s.replace('e+', 'e');
     const [mant, exp] = s.split('e');
@@ -131,7 +140,12 @@ function formatPercent(v: number, exact: boolean): string {
   // The shortest digits that load back to exactly v (0.15 * 100 is
   // 15.000000000000002, but 0.15 should mold as 15%); without `exact`, at
   // most 15 digits, as decimals.
-  if (!exact) v = Number(v.toPrecision(15));
+  if (!exact) v = to15(v);
+  // past a hundredth of the largest decimal, v * 100 has no decimal: its own digits, the exponent moved by two
+  if (!Number.isFinite(v * 100)) {
+    const [mant, exp] = String(v).split('e+');
+    return `${mant}e${Number(exp) + 2}%`;
+  }
   for (let p = 1; p <= 17; p++) {
     const digits = String(Number((v * 100).toPrecision(p))).replace('e+', 'e');
     const [mant, exp] = digits.split('e');

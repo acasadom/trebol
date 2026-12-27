@@ -383,6 +383,7 @@ workshop board was on the last page.
 When the first column holds moments, `date!` values or texts in ISO form as servers send them
 (`"2026-11-16T08:30:00Z"`), the chart puts each point at its moment: two readings an hour apart stand twice as
 far as two half an hour apart, and the axis steps by round hours, days, months or years, in the app's language.
+A chart too narrow for any step still shows the year at its first point.
 The rows can come in any order; the chart draws them oldest first.
 
 A week of the workshop, read every half hour, is more points than have room for a dot each. Then the line has

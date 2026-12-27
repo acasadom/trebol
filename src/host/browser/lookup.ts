@@ -9,6 +9,7 @@ import { type Mounted, host, newId, fire, el } from './mount.ts';
 import { int } from './drag.ts';
 import { required } from './fields.ts';
 import { screenHref } from './screens.ts';
+import { setText } from './set-text.ts';
 
 export interface OpenLookup {
   m: Mounted;
@@ -97,7 +98,7 @@ export function syncLookup(m: Mounted, err: string | null): void {
   const f = m.face;
   const input = m.input as HTMLInputElement;
   const label = m.label!;
-  label.textContent = str(f, 'text') ?? '';
+  setText(label, str(f, 'text') ?? '');
   label.classList.toggle('tb-required', required(f));
   const many = flag(f, 'multiple');
   const readonly = flag(f, 'readonly');
@@ -112,8 +113,17 @@ export function syncLookup(m: Mounted, err: string | null): void {
   input.setAttribute('aria-invalid', err !== null ? 'true' : 'false');
   const hint = str(f, 'hint');
   if (hint !== null) input.placeholder = hint;
-  m.error!.textContent = err ?? '';
-  if (chips) {
+  setText(m.error!, err ?? '');
+  // a refresh (the blur of a field) between the press on a chip's x and its release must not swap the chip:
+  // WebKit then fires no click. The chips are made again only when what they show changed
+  const signature = chips
+    ? [readonly, off, own('remove-value', ''), ...values.map(v => `${lookupText(f, v)}\u0000${lookupHref(f, v) ?? ''}`)].join('\u0001')
+    : '';
+  const same = m.box!.dataset['tbChips'] === signature;
+  m.box!.dataset['tbChips'] = signature;
+  if (chips && same) {
+    // kept as they are
+  } else if (chips) {
     m.box!.replaceChildren(...values.map((v, i) => {
       const li = el('li', 'tb-lookup-chip');
       const href = lookupHref(f, v);

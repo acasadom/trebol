@@ -10,6 +10,7 @@ import { int } from './drag.ts';
 import { here, setHere } from './screens.ts';
 import { rootFace } from './page.ts';
 import { narrowAt } from './narrow.ts';
+import { setText } from './set-text.ts';
 
 export function buildDialog(face: ObjectCell, m: Mounted): HTMLElement {
   const d = el('dialog', 'tb-dialog');
@@ -37,7 +38,7 @@ export function buildDialog(face: ObjectCell, m: Mounted): HTMLElement {
 
 export function syncDialog(m: Mounted): void {
   const d = m.el as HTMLDialogElement;
-  m.label!.textContent = str(m.face, 'text') ?? '';
+  setText(m.label!, str(m.face, 'text') ?? '');
   const open = !flag(m.face, 'hidden');
   if (open === d.open) return;
   if (!d.isConnected) {
@@ -171,8 +172,8 @@ export function syncSteps(m: Mounted): void {
     s.li.hidden = j < 0;
     s.li.classList.toggle('tb-done', j >= 0 && j < k);
     s.li.classList.toggle('tb-current', j === k);
-    s.num.textContent = String(j + 1);
-    s.title.textContent = title;
+    setText(s.num, String(j + 1));
+    setText(s.title, title);
     s.button.disabled = j < 0 || j >= k;
     if (j === k) s.button.setAttribute('aria-current', 'step');
     else s.button.removeAttribute('aria-current');
@@ -181,7 +182,7 @@ export function syncSteps(m: Mounted): void {
     panel.hidden = i !== at - 1;
     panel.setAttribute('aria-label', title);
   });
-  st.count.textContent = k < 0 ? '' : `${own('step-of', String(k + 1), String(live.length))} · ${str(live[k]!.face, 'text') ?? ''}`;
+  setText(st.count, k < 0 ? '' : `${own('step-of', String(k + 1), String(live.length))} · ${str(live[k]!.face, 'text') ?? ''}`);
   if (st.shown !== 0 && st.shown !== at) {
     stepHistory(st, at, st.shown);
     const panel = byCtx.get(st.steps[at - 1]!.face.ctx)?.el;

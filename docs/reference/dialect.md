@@ -168,7 +168,8 @@ Shown, but it cannot be used.
 
 A flag, of [`input`](#style-input).
 
-Shown and sent with the form, but the person cannot change it, and no rule applies to it.
+Shown and sent with the form, but the person cannot change it, and no rule applies to it. It is drawn like a
+disabled field in every look, but it can still be reached with Tab, and then shows an outline round it.
 
 (word-inert)=
 ## inert

@@ -166,3 +166,10 @@ guides/editors
 guides/debugging
 guides/testing
 ```
+
+```{toctree}
+:maxdepth: 1
+:caption: Releases
+
+releases
+```

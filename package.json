@@ -67,6 +67,7 @@
     "docs": "uv run --quiet --no-project --with-requirements docs/requirements.txt sphinx-build -q -E -b html docs docs/_build/html",
     "vsix": "mkdir -p vsix && cd editors/vscode && npx --yes @vscode/vsce@4.1.1 package --no-dependencies --skip-license --out ../../vsix/",
     "sri": "node --disable-warning=ExperimentalWarning tools/sri.ts",
+    "release-notes": "node --disable-warning=ExperimentalWarning tools/release-notes.ts",
     "grammar": "node --disable-warning=ExperimentalWarning tools/grammar.ts"
   },
   "devDependencies": {

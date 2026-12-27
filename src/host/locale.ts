@@ -57,9 +57,9 @@ export function formatLocal(c: Cell, lang: string): string | null {
     case K.Integer:
       return safe(() => new Intl.NumberFormat(lang).format(c.v));
     case K.Decimal:
-      return safe(() => new Intl.NumberFormat(lang, { maximumSignificantDigits: 15 }).format(c.v));
+      return withExponent(c, lang) ?? safe(() => new Intl.NumberFormat(lang, { maximumSignificantDigits: 15 }).format(c.v));
     case K.Percent:
-      return safe(() => new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 2 }).format(c.v));
+      return withExponent(c, lang) ?? safe(() => new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 2 }).format(c.v));
     case K.Money: {
       // a decimal string keeps every digit; Intl never goes through a float
       const amount = formatDec(c.v) as unknown as number;
@@ -95,11 +95,26 @@ function separators(lang: string): { decimal: string; group: string } {
   return { decimal: find('decimal') ?? '.', group: find('group') ?? ',' };
 }
 
+/**
+ * A decimal or percent so big or so small that Trebol writes it with an exponent (`1.0e300`, `1.5e-7`, `1e302%`),
+ * as Trebol writes it but with the language's decimal separator (`1,0e300` in `es`); null for any other value.
+ * Written out in full it would take hundreds of digits.
+ */
+function withExponent(c: Cell, lang: string): string | null {
+  if (c.t !== K.Decimal && c.t !== K.Percent) return null;
+  const f = form(c);
+  return /e/i.test(f) ? f.replace('.', separators(lang).decimal) : null;
+}
+
 /** A number or amount as it is edited in a language: no thousands, the local decimal separator (`1234,50`). */
 export function editLocal(c: Cell, lang: string): string {
-  if (c.t === K.Integer || c.t === K.Decimal) {
+  if (c.t === K.Integer) {
+    // every digit: Intl writes a 64-bit integer exactly, as a bigint
+    return safe(() => new Intl.NumberFormat(lang, { useGrouping: false }).format(c.v)) ?? form(c);
+  }
+  if (c.t === K.Decimal) {
     const opts = { useGrouping: false, maximumSignificantDigits: 15 };
-    return safe(() => new Intl.NumberFormat(lang, opts).format(c.v)) ?? form(c);
+    return withExponent(c, lang) ?? safe(() => new Intl.NumberFormat(lang, opts).format(c.v)) ?? form(c);
   }
   if (c.t !== K.Money) return c.t === K.None ? '' : form(c);
   const amount = formatDec(c.v) as unknown as number;
@@ -131,11 +146,15 @@ export function readLocal(s: string, lang: string): string | null {
 /**
  * A number typed in a language as Trebol reads it (`0.04`), or null when it is not one.
  * Unlike an amount, only digits, signs, separators and spaces count (a currency sign or a
- * letter makes it no number), and an exponent (`1e5`) goes as typed.
+ * letter makes it no number), and an exponent (`1e5`, `1,5e3` in `es`) goes as typed.
  */
 export function readNumber(s: string, lang: string): string | null {
   const t = s.trim();
   if (/^[+-]?(\d+\.?\d*|\.\d+)[eE][+-]?\d+$/.test(t)) return t;
+  // with the language's own decimal separator before the exponent: 1,5e3 in es
+  const { decimal } = separators(lang);
+  const local = t.replace(decimal, '.');
+  if (decimal !== '.' && local !== t && /^[+-]?(\d+\.\d*|\.\d+)[eE][+-]?\d+$/.test(local)) return local;
   if (!/^[0-9+\-.,\s\u00a0\u202f']*$/.test(t)) return null;
   return readLocal(t, lang);
 }

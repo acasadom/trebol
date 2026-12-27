@@ -9,6 +9,7 @@ import { inDevtools } from '../devtools.ts';
 import { str, own, flag, word, icon } from './faces.ts';
 import { type Mounted, byCtx, newId, fire, el } from './mount.ts';
 import { required } from './fields.ts';
+import { setText } from './set-text.ts';
 
 export const RICH_TOOLS: readonly [string, string][] = [
   ['bold', 'bold'], ['italic', 'italic'], ['heading', 'heading'],
@@ -246,7 +247,7 @@ export function buildRich(face: ObjectCell, m: Mounted): HTMLElement {
 export function syncRich(m: Mounted, err: string | null): void {
   const f = m.face;
   const box = m.box!;
-  m.label!.textContent = str(f, 'text') ?? '';
+  setText(m.label!, str(f, 'text') ?? '');
   m.label!.classList.toggle('tb-required', required(f));
   const shell = box.parentElement!;
   const readonly = flag(f, 'readonly');
@@ -269,8 +270,8 @@ export function syncRich(m: Mounted, err: string | null): void {
   const linkRow = shell.querySelector<HTMLElement>('.tb-rich-link')!;
   if (locked) linkRow.hidden = true;
   linkRow.querySelector('input')!.placeholder = own('link-url');
-  linkRow.querySelector('button')!.textContent = own('link-add');
-  m.error!.textContent = err ?? '';
+  setText(linkRow.querySelector('button')!, own('link-add'));
+  setText(m.error!, err ?? '');
   // never fight the user's typing: only what code set is drawn again
   const md = str(f, 'value') ?? '';
   if (md !== m.shown && document.activeElement !== box) {

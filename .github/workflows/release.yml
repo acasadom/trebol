@@ -25,6 +25,8 @@ jobs:
       - run: npm install -g npm@11.16.0
       - name: The tag is the package's version
         run: test "${GITHUB_REF_NAME}" = "v$(node -p 'require("./package.json").version')"
+      - name: The version has its notes in docs/releases.md (the bump PR writes them)
+        run: node tools/release-notes.ts --check
       - run: npm ci
       - name: The docs pin this build's version and integrity (npm run sri writes them in the bump PR)
         run: npm run sri -- --check
