@@ -1,0 +1,136 @@
+# Add-ons: extending Trebol from JavaScript
+
+A JavaScript module that `import` loads gives Trebol words, as page 13 of the language tutorial shows. An
+add-on goes one step further: it teaches Trebol itself something new, such as a command of the draw dialect,
+without a change to Trebol. It is a JavaScript module that exports a function named `install`.
+
+Cog & Chain rates its bikes with stars. The draw dialect has no star, so the shop writes one:
+
+```js
+// stars.js: a star for the draw dialect, written star center radius [points].
+
+export function install(host) {
+  const { K } = host.core;
+  host.draw.extend({
+    commands: {
+      star: {
+        form: 'star center radius [points]',
+        read(at) {
+          let i = at.i;
+          const c = at.d[i];
+          if (c === undefined || c.t !== K.Pair) throw new host.draw.DrawError('draw: star is written star center radius [points]');
+          i++;
+          const r = host.core.number(at.d[i]);
+          if (r === null) throw new host.draw.DrawError('draw: star is written star center radius [points]');
+          i++;
+          const n = host.core.number(at.d[i]) ?? 5;
+          if (host.core.number(at.d[i]) !== null) i++;
+          const cx = c.x * at.spread.x, cy = c.y * at.spread.y;
+          const ps = [];
+          for (let k = 0; k < 2 * n; k++) {
+            const a = (Math.PI * k) / n - Math.PI / 2, d = k % 2 === 0 ? r : r / 2;
+            ps.push([cx + d * Math.cos(a), cy + d * Math.sin(a)]);
+          }
+          at.into.push(host.draw.svgEl('polygon', { points: ps.map(p => p.join(',')).join(' '), ...at.paint(true, ps) }));
+          return i;
+        },
+      },
+    },
+  });
+}
+```
+
+```trebol-ui
+import %stars.js
+view [
+    width small
+    panel "Our riders say" [
+        canvas 300x60 [
+            fill-pen gold  star 30x30 25  star 90x30 25  star 150x30 25  star 210x30 25
+            fill-pen off   star 270x30 25
+        ]
+    ]
+]
+```
+
+## The contract
+
+- **`install(host)` runs once.** The first `import` of the module calls it, before `import` gives its value;
+  later imports of the same module, by any program on the page, do not call it again. It may give a promise:
+  `import` waits for it.
+- **`install` is not a word.** The module's object has a word for every other export, as any JavaScript
+  module's has, but none for `install`.
+- **An exception is an import error.** If `install` throws, or its promise rejects, `import` fails with a
+  `bad-module` error whose message starts with `install:`, and nothing the add-on registered before failing is
+  undone.
+- **`host.version` is 1.** A later Trebol that changes what `host` holds gives a bigger number; an add-on that
+  needs a version it does not get throws.
+
+## What `host` holds
+
+`host.core` reads the values a block holds (cells, see [Values](values.md)):
+
+| | |
+|---|---|
+| `K` | the datatype ids: `K.Pair`, `K.Word`, `K.Block`, ... |
+| `spell(sym)` | the text of a word's symbol, as written |
+| `word(cell)` | a word or lit-word's text in lower case, or `null` for any other value |
+| `number(cell)` | an integer or decimal as a JavaScript number, kept within ±1e15, or `null` |
+| `getWord(cell)` | the value a word is set to, or `null` when it is set to nothing |
+
+`host.address(cell)` gives the address a file or url value is loaded from on the page, as the `image` style
+loads its picture, or `null` for any other value.
+
+`host.draw` extends the draw dialect:
+
+| | |
+|---|---|
+| `extend(parts)` | adds commands, pen kinds and hooks, below |
+| `svgEl(tag, attrs, kids, text)` | an SVG element of a drawing; numbers in `attrs` are rounded to 2 decimals |
+| `bounded(n)` | a number kept within ±1e15, as every number of a drawing is |
+| `color(word)` | a color word as CSS, `null` for `off`, `undefined` when the word is no color |
+| `seeThrough(color, part)` | the color with only `part` (0 to 1) of it showing |
+| `isCommand(word)` | whether a word is a command of the dialect, its own or an add-on's |
+| `DrawError` | the error to throw: drawing stops there and its message is the drawing's error |
+| `matrix` | `IDENTITY`, `times(a, b)`, `inverse(m)`, `translated(x, y)`, `rotated(deg, center)`, `scaled(x, y)` |
+
+## Extending the draw dialect
+
+`host.draw.extend` takes an object with any of four parts. It can be called more than once.
+
+**`commands`**: a command by name, each with `form` (how it is written, for its errors) and `read(at)`. A name
+the dialect already has as its own (`pen`, `box`, `push` and the rest) is an error; an add-on's name given again
+replaces it. `read` gets `at` and gives the position after what it read:
+
+| | |
+|---|---|
+| `at.d`, `at.i` | the block's cells, and the position just after the command's word |
+| `at.spread` | `{x, y, view}`: how far points spread, and the canvas's own size when known |
+| `at.st` | `{ext, m, space}`: the add-ons' state in force, the transform in force, and its number |
+| `at.kit` | what the drawing shares: `defs` (put in the SVG's `<defs>`), `ids` (the canvas's id prefix), `count` (ids used so far), `marks`, `view`, and `store`, a `Map` an add-on keeps its own things in |
+| `at.into` | where the command puts the elements it draws |
+| `at.paint(closed, points)` | the attributes of a shape with the pen, fill, line and hooks in force; `points` are its corners, for the `stroke` hook |
+| `at.shade(attrs)` | `attrs` with the `shade` hooks applied, for an element that is not a shape |
+| `at.mark()` | the next number of `at.kit.marks` |
+| `at.nest(block, ext)` | draws the commands of `block` in a group of their own, with `ext` as the add-ons' state; what they set ends with them, as in `push` |
+
+`at.st.ext` is a plain object whose keys an add-on chooses (`'paint.shadows'`, say). Setting a key sets it for
+the rest of the block, and `push` and `at.nest` start with a copy, so a value is never changed in place: give
+the key a new one.
+
+**`pens`**: a list of pen kinds, each `{names, form, says, read}`. When the word after `pen` or `fill-pen` is
+one of `names`, `read(d, i, spread, kit)` reads from it and gives `{url, i}`: the paint, and the position after.
+`form` goes in the errors of `pen` and `fill-pen` (`pen color [percent], or pen` *form*), and `says` in the one
+for a word that is no color (`... off, or` *says*).
+
+**`stroke(pen, points, width, kit)`**: called for each shape's pen with its corners; gives the pen to draw with,
+or `undefined` to leave it to the next hook, or as it is.
+
+**`shade(attrs, st, kit)`**: called for each element drawn, shape, text or picture, with its attributes and the
+state in force; sets what it adds on `attrs`.
+
+## Without the add-on
+
+A command no part of Trebol registers is the error it always was, `draw: unknown command star`, and a pen word
+no pen kind claims is no color. Trebol never names an add-on in its errors: the add-on's documentation says
+which `import` brings it.

@@ -18,7 +18,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { K, spell, mold, form, load, intern, ctxFind, type Cell, type BlockCell, type Ctx, type MapCell, type ObjectCell } from '../src/core/index.ts';
 import { DEFAULT_THEME, THEME_WORDS, LOOKS } from '../src/host/theme.ts';
-import { DRAW_COMMANDS, DRAW_COLORS, DRAW_ROLES } from '../src/host/draw.ts';
+import { drawCommands, drawForm, DRAW_COLORS, DRAW_ROLES } from '../src/host/draw.ts';
+import '../src/host/paint-builtin.ts';
 import { startHost, startUi } from '../src/host/index.ts';
 
 const DOCS = join(import.meta.dirname, '..', 'docs');
@@ -351,10 +352,10 @@ const KINDS: Record<string, Kind> = {
     },
   },
   'draw.md': {
-    names: () => Object.keys(DRAW_COMMANDS),
+    names: drawCommands,
     prefix: 'draw',
     describe: (_w, name) => {
-      const said = [`Written \`${DRAW_COMMANDS[name]}\`.`];
+      const said = [`Written \`${drawForm(name)}\`.`];
       if (name === 'pen' || name === 'fill-pen') {
         said.push(`A color is a role of the theme (${DRAW_ROLES.map(r => `\`${r}\``).join(', ')}), one of Red's color words `
           + `(${Object.keys(DRAW_COLORS).map(c => `\`${c}\``).join(', ')}), or \`off\`.`);

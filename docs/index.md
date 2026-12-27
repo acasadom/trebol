@@ -150,6 +150,7 @@ reference/index
 
 from-rebol
 strict-csp
+guides/addons
 ```
 
 ```{toctree}

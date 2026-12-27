@@ -8,6 +8,7 @@ import { drawSvg } from '../src/host/draw.ts';
 import { tweenTo, tweenAt } from '../src/host/draw-tween.ts';
 import { times, inverse, rotated, scaled, translated, type Matrix } from '../src/host/draw-matrix.ts';
 import { all, anyAt, apply, block, clipsLet, covers, draw, inBox, ok, path, ref, region, seenAt, shapes, showsAt, valid, type El, type Pt } from './draw-clip-helpers.ts';
+import '../src/host/paint-builtin.ts';
 
 const FULL = 'pen off fill-pen black';
 const BIG = 'box -10x-10 110x110';
