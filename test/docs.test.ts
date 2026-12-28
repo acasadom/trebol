@@ -33,10 +33,12 @@ import { output, runSource, report, startHost, startUi } from '../src/host/index
 import { Repl, consoleHost, PROMPT, MORE } from '../tools/console.ts';
 import { startSupplier } from '../docs/_servers/supplier.ts';
 import { installWorkshop } from '../docs/_servers/workshop.ts';
-import '../src/host/paint-builtin.ts';
+import { extendDraw } from '../src/host/draw-ext.ts';
 
 const DOCS = fileURLToPath(new URL('../docs/', import.meta.url));
 const ROOT = join(DOCS, '..');
+const PAINT = join(ROOT, 'addons', 'paint');
+const PAINT_URL = 'file:///node_modules/trebol-paint/';
 
 // what the browser host does, done here without a page: a view is drawn, nothing more
 let shown = 0;
@@ -125,10 +127,16 @@ async function runApp(code: string, where: string): Promise<void> {
   // Trebol's own files only: a live example runs in a page of its own, with nothing next to it to import
   const loader = {
     base: 'file:///',
-    read: (href: string) => readFile(fileURLToPath(href), 'utf8'),
-    // its JavaScript is in docs/_media, which the site copies next to each live page
-    importJs: (href: string) => import(pathToFileURL(join(DOCS, '_media', basename(new URL(href).pathname))).href),
+    // the add-on packages, as the site puts them in the live pages' folder (tools/site.ts)
+    read: (href: string) => readFile(href.startsWith(PAINT_URL) ? join(PAINT, href.slice(PAINT_URL.length)) : fileURLToPath(href), 'utf8'),
+    // its JavaScript is in docs/_media, which the site copies next to each live page; paint's is its source, a
+    // new copy each time so each app that imports it installs it
+    importJs: async (href: string) => href.startsWith(PAINT_URL)
+      ? { ...await import(pathToFileURL(join(PAINT, 'src', 'paint.ts')).href) as Record<string, unknown> }
+      : import(pathToFileURL(join(DOCS, '_media', basename(new URL(href).pathname))).href),
   };
+  // each example starts without paint: one that draws with it says `import 'trebol-paint`
+  extendDraw({ name: 'paint' });
   const host = startHost({ onError: e => { failed = e; }, loader });
   await startUi(host);
   const before = shown;

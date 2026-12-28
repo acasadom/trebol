@@ -1,5 +1,7 @@
 Trebol [title: "Drawing edges"]
 
+import 'trebol-paint
+
 view [
     canvas 100x20 "flat fade" [pen linear black white line-width 10 line 0x10 100x10]
     canvas 20x100 "upright fade" [pen linear black white line-width 10 line 10x0 10x100]

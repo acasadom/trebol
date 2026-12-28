@@ -59,6 +59,9 @@ view [
 - **`install(host)` runs once.** The first `import` of the module calls it, before `import` gives its value;
   later imports of the same module, by any program on the page, do not call it again. It may give a promise:
   `import` waits for it.
+- **What it registers is for the whole page.** Commands, pen kinds and hooks go to the one draw dialect of the
+  page, so once any program on the page has imported the add-on, every drawing on it has them, those of a
+  program that never imported it too.
 - **`install` is not a word.** The module's object has a word for every other export, as any JavaScript
   module's has, but none for `install`.
 - **An exception is an import error.** If `install` throws, or its promise rejects, `import` fails with a
@@ -142,3 +145,33 @@ state in force, the same frozen `{ext, m, space}` as `at.st`; sets what it adds 
 A command no part of Trebol registers is the error it always was, `draw: unknown command star`, and a pen word
 no pen kind claims is no color. Trebol never names an add-on in its errors: the add-on's documentation says
 which `import` brings it.
+
+## An add-on as a package
+
+An add-on that more than one app uses goes in an npm package of its own. Its `package.json` names the module as
+`"trebol"`, the way a package of Trebol code names its `.trb`, and an app imports it by the package's name,
+`import 'trebol-stars`:
+
+```json
+{
+  "name": "trebol-stars",
+  "type": "module",
+  "trebol": "dist/stars.js"
+}
+```
+
+`import` finds it in the first `node_modules/trebol-stars/` going up from the file that imports it, and
+`trebol build` copies the `.js` and `.mjs` files of the module's folder, and of the folders in it, next to the
+built page, under the same `node_modules/` path: the module and the chunks it imports go, the package's own tools
+in other folders stay out. A browser imports a script from a server, so the built app needs one, as for the app's
+own `.js` files. The module must be a file of the package itself: a link, or a path that leads out of the package,
+is an error.
+
+The add-on takes nothing of Trebol in: what it uses comes through `host`, so it works with whatever Trebol the
+app runs, and Trebol's own registries stay one. It may import Trebol's types to check its code, never its code.
+
+Trebol's own paint is such an add-on: gradients, shadows, clips and pictures for the draw dialect are the
+package `trebol-paint`, built from `addons/paint/` in Trebol's repository. It registers the commands `shadow`,
+`clip` and `image`, the pen kinds `linear` and `radial`, a `stroke` hook that lays a gradient along a straight
+line, and a `shade` hook that adds the filter of the shadows and the clip in force to each element. Its source
+is the fullest example of this contract.

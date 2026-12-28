@@ -15,5 +15,5 @@
     "noFallthroughCasesInSwitch": true,
     "skipLibCheck": true
   },
-  "include": ["src", "test", "tools", "examples"]
+  "include": ["src", "test", "tools", "examples", "addons"]
 }

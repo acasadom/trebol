@@ -58,7 +58,6 @@ import './browser/uploads.ts';
 import './browser/widget.ts';
 import './browser/lookup.ts';
 import './browser/drawings.ts';
-import './paint-builtin.ts';
 import './browser/orbits.ts';
 import './browser/row-faces.ts';
 import './browser/richtext.ts';

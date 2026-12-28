@@ -6,8 +6,8 @@
 // and transform share a filter, and two drawings of the same shape make the same filters whatever their shadows
 // say), and `paint.clip` (the part of the canvas shapes show in).
 
-import type { Host } from './addons.ts';
-import type { ExtState } from './draw-ext.ts';
+import type { Host } from '../../../src/host/addons.ts';
+import type { ExtState } from '../../../src/host/draw-ext.ts';
 import { useHost } from './paint-host.ts';
 import { readGradient, penOnLine, readShadow, shadowFilter, SHADOW_FORM, GRADIENT_FORMS, type Shadow } from './draw-paint.ts';
 import { readClip, clipAttr, CLIP_FORM, type Region } from './draw-clip.ts';
@@ -17,6 +17,7 @@ const shadows = (st: ExtState): Shadow[] => (st.ext['paint.shadows'] as Shadow[]
 const clip = (st: ExtState): Region | null => (st.ext['paint.clip'] as Region | undefined) ?? null;
 
 export function install(h: Host): void {
+  if (h?.version !== 1) throw new Error(`trebol-paint needs version 1 of the add-on host, and this Trebol gives ${String(h?.version)}`);
   useHost(h);
   h.draw.extend({
     name: 'paint',

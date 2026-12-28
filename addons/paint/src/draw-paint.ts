@@ -8,11 +8,11 @@
 // them, so drawing the same block again gives the same ids and the picture
 // keeps its shape for a move.
 
-import type { Cell, WordCell } from '../core/index.ts';
-import type { El, Spread } from './draw.ts';
-import type { Kit } from './draw-ext.ts';
-import type { Matrix } from './draw-matrix.ts';
-import type { Host } from './addons.ts';
+import type { Cell, WordCell } from '../../../src/core/index.ts';
+import type { El, Spread } from '../../../src/host/draw.ts';
+import type { Kit } from '../../../src/host/draw-ext.ts';
+import type { Matrix } from '../../../src/host/draw-matrix.ts';
+import type { Host } from '../../../src/host/addons.ts';
 import { host } from './paint-host.ts';
 
 // Trebol's, through the host paint is installed into

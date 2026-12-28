@@ -1,5 +1,7 @@
 Trebol [title: "Shadows"]
 
+import 'trebol-paint
+
 view [
     canvas 100x100 "offset" [pen off fill-pen red shadow 20x20 0 0 black 100% box 20x20 60x60]
     canvas 100x100 "inset" [pen off fill-pen yellow shadow 8x8 0 0 black 100% inset box 10x10 90x90]

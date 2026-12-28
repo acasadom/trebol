@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { load, type BlockCell } from '../src/core/index.ts';
 import { drawSvg, type El } from '../src/host/draw.ts';
 import { tweenTo, tweenAt } from '../src/host/draw-tween.ts';
-import '../src/host/paint-builtin.ts';
+import './paint.ts';
 
 const b = (src: string): BlockCell => load(`[${src}]`).s.data[0] as BlockCell;
 const spread = { x: 1, y: 1 };

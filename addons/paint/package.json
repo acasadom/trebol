@@ -1,0 +1,26 @@
+{
+  "name": "trebol-paint",
+  "version": "0.13.0",
+  "description": "Paint for Trebol's draw dialect: gradient pens, shadows, clips and pictures",
+  "keywords": [
+    "trebol",
+    "draw",
+    "svg"
+  ],
+  "homepage": "https://trebol-lang.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/acasadom/trebol.git",
+    "directory": "addons/paint"
+  },
+  "type": "module",
+  "trebol": "dist/paint.js",
+  "license": "Apache-2.0",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "node --disable-warning=ExperimentalWarning ../../tools/build-addons.ts paint",
+    "prepack": "npm run build"
+  }
+}

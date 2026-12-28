@@ -1,5 +1,7 @@
 Trebol [title: "Pictures"]
 
+import 'trebol-paint
+
 ; pic.svg is 40x20: black on its left half, red on its right half; blue.svg is 40x20, all blue
 logo: %pic.svg
 many: copy []

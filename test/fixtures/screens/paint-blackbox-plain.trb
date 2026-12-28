@@ -1,0 +1,5 @@
+Trebol [title: "No paint"]
+
+view [
+    canvas 100x60 "Before shadow" [pen off fill-pen black box 0x0 50x60 shadow 0x4 box 50x0 100x60]
+]

@@ -7,7 +7,7 @@ import { load } from '../src/core/index.ts';
 import { host } from '../src/host/addons.ts';
 import { drawSvg, type El } from '../src/host/draw.ts';
 import { drawForm } from '../src/host/draw-ext.ts';
-import { install as installPaint } from '../src/host/paint-install.ts';
+import { install as installPaint } from '../addons/paint/src/paint.ts';
 
 const draw = (src: string) => drawSvg(load(`[${src}]`).s.data[0]!);
 const count = (s: string, part: string) => s.split(part).length - 1;

@@ -1,4 +1,4 @@
-// Clipping in the draw dialect (src/host/draw-clip.ts): which part of the canvas shapes show in, as plain elements.
+// Clipping in the draw dialect (addons/paint/src/draw-clip.ts): which part of the canvas shapes show in, as plain elements.
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,7 +7,7 @@ import { drawSvg, type Spread } from '../src/host/draw.ts';
 import { tweenTo, tweenAt } from '../src/host/draw-tween.ts';
 import { times, rotated, translated, IDENTITY } from '../src/host/draw-matrix.ts';
 import { ok, region, inBox } from './draw-clip-helpers.ts';
-import '../src/host/paint-builtin.ts';
+import './paint.ts';
 
 const b = (src: string): BlockCell => load(`[${src}]`).s.data[0] as BlockCell;
 const draw = (src: string, spread?: Spread) => drawSvg(b(src), spread);

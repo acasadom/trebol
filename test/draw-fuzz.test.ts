@@ -9,7 +9,7 @@ import { K, load, block, mold, type BlockCell, type Cell } from '../src/core/ind
 import { drawSvg, type El, type Spread } from '../src/host/draw.ts';
 import { tweenTo, tweenAt, sameShape } from '../src/host/draw-tween.ts';
 import { rng, Writer } from './draw-fuzz-gen.ts';
-import '../src/host/paint-builtin.ts';
+import './paint.ts';
 
 const b = (src: string): BlockCell => load(`[${src}]`).s.data[0] as BlockCell;
 

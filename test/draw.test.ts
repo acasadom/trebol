@@ -10,7 +10,7 @@ import { startHost, startUi, runSource, type Host } from '../src/host/index.ts';
 import { drawSvg, drawColor, DRAW_COLORS, type El } from '../src/host/draw.ts';
 import { chartSvg, ticks } from '../src/host/chart.ts';
 import { themeCss, DEFAULT_THEME } from '../src/host/theme.ts';
-import '../src/host/paint-builtin.ts';
+import './paint.ts';
 
 /** The elements as compact text: tag[attr=value ...]{kids} "text". */
 function show(els: El[]): string {
