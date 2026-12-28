@@ -9,7 +9,7 @@
 import { K, spell, toJson, blockOf, type ObjectCell, type WordCell } from '../../core/index.ts';
 import { get, str, flag } from './faces.ts';
 import { type Mounted, newId, fire, el } from './mount.ts';
-import { fromJs, facetsSet, inTurn, readFacets, writeFacets, listenWidget } from './widget-talk.ts';
+import { fromJs, facetsSet, inTurn, readFacets, writeFacets, listenWidget, changedJson } from './widget-talk.ts';
 import { required } from './fields.ts';
 import { setText } from './set-text.ts';
 
@@ -131,8 +131,8 @@ export function syncWidget(m: Mounted, err: string | null): void {
     set.props = propsJson;
   }
   writeFacets(f, node);
-  const valueJson = toJson(get(f, 'value'));
-  if (valueJson !== set.value) {
+  const valueJson = changedJson(node, 'value', get(f, 'value'));
+  if (valueJson !== null && valueJson !== set.value) {
     node.value = JSON.parse(valueJson) as unknown;
     set.value = valueJson;
   }

@@ -89,4 +89,18 @@ test("a method's rejected promise is an error act gives, naming it", async () =>
   await sees(/act: broken: cannot here/);
 });
 
+test('a change in place inside the value reaches the element, however deep; the same value again is not set again', async () => {
+  const value = (): Promise<unknown> => call('value');
+  const click = (name: string): Promise<void> => page.getByRole('button', { name, exact: true }).click();
+  await click('Fill');
+  await page.waitForFunction(() => JSON.stringify((document.querySelector('net-view') as unknown as { value: unknown }).value) === '[1,2]');
+  await click('Grow');
+  await page.waitForFunction(() => JSON.stringify((document.querySelector('net-view') as unknown as { value: unknown }).value) === '[1,2,3]');
+  await click('Deep');
+  await page.waitForFunction(() => JSON.stringify((document.querySelector('net-view') as unknown as { value: unknown }).value) === '[{"a":1}]');
+  await click('Poke');
+  await page.waitForFunction(() => JSON.stringify((document.querySelector('net-view') as unknown as { value: unknown }).value) === '[{"a":2}]');
+  assert.deepEqual(await value(), [{ a: 2 }]);
+});
+
 test('no errors on the page', () => assert.deepEqual(errors, []));

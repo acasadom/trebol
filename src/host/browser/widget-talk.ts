@@ -5,7 +5,7 @@
 // in actions:. One widget's events are handled one after another, in the order sent:
 // a select sent before a menu has run its on-select when the menu is read.
 
-import { K, NONE, spell, toJson, parseJson, native, value, throwError, wordOf, type Cell, type ObjectCell, type WordCell, type BlockCell } from '../../core/index.ts';
+import { K, NONE, isSeries, spell, toJson, parseJson, native, value, throwError, wordOf, type Cell, type Ctx, type Series, type ObjectCell, type WordCell, type BlockCell } from '../../core/index.ts';
 import { get } from './faces.ts';
 import { byCtx, fire } from './mount.ts';
 import { trebolEntries, openMenu } from './menus.ts';
@@ -30,6 +30,58 @@ export function namesOf(face: ObjectCell, field: string): string[] {
   return (b as BlockCell).s.data.slice((b as BlockCell).i)
     .filter(w => w.t === K.Word || w.t === K.LitWord)
     .map(w => spell((w as WordCell).sym).toLowerCase());
+}
+
+/**
+ * The newest version of anything inside a value: every edit of a series or an object's field gives it the next
+ * version of one clock, so a value whose newest version is no newer than before has not changed. Walking it costs
+ * a fraction of writing it as JSON, which a graph of thousands of rows makes worth sparing on each repaint.
+ */
+export function newest(c: Cell): number {
+  let max = 0;
+  const seenS = new Set<Series<unknown>>();
+  const seenC = new Set<Ctx>();
+  const todo: Cell[] = [c];
+  const more = (x: unknown): boolean => {
+    if (typeof x !== 'object' || x === null) return false; // strings and binaries hold numbers
+    const k = (x as Cell).t;
+    if (isSeries(k) || k === K.Map || k === K.Object) todo.push(x as Cell);
+    return true;
+  };
+  while (todo.length > 0) {
+    const x = todo.pop()!;
+    if (x.t === K.Object) {
+      const ctx = (x as ObjectCell).ctx;
+      if (seenC.has(ctx)) continue;
+      seenC.add(ctx);
+      if ((ctx.ver ?? 0) > max) max = ctx.ver!;
+      for (const v of ctx.vals) more(v);
+    } else {
+      const sr = (x as { s: Series<unknown> }).s;
+      if (seenS.has(sr)) continue;
+      seenS.add(sr);
+      if ((sr.ver ?? 0) > max) max = sr.ver!;
+      for (const v of sr.data) if (!more(v)) break;
+    }
+  }
+  return max;
+}
+
+const lastCells = new WeakMap<HTMLElement, Map<string, { cell: Cell; ver: number }>>();
+
+/**
+ * The JSON of a field of a widget's face, or null when it is the same cell as last time with nothing inside it
+ * changed since, so it need not be written again.
+ */
+export function changedJson(node: HTMLElement, name: string, cell: Cell): string | null {
+  let cells = lastCells.get(node);
+  if (cells === undefined) lastCells.set(node, cells = new Map());
+  const was = cells.get(name);
+  const deep = isSeries(cell.t) || cell.t === K.Map || cell.t === K.Object;
+  const ver = deep ? newest(cell) : 0;
+  if (was !== undefined && was.cell === cell && (!deep || ver <= was.ver)) return null;
+  cells.set(name, { cell, ver });
+  return toJson(cell);
 }
 
 /** The last JSON of each facet given to or read from each element, so only a change crosses. */
@@ -63,8 +115,8 @@ export function writeFacets(face: ObjectCell, node: HTMLElement): void {
   const set = facetsSet.get(node)!;
   for (const name of namesOf(face, 'facets')) {
     if (name === 'value') continue;
-    const json = toJson(get(face, name));
-    if (set.get(name) === json) continue;
+    const json = changedJson(node, name, get(face, name));
+    if (json === null || set.get(name) === json) continue;
     set.set(name, json);
     try {
       (node as unknown as Record<string, unknown>)[name] = JSON.parse(json) as unknown;
