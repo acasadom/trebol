@@ -307,7 +307,17 @@ The face's value is the element's `value` property, both ways: Trebol sets it, a
 `change` event Trebol reads it back and runs `on-change`. With a name, the widget is a field of its form like
 any other: it is sent with the rest, and `required` and the rules check it. Any other event the element sends
 reaches the `on-` word of the same name with what it carries in `event/detail`: the element above sends
-`delight` for five stars.
+`delight` for five stars. When what it carries is an object, each of its keys is a word of `event` too: an element
+that sends `expand` with `{row: {...}, kind: "node"}` gives `event/row` and `event/kind`.
+
+Two events mean the same as on the faces Trebol draws. `select` chooses: the face's `selected` becomes the `row`
+of what the event carries (or all it carries, when it is not an object with a `row`), and `on-select` runs with
+`row` set to it, as on a table. `menu` opens the face's context menu where the event says, at the `x` and `y` it
+carries (from the top left of the window); choosing an item runs `on-menu` with the event's `row` as the face's
+`selected`. An element with things of different kinds in it (the points of a map, the nodes of a graph) sends
+`select` before `menu`: the events of one widget are handled one after another, in the order they were sent, and
+the menu is read when it opens, so `on-select` can give the face the menu that fits what was chosen. Such an
+element stops the browser's own `contextmenu` event from going on, so the face's menu does not open a second time.
 
 What the element needs to do is little, and it is the web's own way, not Trebol's:
 

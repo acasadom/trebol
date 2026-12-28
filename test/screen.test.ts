@@ -347,3 +347,18 @@ test('the faces code puts in a pane are linked to their view, so their checks sh
   const { passed, lines } = await ran(['test/fixtures/screens/pane.test.trb']);
   assert.ok(passed, lines.join('\n'));
 });
+
+test("signal does what a widget's element does: select chooses, menu opens the context menu, any other runs its handler", async () => {
+  const { lines } = await ran(['test/fixtures/screens/widget-talk.test.trb']);
+  const at = (l: string): string => l.replace(/\S*test\/fixtures\/screens\//g, '');
+  assert.deepEqual(lines.map(at).filter(l => !/\*\* (Where|Near):/.test(l)), [
+    'ok    widget-talk.test.trb:4:1  widget events',
+    'ok    widget-talk.test.trb:10:1  widget events',
+    'ok    widget-talk.test.trb:14:1  widget events',
+    'ok    widget-talk.test.trb:20:1  widget events',
+    'FAIL  widget-talk.test.trb:24:1  widget events',
+    '        ** User error: act: remove is not one of the actions of net-view',
+    '        ** At: widget-talk.trb:18:21',
+    '5 tests, 1 failed.',
+  ]);
+});

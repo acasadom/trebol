@@ -6,10 +6,10 @@
 // listens to the element's event xxx, with the event's detail. The theme's custom
 // properties (--tb-*) reach it, as they reach every element of the page.
 
-import { K, NONE, spell, toJson, parseJson, type Cell, type ObjectCell, type WordCell } from '../../core/index.ts';
+import { K, spell, toJson, blockOf, type ObjectCell, type WordCell } from '../../core/index.ts';
 import { get, str, flag } from './faces.ts';
 import { type Mounted, newId, fire, el } from './mount.ts';
-import { fireEvent } from './events.ts';
+import { fromJs, facetsSet, inTurn, readFacets, writeFacets, listenWidget } from './widget-talk.ts';
 import { required } from './fields.ts';
 import { setText } from './set-text.ts';
 
@@ -19,19 +19,6 @@ export const widgetSet = new WeakMap<HTMLElement, { value: string; props: string
 /** Events every face has, which the host listens to itself. */
 export const FACE_EVENTS = new Set(['on-change', 'on-focus', 'on-unfocus', 'on-over', 'on-dbl-click', 'on-key', 'on-end',
   'on-drop', 'on-reorder', 'on-menu', 'on-select']);
-
-/** A JavaScript value as Trebol's, as JSON carries it; none for what JSON cannot write. */
-export function fromJs(x: unknown): Cell {
-  let json: string | undefined;
-  try {
-    json = JSON.stringify(x);
-  } catch {
-    json = undefined;
-  }
-  if (json === undefined) return NONE;
-  const v = parseJson(json);
-  return typeof v === 'string' ? NONE : v;
-}
 
 export function buildWidget(face: ObjectCell, m: Mounted): HTMLElement {
   const id = `tb-${newId()}`;
@@ -59,20 +46,30 @@ export function buildWidget(face: ObjectCell, m: Mounted): HTMLElement {
   error.setAttribute('aria-live', 'polite');
   node.setAttribute('aria-describedby', error.id);
   widgetSet.set(node, { value: '', props: '' });
+  facetsSet.set(node, new Map());
   node.addEventListener('change', ev => {
     if (ev.target !== node) return;
     const v = fromJs((node as unknown as { value?: unknown }).value);
-    widgetSet.get(node)!.value = toJson(v);
-    void fire('ui-input', face, v);
+    const json = toJson(v);
+    const set = widgetSet.get(node)!;
+    void inTurn(node, async () => {
+      // the facets first, so on-change finds them as the element has them
+      const facets = readFacets(face, node);
+      if (facets.length > 0) await fire('ui-facets', face, blockOf(K.Block, facets));
+      if (json === set.value) return;
+      set.value = json;
+      await fire('ui-input', face, v);
+    });
   });
   const events = get(face, 'events');
+  const names: string[] = [];
   if (events.t === K.Block) {
     for (const w of events.s.data) {
       const name = w.t === K.Word ? spell((w as WordCell).sym).toLowerCase() : '';
-      if (!name.startsWith('on-') || FACE_EVENTS.has(name)) continue;
-      node.addEventListener(name.slice(3), ev => fireEvent(face, name, [['detail', fromJs((ev as CustomEvent).detail)]]));
+      if (name.startsWith('on-') && !FACE_EVENTS.has(name)) names.push(name.slice(3));
     }
   }
+  listenWidget(face, node, names);
   control.append(node, error);
   wrap.append(label, control);
   m.label = label;
@@ -133,6 +130,7 @@ export function syncWidget(m: Mounted, err: string | null): void {
     }
     set.props = propsJson;
   }
+  writeFacets(f, node);
   const valueJson = toJson(get(f, 'value'));
   if (valueJson !== set.value) {
     node.value = JSON.parse(valueJson) as unknown;

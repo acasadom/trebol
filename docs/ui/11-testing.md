@@ -127,6 +127,7 @@ its code goes on using.
 | `say no` | answers no to the next question of `confirm`; with nothing said, the answer is yes |
 | `click "Undo"` | clicks the *Undo* of the newest notice that has one, as `toast/undo` shows it |
 | `dismiss "Ana Ruiz removed"` | lets the notice that shows that text go, as if its time had passed: the block of `toast/then` runs |
+| `signal "Map" 'select #(row: #(id: 3))` | does what the element of a widget does when it sends that event with that detail: `select` chooses, `menu` opens its context menu for `pick-menu`, and any other runs its `on-` handler |
 | `see "Booked in."` | checks that the text is on the screen: in a face, a field, a row, a message, a notice or a question asked |
 | `see/not "Booked in."` | checks that it is not |
 | `see-mark "Records" #list` | checks the mark of the tile that shows that text; `none`, that it has none |

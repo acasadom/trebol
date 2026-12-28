@@ -1,0 +1,23 @@
+Trebol [title: "A widget whose element shares facets, events and methods"]
+
+import %net-view.js
+stylize [
+    net: widget [
+        tag: "net-view"
+        spots: none  marks: none
+        facets: [selected spots marks]
+        actions: [fit broken]
+    ]
+]
+changes: 0
+view [
+    g: net graph "Net" on-change [changes: changes + 1]
+        on-select [said/text: rejoin ["chose " row/id " " event/kind]  g/menu: either event/kind = "edge" [["Cut" cut]] [["Hide" hide]]]
+        on-expand [said/text: rejoin ["expand " event/row/id]]
+        on-menu [said/text: rejoin [event/picked " on " g/selected/id]]
+    said: text "nothing yet"
+    button "Mark" [g/marks: [1 2]]
+    button "Fit" [r: act/with g 'fit ["all"]  said/text: rejoin ["fit " r/fits " " r/by]]
+    button "Broken" [said/text: either error? e: try [act g 'broken] [e/message] ["no error"]]
+    button "Spots" [said/text: rejoin ["spots " mold g/spots " changes " changes]]
+]
