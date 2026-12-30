@@ -330,15 +330,54 @@ stylize [
 view [geo-map place "Where" zoom 12]
 ```
 
-The `props` of a widget are set on its element as properties, and they may come from data the app does not
-trust. The ones that take HTML or change what the element is (`innerHTML`, `outerHTML`, `srcdoc`,
+A widget has more than a value to share when the element keeps state the program needs: what is chosen, where
+things are, what is marked. `facets:` names those fields of the style. Each is set on the element as the property
+of the same name, as `value` is, whenever the program changes it; and when the element sends `change`, Trebol reads
+them back with the value, so the program finds in the face what the person did. A facet read back runs no
+handler: only a new value runs `on-change`. A facet the element fails to read keeps what it had, told on the
+console.
+
+`actions:` names what the program may ask the element to do: its methods of those names. `act` calls one and gives
+what it answers, as JSON carries it; when the method answers a promise, `act` waits for it without stopping the
+page. `act/with` passes values, a block of them. Only the methods the style names can be called:
+
+```text
+stylize [
+    geo-map: widget [
+        tag: "geo-map"
+        center: none  zoom: 3
+        facets: [center zoom selected]
+        actions: [fit picture]
+    ]
+]
+view [
+    m: geo-map place "Where"
+    button "Show all" [act m 'fit]
+    button "Save" [save %map.json reduce [m/center m/zoom]]
+]
+```
+
+`act` gives `none` when the face's element is not on the page, or not yet defined, and in screen tests, where the
+element's JavaScript is left out. A hidden widget's element is still on the page and keeps what it holds, so `act`
+reaches it. A method that answers nothing gives `none`.
+
+Everything else that goes wrong is an error that names the method: one the style does not name (also in screen
+tests, so a test finds a misspelt name), one the element does not have, and one every element has, such as
+`insertAdjacentHTML`, `remove` or `focus`, even when the style names it, as `act` reaches only what the element's
+own class defines, by the spelling `actions:` gives it. So is a method that throws or a promise that rejects, a
+script error with the element's message, and an answer JSON cannot write, such as a `BigInt` or an object that
+holds itself, rather than a `none` that would hide it.
+
+The `props` and facets of a widget are set on its element as properties, and they may come from data the app
+does not trust. The ones that take HTML or change what the element is (`innerHTML`, `outerHTML`, `srcdoc`,
 `insertAdjacentHTML`, `__proto__`, `constructor`) are left out; an element that needs HTML makes its own property
 and cleans what it receives. So is any prop whose text is an address that runs script (`javascript:`, `vbscript:`,
 or a `data:` address of any kind but a picture, sound, video, font, plain text, CSV, JSON, PDF or raw bytes),
 whatever the prop is called and also when it is given as a list, so a widget made from an `<a>` or an `<iframe>`
 cannot be given one; other addresses are set. A widget cannot be a `<script>`, `<style>`, `<base>`, `<meta>`,
 `<link>`, `<object>`, `<embed>` or `<template>`: a `<div>` is made in its place. Each prop or tag left out is
-told on the console, by name. A property the element will not take, such as a read-only one, is passed over and
+told on the console, by name, and a facet left out keeps on being read back when the element sends `change`. A
+property the element will not take, such as a read-only one, is passed over and
 the others are still set.
 
 ## The view is a style too

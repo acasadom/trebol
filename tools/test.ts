@@ -56,6 +56,8 @@ native('apply-theme', '["Changes the look of the whole screen." spec [object!]]'
 // no rounds here: the tests run the reactions themselves
 native('ui-watch', '["Marks an object, series or map a reaction reads, so that a change to it, or in place in it, runs the reactions at the end of the round." value [object! series! map!]]', (_t, f) => value(f.args[0]!));
 native('repaint', '["Redraws the faces that changed." ]', () => value(blockOf(K.Block, [])));
+// no browser, so no element: act has nothing to ask
+native('ui-act', '["Calls a method of the element of a widget and gives what it answers." face [object!] name [word!] args [block!]]', () => value(NONE));
 native('print-faces', '["Opens the print dialog for the page, or for one face only." face [object! none!]]', () => value(NONE));
 // a test has no cursor: the text goes at the end
 native('insert-at-caret', '["The value of a field, area or rich text with text put where its cursor was; the cursor goes after it." face [object!] text [string!]]', (_t, f) => {

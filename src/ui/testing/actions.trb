@@ -461,3 +461,15 @@ see: function [
     ]
     true
 ]
+
+signal: function [
+    "Does what the element of a widget does when it sends an event: select chooses, menu opens its context menu for pick-menu, any other runs its on- handler."
+    what [string! word!] "What the widget shows, or its name"
+    event [word!] "The event's name, without on-"
+    detail "What the event carries, as the element would send it"
+] [
+    f: first test-face 'signal [widget] what
+    ; it crosses as JSON does in a browser
+    ui-widget-event f event either none? :detail [none] [load-json to-json :detail]
+    test-acted
+]

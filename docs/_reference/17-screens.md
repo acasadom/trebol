@@ -105,6 +105,13 @@ view [
 ]
 ```
 
+## act
+
+Asks the element of a widget to do something: calls its method of that name and gives what it answers, as JSON
+carries it, waiting for a promise without stopping the page. Only a method the face's style names in `actions:`
+can be called; `act/with` passes a block of values. It gives `none` when the element is not on the page or not yet
+defined, and under `trebol test`. See [a widget's facets and actions](../ui/13-styles-of-your-own.md).
+
 ## field-error
 
 ## validate-face

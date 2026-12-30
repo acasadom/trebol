@@ -1,0 +1,28 @@
+Trebol [title: "A widget whose element sends events, in screen tests"]
+
+import %widget-spec.js
+
+stylize [
+    graph: widget [
+        tag: "spec-graph"
+        zoom: 3
+        facets: [zoom]
+        actions: [fit]
+    ]
+]
+
+view [
+    global said: text "Nothing yet"
+    global g: graph "Graph"
+        menu ["Open" open]
+        on-select [
+            said/text: rejoin ["Chose " mold row]
+            face/menu: either all [map? row  row/kind = "edge"] [["Cut" cut]] [["Open" open]]
+        ]
+        on-expand [said/text: rejoin ["Expanded " event/kind " " event/row/id]]
+        on-menu [said/text: rejoin ["Picked " event/picked " on " face/selected/id]]
+        on-ping [said/text: rejoin ["Ping " mold event/detail]]
+    widget <spec-graph> plain "Plain"
+    text "Not a widget"
+    button "Rate" [said/text: "Rated"]
+]

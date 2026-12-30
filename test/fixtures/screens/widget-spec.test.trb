@@ -1,0 +1,53 @@
+Trebol [title: "Screen tests of a widget's events and act"]
+
+"signal"
+[
+    signal "Graph" 'select #(row: #(id: 3))
+    see "Chose #(id: 3)"
+    g/selected/id = 3
+]
+[
+    signal "Graph" 'select 7
+    see "Chose 7"
+    g/selected = 7
+]
+[
+    signal "Graph" 'select #(id: 4)
+    g/selected/id = 4
+]
+[
+    signal "Graph" 'expand #(row: #(id: 2) kind: "node")
+    see "Expanded node 2"
+]
+[
+    signal "Graph" 'ping none
+    see "Ping none"
+]
+[
+    signal "Graph" 'ping "hi"
+    see {Ping "hi"}
+]
+[
+    signal "Graph" 'menu #(row: #(id: 5) x: 10 y: 20)
+    pick-menu "Graph" "Open"
+    see "Picked open on 5"
+]
+[
+    signal "Graph" 'menu #(row: #(id: 6))
+    pick-menu "Graph" "Open"
+    see "Picked open on 6"
+]
+[
+    signal "Graph" 'select #(row: #(id: 8 kind: "edge"))
+    signal "Graph" 'menu #(row: #(id: 8 kind: "edge") x: 1 y: 1)
+    pick-menu "Graph" "Cut"
+    see "Picked cut on 8"
+]
+"act"
+[none? act g 'fit]
+[none? act/with g 'fit [1 2]]
+"what fails"
+[signal "Not a widget" 'select #(row: #(id: 1))]
+[signal "Nothing here" 'select #(row: #(id: 1))]
+[act g 'zap]
+[signal "Rate" 'select #(row: #(id: 1))]

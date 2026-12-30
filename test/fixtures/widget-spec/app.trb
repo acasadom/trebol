@@ -1,0 +1,73 @@
+Trebol [title: "Widget spec"]
+
+import %spec-el.js
+
+stylize [
+    graph: widget [
+        tag: "spec-graph"
+        zoom: 3
+        marks: none
+        facets: [zoom marks]
+        actions: [fit echo boom nope later bad missing]
+    ]
+    late-graph: widget [
+        tag: "late-el"
+        actions: [fit]
+    ]
+]
+
+log: copy []
+note: func [x] [append/only log x  said/text: rejoin ["LOG " mold log]]
+ticks: copy []
+changes: 0
+show: func [x] [out/text: rejoin ["OUT " mold x]]
+tried: func [code [block!] /local r] [
+    either error? r: try code [out/text: rejoin ["ERR " form r]] [show r]
+]
+
+big: make map! reduce [
+    'nodes collect [repeat i 1000 [keep make map! reduce ['id i]]]
+    'edges collect [repeat i 5000 [keep make map! reduce ['from i 'to i + 1]]]
+]
+
+view [
+    global said: text "LOG []"
+    global out: text "OUT none"
+    global other: text "OTHER none"
+    zoomed: text "ZOOM none"
+    g: graph "Graph" [title: "main"]
+        menu ["Open" open]
+        on-change [changes: changes + 1  note reduce ['change value]]
+        on-select [
+            note reduce ['select row]
+            face/menu: either all [map? row  row/kind = "edge"] [["Cut" cut]] [["Open" open]]
+        ]
+        on-menu [note reduce ['menu event/picked face/selected]]
+        on-expand [note reduce ['expand event/kind event/row]]
+        on-ping [note reduce ['ping event/detail]]
+        on-clash [note reduce ['clash event/type event/detail/type event/detail]]
+        on-odd [note reduce ['odd event/ok select event/detail "two words" event/detail]]
+        on-tick [append ticks event/detail  other/text: rejoin ["TICKS " mold ticks]]
+    widget <spec-graph> plain "Plain" [title: "plain"] on-ping [note reduce ['plain-ping event/detail]]
+    late: late-graph "Late"
+    hid: graph "Hidden graph" hidden [title: "hidden"]
+    button "Zoom 7" [g/zoom: 7]
+    button "Zoom 7 again" [g/zoom: 7]
+    button "Touch other" [other/text: "OTHER touched"]
+    button "Show zoom" [zoomed/text: rejoin ["ZOOM " mold g/zoom " CHANGES " changes]]
+    button "Set value" [g/value: make map! reduce ['nodes reduce [make map! [id: 1]] 'meta make map! [title: "none yet"]]]
+    button "Add node" [append g/value/nodes make map! [id: 99]]
+    button "Put title" [g/value/meta/title: "T"]
+    button "Big" [g/value: big]
+    button "Reset" [out/text: "OUT reset"]
+    button "Act fit" [tried [act g 'fit]]
+    button "Act echo" [tried [act/with g 'echo [1 "a" [2 3]]]]
+    button "Act unlisted" [tried [act g 'zap]]
+    button "Act missing" [tried [act g 'missing]]
+    button "Act boom" [tried [act g 'boom]]
+    button "Act nope" [tried [act g 'nope]]
+    button "Act later" [tried [act g 'later]]
+    button "Act bad" [tried [act g 'bad]]
+    button "Act late" [tried [act late 'fit]]
+    button "Act hidden" [tried [act hid 'fit]]
+]

@@ -47,6 +47,8 @@ face: make object! [
     trend: none         ; a stat: the numbers that came before its own, drawn as a small line
     tag: none           ; a widget: the name of the element it is, as the page's JavaScript defines it
     props: none         ; a widget: the element's properties, an object
+    facets: none        ; a widget: the fields kept in step with the element's properties of the same names, both ways
+    actions: none       ; a widget: the element's methods the program may call with act
     poster: none        ; a video: the image shown before it plays
     captions: none      ; a video: its captions, a .vtt file, or a block of one per language [en %a.vtt es %b.vtt]
     looping: false      ; a video or a sound starts again when it ends (loop in the dialect)

@@ -127,6 +127,7 @@ its code goes on using.
 | `say no` | answers no to the next question of `confirm`; with nothing said, the answer is yes |
 | `click "Undo"` | clicks the *Undo* of the newest notice that has one, as `toast/undo` shows it |
 | `dismiss "Ana Ruiz removed"` | lets the notice that shows that text go, as if its time had passed: the block of `toast/then` runs |
+| `signal "Map" 'select #(row: #(id: 3))` | does what the element of a widget does when it sends that event with that detail: `select` chooses, `menu` opens its context menu for `pick-menu`, and any other runs its `on-` handler |
 | `see "Booked in."` | checks that the text is on the screen: in a face, a field, a row, a message, a notice or a question asked |
 | `see/not "Booked in."` | checks that it is not |
 | `see-mark "Records" #list` | checks the mark of the tile that shows that text; `none`, that it has none |
@@ -242,8 +243,9 @@ FAIL  app.test.trb:25:1  booking a repair
 ```
 
 Here the test forgot to choose a bike: the form keeps its submit disabled until every field is valid, and a
-person could not have clicked it either. An error in the app is told the same way, with the line of
-`app.trb` where it happened.
+person could not have clicked it either. A step on a face that cannot take it says what the face is instead,
+as `type: "Welcome" is a title, which type cannot be used on`. An error in the app is told the same way, with the
+line of `app.trb` where it happened.
 
 ## Where to go from here
 

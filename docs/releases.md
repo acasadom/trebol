@@ -20,11 +20,19 @@ that extends the draw dialect without a change to Trebol. An app that never pain
   `import https://cdn.jsdelivr.net/npm/trebol-paint@<version>/dist/paint.js`. Such a page has no `node_modules/`
   folder for `import 'trebol-paint` to find.
 
+- **A widget's `change` runs `on-change` only when its value changed.** An element that sends `change` with the
+  same value as before, for instance to say a facet changed, no longer runs it.
+
 ### New
 
 - **Add-ons**: a JavaScript module that exports `install` gets it called once, by its first `import`, with `host`,
   a versioned object (`host.version` is 1) through which it registers draw commands, pen kinds and hooks. See the
   add-on guide.
+- **Widgets share more than a value.** An element's event that carries an object gives each of its keys as a word
+  of `event`; `select` and `menu` sent by the element choose and open the context menu as on Trebol's own faces,
+  and one widget's events are handled in the order they were sent. A style made from `widget` names `facets:`,
+  fields kept in step with the element's properties both ways, and `actions:`, methods of the element the program
+  calls with `act`. Screen tests send an element's events with `signal`.
 - **A package's module may be JavaScript**: its `package.json` names it as `"trebol"`, and `trebol build` copies
   the `.js` files of that module's folder next to the built page.
 
