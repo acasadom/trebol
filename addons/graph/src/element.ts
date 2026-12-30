@@ -7,6 +7,7 @@ import { makeSim, tick, running, seed, type Sim } from './layout.ts';
 import { fitView, toScreen, type View, type Pt } from './geometry.ts';
 import { draw, type Scene } from './draw.ts';
 import { listen } from './input.ts';
+import { newPace, touch, restartPace, frameBudget, frameEnd } from './pace.ts';
 
 const CSS = `
 :host { display: block; position: relative; width: 100%; min-width: 320px; height: 360px; min-height: 160px; box-sizing: border-box;
@@ -67,6 +68,8 @@ export function defineGraph(): void {
     /** Where the running layout started: its alpha and the places the nodes had before new ones were seeded. */
     origin: { alpha: number; at: Map<string, [number, number]> } | null = null;
     frame = 0;
+    /** How much of each frame the layout may take (pace.ts). */
+    pace = newPace();
     pending = { data: false, positions: false, flush: false };
     box: [Pt, Pt] | null = null;
     w = 0;
@@ -92,6 +95,8 @@ export function defineGraph(): void {
       this.sized = new ResizeObserver(() => this.resize());
       this.motion = matchMedia('(prefers-reduced-motion: reduce)');
       listen(this);
+      const touched = (): void => touch(this.pace, performance.now());
+      for (const name of ['pointerdown', 'pointermove', 'wheel', 'keydown']) this.addEventListener(name, touched, { passive: true });
     }
 
     connectedCallback(): void {
@@ -110,6 +115,7 @@ export function defineGraph(): void {
       this.sized.disconnect();
       if (this.frame !== 0) cancelAnimationFrame(this.frame);
       this.frame = 0;
+      restartPace(this.pace);
     }
 
     // ---------- what Trebol sets and reads ----------
@@ -221,6 +227,7 @@ export function defineGraph(): void {
     start(alpha: number): void {
       for (const n of this.graphNodes) n.fixed = n.pinned || n.held;
       this.sim = makeSim(this.graphNodes, this.links(), alpha);
+      restartPace(this.pace);
       if (this.motion.matches) this.settleQuietly(this.sim);
       else this.paint();
     }
@@ -318,8 +325,9 @@ export function defineGraph(): void {
       if (sim !== null && !this.motion.matches) {
         const t0 = performance.now();
         for (const n of this.graphNodes) n.fixed = n.pinned || n.held;
+        const most = frameBudget(this.pace, t0);
         let k = 0;
-        while (running(sim) && k < 10 && (k === 0 || performance.now() - t0 < 12)) { tick(sim); k++; }
+        while (running(sim) && k < most.ticks && (k === 0 || performance.now() - t0 < most.ms)) { tick(sim); k++; }
         if (this.autoFit) this.fitAll();
         if (!running(sim)) {
           this.sim = null;
@@ -327,7 +335,7 @@ export function defineGraph(): void {
         }
       }
       if (this.sim === null || !this.motion.matches) this.render();
-      if (this.sim !== null && !this.motion.matches) this.paint();
+      if (this.sim !== null && !this.motion.matches) { frameEnd(this.pace, performance.now()); this.paint(); }
     }
 
     nodeShown = (i: number): boolean => !this.hiddenMarks.nodes.has(this.graphNodes[i]!.key);
