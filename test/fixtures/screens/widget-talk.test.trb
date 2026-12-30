@@ -24,3 +24,8 @@ Trebol [title: "Screen tests of widget events"]
 [
     click "Wrong"
 ]
+[
+    signal "Net" 'select #(row: [#(id: 5) #(id: 6)] kind: "many")
+    see "chose 2rows many"
+    2 = length? n: get in face-of "Net" 'selected
+]

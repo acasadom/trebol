@@ -16,7 +16,8 @@ run-handler: function [f body [block!] /with ev [object!] /on node "row is this 
         ; gathered only when the block names it: a page of many fields has many reactions
         values: (either mentions? body 'values [form-values any [scope f]] [none])
     ]
-    if any [find data-styles f/style  f/style = 'widget] [append words compose [row: (either on [node] [f/selected])]]
+    ; a block of rows chosen at once stays one block
+    if any [find data-styles f/style  f/style = 'widget] [append words compose/only [row: (quoted either on [node] [f/selected])]]
     append words compose [event: (either with [ev] [none])]
     ctx: make object! words
     do bind copy/deep body ctx
