@@ -149,7 +149,9 @@ problems of the view, each with its place.
 Dragging the background moves the whole graph; the wheel, a pinch, or `+` and `-` zoom in and out. `0` fits the
 graph to its face. The layout places the nodes so that joined ones stay near and the rest keep apart, and stops as
 soon as they are still: a graph nobody touches costs nothing. It is the same layout for the same nodes and edges,
-every time, so screenshots and screen tests repeat. With motion off, the nodes are shown where they settle, with no
+every time, so screenshots and screen tests repeat, even when `nodes` and `edges` are set one after the other while
+the nodes are still moving: other nodes or edges start the layout again from where it began, and new rows of the
+same nodes and edges let it go on. With motion off, the nodes are shown where they settle, with no
 movement on the way.
 
 Dragging a node moves it, and leaves it pinned there: the layout no longer moves it. `act/with shop 'unpin [5 6]`

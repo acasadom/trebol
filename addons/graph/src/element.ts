@@ -64,6 +64,8 @@ export function defineGraph(): void {
     view: View = { k: 1, tx: 0, ty: 0 };
     autoFit = true;
     sim: Sim | null = null;
+    /** Where the running layout started: its alpha and the places the nodes had before new ones were seeded. */
+    origin: { alpha: number; at: Map<string, [number, number]> } | null = null;
     frame = 0;
     pending = { data: false, positions: false, flush: false };
     box: [Pt, Pt] | null = null;
@@ -146,11 +148,13 @@ export function defineGraph(): void {
 
     flush(): void {
       this.pending.flush = false;
-      let fresh = false, again = false;
+      let fresh = false, again = false, resume = false;
+      let old = new Map<string, GNode>();
       if (this.pending.data) {
         this.pending.data = false;
-        const old = new Map<string, GNode>(this.graphNodes.map(n => [n.key, n]));
+        old = new Map<string, GNode>(this.graphNodes.map(n => [n.key, n]));
         const placedBefore = this.graphNodes.some(n => n.placed);
+        const shape = this.shape();
         const warn = (s: string): void => console.warn(s);
         this.graphNodes = readNodes(this.rawNodes, old, warn);
         this.graphEdges = readEdges(this.rawEdges, this.graphNodes, this.known, warn);
@@ -160,16 +164,25 @@ export function defineGraph(): void {
         applyRules(this.rulesValue, this.graphNodes, this.graphEdges);
         this.chosen = this.chosen.filter(c => (c.kind === 'node' ? this.nodeAt : this.edgeAt).has(c.key));
         if (this.focusKey !== null && !this.nodeAt.has(this.focusKey)) this.focusKey = null;
-        if (this.graphNodes.some(n => !n.placed)) {
+        if (this.sim !== null && this.shape() !== shape) {
+          // other nodes or edges while the layout runs (Trebol may set nodes and edges in two turns): it starts
+          // again from where it started, so the places do not hang on when the rows came
+          this.restart();
+        } else if (this.graphNodes.some(n => !n.placed)) {
           // new nodes: the others may move again to make room, unless pinned
           for (const n of this.graphNodes) n.held = false;
-          seed(this.graphNodes, this.links(), hash);
           fresh = !placedBefore;
+          this.origin = this.from(fresh ? 1 : 0.5);
+          seed(this.graphNodes, this.links(), hash);
           again = true;
+        } else if (this.sim !== null) {
+          // the layout was running over the nodes read before: it goes on over these, from where it was
+          resume = true;
         }
         if (this.graphNodes.length === 0) {
           this.sim = null;
           this.autoFit = true;
+          resume = false;
         }
       }
       if (this.pending.positions) {
@@ -189,6 +202,7 @@ export function defineGraph(): void {
       }
       // a running layout takes given places as they are, and those nodes stay
       if (again) this.start(fresh ? 1 : 0.5);
+      else if (resume) this.resume(old);
       this.paint();
     }
 
@@ -200,6 +214,50 @@ export function defineGraph(): void {
     start(alpha: number): void {
       for (const n of this.graphNodes) n.fixed = n.pinned || n.held;
       this.sim = makeSim(this.graphNodes, this.links(), alpha);
+      if (this.motion.matches) this.settleQuietly(this.sim);
+      else this.paint();
+    }
+
+    /** The nodes and edges as the layout sees them: which nodes, in what order, and what joins them. */
+    shape(): string {
+      return this.graphNodes.map(n => n.key).join('\u0000') + '\u0001' + this.graphEdges.map(e => `${e.s} ${e.t}`).join(',');
+    }
+
+    /** A layout about to start at `alpha` from the places the nodes have now. */
+    from(alpha: number): { alpha: number; at: Map<string, [number, number]> } {
+      return { alpha, at: new Map(this.graphNodes.filter(n => n.placed).map(n => [n.key, [n.x, n.y]])) };
+    }
+
+    /**
+     * Starts the running layout again over the nodes and edges read now, from the places it started from: nodes
+     * it seeded are seeded again, with the edges there are now. Nodes held where they were given or dragged stay.
+     */
+    restart(): void {
+      const o = this.origin!;
+      for (const n of this.graphNodes) {
+        if (n.pinned || n.held) continue;
+        const p = o.at.get(n.key);
+        if (p !== undefined) { n.x = p[0]; n.y = p[1]; n.placed = true; } else n.placed = false;
+        n.vx = 0; n.vy = 0;
+      }
+      seed(this.graphNodes, this.links(), hash);
+      this.start(o.alpha);
+    }
+
+    /**
+     * Goes on with the running layout over the nodes as they are now (read again: new rows, some taken away, new
+     * edges), with the speed each node had, so rows set again with the same nodes and edges settle where they would
+     * have.
+     */
+    resume(old: Map<string, GNode>): void {
+      const was = this.sim!;
+      for (const n of this.graphNodes) {
+        const o = old.get(n.key);
+        if (o !== undefined) { n.vx = o.vx; n.vy = o.vy; }
+        n.fixed = n.pinned || n.held;
+      }
+      this.sim = makeSim(this.graphNodes, this.links(), was.alpha);
+      this.sim.ticks = was.ticks;
       if (this.motion.matches) this.settleQuietly(this.sim);
       else this.paint();
     }
@@ -376,7 +434,10 @@ export function defineGraph(): void {
         n.pinned = false; n.held = false;
         any = true;
       }
-      if (any) this.start(0.3);
+      if (any) {
+        this.origin = this.from(0.3);
+        this.start(0.3);
+      }
     }
 
     picture(): string {

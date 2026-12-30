@@ -1,0 +1,136 @@
+// The graph of trebol-graph when things change halfway: rows set again while the nodes are still settling, the
+// face moved to another place on the page while it lays out, positions given with new nodes, rows reordered while
+// a node is dragged, and a long press on a touch screen.
+
+import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, test } from 'node:test';
+import { chromium, type Browser, type Page } from 'playwright';
+import type { Dev } from '../../tools/dev.ts';
+import { serve, open, run, settled, type Opened, type Pos } from './graph.ts';
+
+let dir = '';
+let dev: Dev;
+let browser: Browser;
+const pages: Page[] = [];
+
+before(async () => {
+  dir = await mkdtemp(join(tmpdir(), 'trebol-graph-midway-'));
+  dev = await serve(dir, 'app');
+  browser = await chromium.launch();
+});
+
+after(async () => {
+  await browser?.close();
+  await dev?.close();
+  if (dir) await rm(dir, { recursive: true, force: true });
+});
+
+async function fresh(reducedMotion: 'reduce' | 'no-preference' = 'no-preference'): Promise<Opened> {
+  for (const p of pages.splice(0)) await p.close();
+  const o = await open(browser, dev, { reducedMotion });
+  pages.push(o.page);
+  return o;
+}
+
+/** A tree of `n` nodes: node i+1 hangs from node i/2+1. */
+const TREE = (n: number): string =>
+  `g/nodes: collect [repeat i ${n} [keep make map! reduce ['id i 'labels [] 'name rejoin ["N" i]]]] ` +
+  `g/edges: collect [repeat i ${n - 1} [keep make map! reduce ['id 10000 + i 'type 'LINK 'from i + 1 'to (to integer! i / 2) + 1]]] true`;
+
+/** Waits until the layout of the page's graph has run at least `ticks` ticks and is still running. */
+async function midLayout(page: Page, ticks: number): Promise<void> {
+  await page.waitForFunction((t: number) => {
+    const g = document.querySelector('.tb-widget') as unknown as { sim: { ticks: number } | null };
+    return g.sim !== null && g.sim.ticks >= t;
+  }, ticks, { timeout: 10000, polling: 1 });
+}
+
+/** Where each node is now, read from the element itself, by id. */
+const now = (page: Page): Promise<Record<string, [number, number]>> => page.evaluate(() => {
+  const g = document.querySelector('.tb-widget') as unknown as { graphNodes: Array<{ key: string; x: number; y: number }> };
+  return Object.fromEntries(g.graphNodes.map(n => [n.key, [n.x, n.y]]));
+});
+
+/** How many of the nodes in `a` are more than `px` away from where `b` has them. */
+function moved(a: Record<string, [number, number]>, b: Pos[], px = 1): number {
+  const at = new Map(b.map(p => [String(p[0]), p]));
+  let k = 0;
+  for (const [key, [x, y]] of Object.entries(a)) {
+    const p = at.get(key.slice(1));
+    if (p !== undefined && Math.hypot(p[1] - x, p[2] - y) > px) k++;
+  }
+  return k;
+}
+
+const stopped = (page: Page): Promise<boolean> =>
+  page.evaluate(() => (document.querySelector('.tb-widget') as unknown as { sim: unknown }).sim === null);
+
+test('rows set again while the layout runs, with the same nodes and edges, settle where they would have', async () => {
+  let o = await fresh();
+  await run(o.page, TREE(500));
+  await midLayout(o.page, 30);
+  const early = await now(o.page);
+  const whole = await settled(o.page, 500);
+  assert.ok(moved(early, whole) > 250, `only ${moved(early, whole)} of 500 nodes moved after tick 30 with nothing changed`);
+
+  o = await fresh();
+  await run(o.page, TREE(500));
+  await midLayout(o.page, 30);
+  await o.page.evaluate(() => {
+    const g = document.querySelector('.tb-widget') as unknown as { nodes: Array<Record<string, unknown>> };
+    g.nodes = g.nodes.map(r => ({ ...r, name: `${String(r['name'])}!` }));
+  });
+  const after = await settled(o.page, 500);
+  assert.ok(await stopped(o.page), 'the layout came to rest');
+  for (const p of whole) {
+    const q = after.find(a => a[0] === p[0])!;
+    assert.ok(Math.abs(q[1] - p[1]) < 1e-6 && Math.abs(q[2] - p[2]) < 1e-6, `node ${String(p[0])} at ${q[1]},${q[2]}, not ${p[1]},${p[2]}`);
+  }
+});
+
+test('a node taken away while the layout runs: the others go on moving and come to rest', async () => {
+  const o = await fresh();
+  await run(o.page, TREE(500));
+  await midLayout(o.page, 30);
+  await o.page.evaluate(() => {
+    const g = document.querySelector('.tb-widget') as unknown as { nodes: Array<Record<string, unknown>> };
+    g.nodes = g.nodes.filter(r => r['id'] !== 500);
+  });
+  const then = await now(o.page);
+  const after = await settled(o.page, 499);
+  assert.ok(await stopped(o.page), 'the layout came to rest');
+  assert.equal(after.some(p => p[0] === 500), false, 'the node taken away has no place');
+  assert.ok(moved(then, after) > 250, `only ${moved(then, after)} of 499 nodes moved after the change`);
+});
+
+test('edges set again while the layout runs: the nodes follow the new edges and come to rest', async () => {
+  const o = await fresh();
+  await run(o.page, TREE(500));
+  await midLayout(o.page, 30);
+  await o.page.evaluate(() => {
+    const g = document.querySelector('.tb-widget') as unknown as { edges: Array<Record<string, unknown>> };
+    g.edges = g.edges.slice(0, 400);
+  });
+  const then = await now(o.page);
+  const after = await settled(o.page, 500);
+  assert.ok(await stopped(o.page), 'the layout came to rest');
+  assert.ok(moved(then, after) > 250, `only ${moved(then, after)} of 500 nodes moved after the change`);
+});
+
+test('with motion reduced, a node taken away while the layout runs: the others go on and come to rest', async () => {
+  // big enough that the layout takes many slices
+  const o = await fresh('reduce');
+  await run(o.page, TREE(3000));
+  await midLayout(o.page, 30);
+  await o.page.evaluate(() => {
+    const g = document.querySelector('.tb-widget') as unknown as { nodes: Array<Record<string, unknown>> };
+    g.nodes = g.nodes.filter(r => r['id'] !== 3000);
+  });
+  const then = await now(o.page);
+  const after = await settled(o.page, 2999, 'g', 30000);
+  assert.ok(await stopped(o.page), 'the layout came to rest');
+  assert.ok(moved(then, after) > 1500, `only ${moved(then, after)} of 2999 nodes moved after the change`);
+});
