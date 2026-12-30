@@ -316,7 +316,8 @@ of what the event carries (or all it carries, when it is not an object with a `r
 carries (from the top left of the window); choosing an item runs `on-menu` with the event's `row` as the face's
 `selected`. An element with things of different kinds in it (the points of a map, the nodes of a graph) sends
 `select` before `menu`: the events of one widget are handled one after another, in the order they were sent, and
-the menu is read when it opens, so `on-select` can give the face the menu that fits what was chosen. Such an
+the menu is read when it opens, so `on-select` can give the face the menu that fits what was chosen. A handler
+that waits, for a dialog or a request, makes the widget's later events wait for it too. Such an
 element stops the browser's own `contextmenu` event from going on, so the face's menu does not open a second time.
 
 What the element needs to do is little, and it is the web's own way, not Trebol's:

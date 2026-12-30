@@ -117,6 +117,21 @@ test('act calls the method by the spelling actions: gives it', async () => {
   await outIs(/^OUT "fitted"$/);
 });
 
+test('a facet that fails to read does not stop the events after it, nor leave a promise unhandled', async () => {
+  const before = errors.length;
+  await onProbe('probe().failNextRead()');
+  await onProbe('probe().dispatchEvent(new CustomEvent("ping", {detail: "after"}))');
+  await logHas('[ping "after"]');
+  await page.waitForTimeout(100);
+  assert.deepEqual(errors.slice(before), []);
+});
+
+test("a long handler makes the widget's later events wait for it", async () => {
+  await onProbe('probe().dispatchEvent(new CustomEvent("slow")); probe().dispatchEvent(new CustomEvent("ping", {detail: "late"}))');
+  const log = await logHas('[ping "late"]');
+  assert.ok(log.indexOf('slow') < log.indexOf('[ping "late"]'), log);
+});
+
 test('no errors on the page but the ones the tests asked for', () => {
   assert.deepEqual(errors.filter(e => !/^Trebol: the widget/.test(e)), []);
 });

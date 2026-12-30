@@ -7,7 +7,7 @@
 
 import { K, NONE, isSeries, spell, toJson, parseJson, native, value, throwError, wordOf, type Cell, type Ctx, type Series, type ObjectCell, type WordCell, type BlockCell } from '../../core/index.ts';
 import { get, str } from './faces.ts';
-import { byCtx, fire } from './mount.ts';
+import { byCtx, fire, showError } from './mount.ts';
 import { trebolEntries, openMenu } from './menus.ts';
 
 /** A JavaScript value as Trebol's, as JSON carries it; none for what JSON cannot write. */
@@ -127,9 +127,14 @@ export const facetsSet = new WeakMap<HTMLElement, Map<string, string>>();
 
 const queues = new WeakMap<HTMLElement, Promise<unknown>>();
 
-/** Runs `job` after every event of this element sent before it has been handled. */
+/**
+ * Runs `job` after every event of this element sent before it has been handled. A job that fails is told on the
+ * console and the ones after it still run; a long one (a handler waiting for a dialog) makes them wait.
+ */
 export function inTurn(node: HTMLElement, job: () => Promise<unknown>): Promise<unknown> {
-  const next = (queues.get(node) ?? Promise.resolve()).then(job, job);
+  const next = (queues.get(node) ?? Promise.resolve()).then(job).catch((e: unknown) => {
+    showError(`Trebol: a widget's event could not be handled: ${(e as Error)?.message ?? String(e)}`);
+  });
   queues.set(node, next);
   return next;
 }
@@ -139,7 +144,15 @@ export function readFacets(face: ObjectCell, node: HTMLElement): Cell[] {
   const set = facetsSet.get(node)!;
   const out: Cell[] = [];
   for (const name of namesOf(face, 'facets')) {
-    const v = fromJs((node as unknown as Record<string, unknown>)[name]);
+    let x: unknown;
+    try {
+      x = (node as unknown as Record<string, unknown>)[name];
+    } catch (e) {
+      // a getter that fails: the field keeps what it had, the other facets are still read
+      console.warn(`Trebol: the widget facet ${name} could not be read: ${(e as Error)?.message ?? String(e)}`);
+      continue;
+    }
+    const v = fromJs(x);
     const json = toJson(v);
     if (set.get(name) === json) continue;
     set.set(name, json);
