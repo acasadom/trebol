@@ -130,7 +130,13 @@ export function defineGraph(): void {
     get highlight(): unknown { return this.rawHighlight; }
     set highlight(v: unknown) { this.rawHighlight = v; this.lit = marks(v); this.paint(); }
     get hide(): unknown { return this.rawHide; }
-    set hide(v: unknown) { this.rawHide = v; this.hiddenMarks = marks(v); this.paint(); }
+    set hide(v: unknown) {
+      this.rawHide = v;
+      this.hiddenMarks = marks(v);
+      // the keyboard's place leaves a node hidden: shown again, it is not focused unless an arrow takes it
+      if (this.focusKey !== null && this.hiddenMarks.nodes.has(this.focusKey)) this.focusKey = null;
+      this.paint();
+    }
     get rules(): unknown { return this.rulesValue; }
     set rules(v: unknown) {
       this.rulesValue = v !== null && typeof v === 'object' ? v as Rules : null;

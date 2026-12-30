@@ -210,7 +210,7 @@ export function listen(g: Graph): void {
     }
     if (performance.now() - touchMenu < 1000 || (ev as PointerEvent).pointerType === 'touch') return;
     // the menu key on some systems sends only this, with the pointer nowhere
-    if (ev.button !== 2 && g.focusKey !== null && g.nodeAt.has(g.focusKey)) { keyMenuOnFocus(); return; }
+    if (ev.button !== 2 && focusIndex() >= 0) { keyMenuOnFocus(); return; }
     menu(local(ev), { x: ev.clientX, y: ev.clientY });
   });
 
@@ -225,7 +225,11 @@ export function listen(g: Graph): void {
 
   // ---------- the keyboard ----------
 
-  const focusIndex = (): number => (g.focusKey === null ? -1 : g.nodeAt.get(g.focusKey) ?? -1);
+  /** The focused node, if it is there and shown; -1 if not (an arrow then takes the node nearest the middle). */
+  const focusIndex = (): number => {
+    const i = g.focusKey === null ? -1 : g.nodeAt.get(g.focusKey) ?? -1;
+    return i >= 0 && g.nodeShown(i) ? i : -1;
+  };
   const setFocus = (i: number): void => {
     g.focusKey = g.graphNodes[i]!.key;
     // keep it on the screen
