@@ -5,7 +5,7 @@
 // in actions:. One widget's events are handled one after another, in the order sent:
 // a select sent before a menu has run its on-select when the menu is read.
 
-import { K, NONE, isSeries, spell, toJson, parseJson, native, value, throwError, wordOf, type Cell, type Ctx, type Series, type ObjectCell, type WordCell, type BlockCell } from '../../core/index.ts';
+import { K, NONE, isSeries, spell, toJson, parseJson, native, value, throwError, makeError, wordOf, type Cell, type Ctx, type Series, type ObjectCell, type WordCell, type BlockCell } from '../../core/index.ts';
 import { get, str } from './faces.ts';
 import { byCtx, fire, showError } from './mount.ts';
 import { trebolEntries, openMenu } from './menus.ts';
@@ -251,9 +251,25 @@ native('ui-act', '["Calls a method of the element of a widget and gives what it 
   f.phase = 1;
   return {
     k: 'await',
-    p: Promise.resolve(answer).then(fromJs, (e: unknown) => {
-      throw new Error(`act: ${name}: ${(e as Error)?.message ?? String(e)}`);
-    }),
+    p: Promise.resolve(answer).then(
+      x => {
+        // no answer is none; an answer JSON cannot write is an error, not a none that hides it
+        if (x === undefined || x === null) return NONE;
+        let json: string | undefined;
+        try {
+          json = JSON.stringify(x);
+        } catch {
+          json = undefined;
+        }
+        if (json === undefined) throw makeError('script', 'invalid-arg', `act: ${name}: its answer cannot be carried as JSON`);
+        const v = parseJson(json);
+        return typeof v === 'string' ? NONE : v;
+      },
+      (e: unknown) => {
+        // as a method that throws at once: the error is the script's, not the host's
+        throw makeError('script', 'invalid-arg', `act: ${name}: ${(e as Error)?.message ?? String(e)}`);
+      },
+    ),
   };
 });
 

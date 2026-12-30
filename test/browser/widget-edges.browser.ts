@@ -141,6 +141,23 @@ test("a right click on an element that sends its own menu opens one menu, the el
   await logHas('[menu #(id: 5)]');
 });
 
+test('act gives none for a method that answers nothing', async () => {
+  await click('Act none');
+  await outIs(/^OUT none$/);
+});
+
+test('act on an answer JSON cannot carry is an error that names the method', async () => {
+  await click('Act big');
+  const out = await outIs(/^ERR /);
+  assert.match(out, /Script error: act: big/);
+});
+
+test('a promise that rejects is a script error, as a method that throws', async () => {
+  await click('Act nope');
+  const out = await outIs(/^ERR /);
+  assert.match(out, /Script error: act: nope: rejected inside/);
+});
+
 test('no errors on the page but the ones the tests asked for', () => {
   assert.deepEqual(errors.filter(e => !/^Trebol: the widget/.test(e)), []);
 });

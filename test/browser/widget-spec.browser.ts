@@ -315,9 +315,11 @@ test('a method that throws is an error, not a broken page', async () => {
   console.log(`act on a method that throws gave: ${await outIs(/^ERR /)}`);
 });
 
-test('a promise that rejects is an error', async () => {
+test('a promise that rejects is a script error, as a method that throws', async () => {
   await click('Act nope');
-  console.log(`act on a promise that rejects gave: ${await outIs(/^ERR /)}`);
+  assert.match(await outIs(/^ERR /), /Script error: act: nope: rejected inside/);
+  await click('Act boom');
+  assert.match(await outIs(/^ERR /), /Script error: act: boom: boom inside/);
 });
 
 test('act waits for a promise without stopping the page', async () => {
@@ -331,14 +333,11 @@ test('act waits for a promise without stopping the page', async () => {
   await outIs(/^OUT #\(a: 1\)$/, 3000);
 });
 
-test('a promise resolving to a value JSON cannot write does not break the page', async () => {
-  const before = errors.length;
+test('a promise resolving to a value JSON cannot write is an error naming the method; the page goes on', async () => {
   await click('Act bad');
-  console.log(`act on a value JSON cannot write gave: ${await outIs(/^(ERR |OUT none$)/)}`);
-  // whatever act gave, the page goes on
+  assert.match(await outIs(/^ERR /), /Script error: act: bad: its answer cannot be carried as JSON/);
   await click('Act fit');
   await outIs(/^OUT 42$/);
-  void before;
 });
 
 test('act before the element is defined gives none; once defined it calls', async () => {
@@ -351,12 +350,11 @@ test('act before the element is defined gives none; once defined it calls', asyn
   await outIs(/^OUT 42$/);
 });
 
-test('act on a hidden widget gives none or what it answers, without an error', async () => {
+test('act on a hidden widget answers: its element is still on the page', async () => {
   await click('Act boom');
   await outIs(/^ERR /);
   await click('Act hidden');
-  const out = await outIs(/^OUT (none|42)$/);
-  console.log(`act on a hidden widget gave: ${out}`);
+  await outIs(/^OUT 42$/);
 });
 
 // ---------- a large value ----------
