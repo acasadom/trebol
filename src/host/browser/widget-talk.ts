@@ -6,7 +6,7 @@
 // a select sent before a menu has run its on-select when the menu is read.
 
 import { K, NONE, isSeries, spell, toJson, parseJson, native, value, throwError, wordOf, type Cell, type Ctx, type Series, type ObjectCell, type WordCell, type BlockCell } from '../../core/index.ts';
-import { get } from './faces.ts';
+import { get, str } from './faces.ts';
 import { byCtx, fire } from './mount.ts';
 import { trebolEntries, openMenu } from './menus.ts';
 
@@ -197,18 +197,36 @@ function openWidgetMenu(face: ObjectCell, node: HTMLElement, detail: Cell): void
   if (entries.length > 0) openMenu(entries, x, y, node);
 }
 
+/** The function a name gives on every element, from HTMLElement up to Object, read without calling a getter. */
+function everyElements(name: string): unknown {
+  for (let p: object | null = HTMLElement.prototype; p !== null; p = Object.getPrototypeOf(p) as object | null) {
+    const d = Object.getOwnPropertyDescriptor(p, name);
+    if (d !== undefined) return d.value;
+  }
+  return undefined;
+}
+
 native('ui-act', '["Calls a method of the element of a widget and gives what it answers." face [object!] name [word!] args [block!]]', (_t, f, v) => {
   if (f.phase === 1) return value(v!);
   const face = f.args[0] as ObjectCell;
-  const name = spell((f.args[1] as WordCell).sym);
+  const asked = spell((f.args[1] as WordCell).sym);
+  // only a method the style names, by the spelling it gives (words compare without case)
+  const name = namesOf(face, 'actions').find(n => n.toLowerCase() === asked.toLowerCase());
+  if (name === undefined) {
+    return throwError('script', 'invalid-arg', `act: ${asked} is not one of the actions of ${str(face, 'tag') ?? 'the face'}`);
+  }
   const m = byCtx.get(face.ctx);
   const node = m?.box as (HTMLElement & Record<string, unknown>) | undefined;
   if (node === undefined || !node.isConnected || !node.classList.contains('tb-widget')) return value(NONE);
   // a tag no script has defined yet is a plain element: nothing to ask
   if (node.tagName.includes('-') && customElements.get(node.tagName.toLowerCase()) === undefined) return value(NONE);
   const method = node[name];
-  if (typeof method !== 'function' || Object.prototype.hasOwnProperty.call(Object.prototype, name)) {
+  if (typeof method !== 'function') {
     return throwError('script', 'invalid-arg', `act: the element <${node.tagName.toLowerCase()}> has no method ${name}`);
+  }
+  // what every element can do (take HTML, move, remove itself) is not the element's to offer
+  if (method === everyElements(name)) {
+    return throwError('script', 'invalid-arg', `act: ${name} is a method every element has, which act does not call`);
   }
   const args = JSON.parse(toJson(f.args[2] as BlockCell)) as unknown[];
   let answer: unknown;

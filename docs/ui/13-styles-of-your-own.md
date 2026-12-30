@@ -358,7 +358,8 @@ view [
 
 `act` gives `none` when the face's element is not on the page, or not yet defined, and in screen tests, where the
 element's JavaScript is left out. A method the style does not name, or one the element does not have, is an error
-that names it.
+that names it. So is a method every element has, such as `insertAdjacentHTML`, `remove` or `focus`, even when the
+style names it: what `act` reaches is what the element's own class defines, by the spelling `actions:` gives it.
 
 The `props` and facets of a widget are set on its element as properties, and they may come from data the app
 does not trust. The ones that take HTML or change what the element is (`innerHTML`, `outerHTML`, `srcdoc`,

@@ -97,6 +97,26 @@ test('a facet whose value would run script is not set on the element', async () 
   assert.deepEqual(await onProbe('edgeLog.src.filter(v => typeof v === "string")'), []);
 });
 
+test('ui-act called directly with a method the style does not name is an error, and nothing runs', async () => {
+  await click('Act direct');
+  await outIs(/^ERR /);
+  await click('Act unlisted direct');
+  await outIs(/^ERR /);
+  assert.equal(await page.locator('#planted').count(), 0);
+  assert.notEqual(await onProbe('probe().value'), 'x');
+});
+
+test('a method every element has is not reached by act even when the style names it', async () => {
+  await click('Act html');
+  await outIs(/^ERR /);
+  assert.equal(await page.locator('#planted').count(), 0);
+});
+
+test('act calls the method by the spelling actions: gives it', async () => {
+  await click('Act Fit2');
+  await outIs(/^OUT "fitted"$/);
+});
+
 test('no errors on the page but the ones the tests asked for', () => {
   assert.deepEqual(errors.filter(e => !/^Trebol: the widget/.test(e)), []);
 });
