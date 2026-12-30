@@ -153,9 +153,10 @@ soon as they are still: a graph nobody touches costs nothing. It is the same lay
 every time, so screenshots and screen tests repeat, even when `nodes` and `edges` are set one after the other while
 the nodes are still moving: other nodes or edges start the layout again from where it began, and new rows of the
 same nodes and edges let it go on. With motion off, the nodes are shown where they settle, with no
-movement on the way.
+movement on the way; turned off or on while the nodes are still moving, the layout goes on the new way.
 
-Dragging a node moves it, and leaves it pinned there: the layout no longer moves it. `act/with shop 'unpin [5 6]`
+Dragging a node moves it, and leaves it pinned there: the layout no longer moves it. A drag cut short (the touch
+cancelled, a second finger put down, the pointer taken away) leaves it pinned where it was. `act/with shop 'unpin [5 6]`
 frees the nodes with those ids, so the layout places them again; a menu item is a good place for it.
 
 Zoomed far out, or with a great many nodes on the screen, the graph leaves out first the captions and then the
@@ -227,7 +228,8 @@ Tab goes into the graph and out of it, as into any face. Inside, the arrow keys 
 in that direction on the screen; Space chooses the focused node (Shift and Space adds it to the choice), Enter
 expands it, the menu key opens its menu and Escape clears the choice. The focused node has the theme's focus ring
 around it, and a screen reader hears its caption, its labels and how many edges it has, each time the focus moves
-or the choice changes.
+or the choice changes. A focused node that is hidden leaves the focus; the next arrow takes the node nearest the
+middle.
 
 ## Where things are
 

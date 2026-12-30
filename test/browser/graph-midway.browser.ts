@@ -1,7 +1,7 @@
 // The graph of trebol-graph when things change halfway: rows set again while the nodes are still settling, the
 // face moved to another place on the page while it lays out, positions given with new nodes, rows reordered while
-// a node is dragged, a drag cut short (the touch cancelled, a second finger, the pointer lost), and a long press on
-// a touch screen.
+// a node is dragged, a drag cut short (the touch cancelled, a second finger, the pointer lost), a long press on a
+// touch screen, and motion turned off or on while the layout runs.
 
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -349,3 +349,22 @@ test('a node dragged by the mouse and the pointer capture lost before the button
   await droppedAt(o.page, to, 'capture lost');
 });
 
+// ---------- motion changed while the layout runs ----------
+
+test('motion turned off while the layout runs: it goes on with no drawing and comes to rest', async () => {
+  const o = await fresh('no-preference');
+  await run(o.page, TREE(500));
+  await midLayout(o.page, 30);
+  await o.page.emulateMedia({ reducedMotion: 'reduce' });
+  await settled(o.page, 500);
+  assert.ok(await stopped(o.page), 'the layout came to rest');
+});
+
+test('motion turned on while the layout runs with none: it goes on and comes to rest', async () => {
+  const o = await fresh('reduce');
+  await run(o.page, TREE(3000));
+  await midLayout(o.page, 30);
+  await o.page.emulateMedia({ reducedMotion: 'no-preference' });
+  await settled(o.page, 3000, 'g', 30000);
+  assert.ok(await stopped(o.page), 'the layout came to rest');
+});

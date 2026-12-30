@@ -254,3 +254,17 @@ export function applyRules(rules: Rules | null, nodes: GNode[], edges: GEdge[]):
     e.caption = captionOf(e.row, rule?.caption, () => e.type);
   }
 }
+
+/** The ids a highlight or hide map gives, by kind, as keys. */
+export function marks(v: unknown): { nodes: Set<string>; edges: Set<string> } {
+  const out = { nodes: new Set<string>(), edges: new Set<string>() };
+  if (v === null || typeof v !== 'object' || Array.isArray(v)) return out;
+  for (const kind of ['nodes', 'edges'] as const) {
+    const ids = (v as Record<string, unknown>)[kind];
+    for (const id of Array.isArray(ids) ? ids : []) {
+      const k = keyOf(id);
+      if (k !== null) out[kind].add(k);
+    }
+  }
+  return out;
+}
