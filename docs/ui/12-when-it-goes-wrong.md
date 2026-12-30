@@ -181,10 +181,12 @@ show-open: does [status/text: "Open"]
 its key in `values`. A text, a heading or a button take no such word; give them a name with a set-word before
 them: `total: text "0"`.
 
-**A long action shows its changes when it ends.** The page never shows half of what an action did: while an
-action is still working, nothing it changed is drawn, so two faces it sets one after the other always change
-together. An action that waits, for the network or for `wait`, lets the page show what it did so far. To show
-how far a long computation got, wait for no time at all, `wait 0`:
+**A short action shows its changes together.** The page does not show half of what an action did: while an
+action is still working, nothing it changed is drawn, so two faces it sets one after the other change
+together. An action that waits, for the network or for `wait`, lets the page show what it did so far. An action
+that works longer than a tenth of a second without waiting is drawn as it goes, about ten times a second, so
+the page shows how far it got. To have the page drawn at a point of your choosing, wait for no time at all,
+`wait 0`:
 
 ```text
 button "Count" [
@@ -196,8 +198,9 @@ button "Count" [
 ]
 ```
 
-Without `wait 0` the page shows only the last count, once the loop is over. While one action works, no other
-action's changes are drawn either: the page waits for every action to end or wait.
+With `wait 0` the page shows every count. Without it, a loop of short checks shows a count every tenth of a
+second, and one shorter than that only the last count. While one action works, the other actions' changes wait
+for the same moments.
 
 ## Where to go from here
 

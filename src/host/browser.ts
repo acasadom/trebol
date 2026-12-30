@@ -165,10 +165,10 @@ async function boot(): Promise<void> {
   }
   setTheme(DEFAULT_THEME);
   setHost(startHost({ onError: e => showError(report(e)) }));
-  host.sch.afterPump = () => {
+  host.sch.afterPump = valve => {
     react();
-    // a reaction that runs out of its slices is shown whole, at the next quiet point
-    if (!quiet(host.sch)) return;
+    // a reaction that runs out of its slices is shown whole, at the next quiet point or valve
+    if (!valve && !quiet(host.sch)) return;
     syncDirty();
     devLog.repainted();
   };

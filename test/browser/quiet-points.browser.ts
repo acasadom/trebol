@@ -1,5 +1,6 @@
-// The page shows a handler's work whole: a handler longer than the scheduler's slice never leaves the page
-// with half of its changes, and `wait 0` is the quiet point that shows what came before it. In a built app in
+// The page shows a short handler's work whole: a handler longer than the scheduler's slice but shorter than
+// the valve never leaves the page with half of its changes, `wait 0` is the quiet point that shows what came
+// before it, and work longer than the valve is shown as it goes. In a built app in
 // headless Chromium, every change of the two texts is recorded by a MutationObserver.
 
 import assert from 'node:assert/strict';
@@ -65,5 +66,15 @@ test('wait 0 shows what the handler set before it', async () => {
   const all = await seen(page);
   assert.ok(all.includes('a2 b0'), `wait 0 did not repaint: ${JSON.stringify(all)}`);
   assert.equal(all.at(-1), 'a2 b2');
+  await page.close();
+});
+
+test('work longer than the valve is shown as it goes', async () => {
+  const page = await open();
+  await page.getByRole('button', { name: 'Slow' }).click();
+  await page.getByText('b3').waitFor({ timeout: 10000 });
+  const all = await seen(page);
+  assert.ok(all.includes('a3 b0'), `half a second of work showed nothing until the end: ${JSON.stringify(all)}`);
+  assert.equal(all.at(-1), 'a3 b3');
   await page.close();
 });

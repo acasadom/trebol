@@ -5,10 +5,11 @@
 // task that returns `await` is parked until its promise settles. Event
 // handlers, `spawn` and timers all create new tasks here.
 //
-// The host repaints only at quiet points: after a round in which no task is
-// left in the middle of its work because its slice ran out. A long handler
-// shows its changes when it ends, waits (`wait 0` is the explicit one), or the
-// debugger pauses it; never half of them.
+// The host repaints at quiet points: after a round in which no task is left in
+// the middle of its work because its slice ran out. A handler shows its changes
+// when it ends, waits (`wait 0` is the explicit one), or the debugger pauses
+// it; never half of them, unless it works longer than VALVE: then the page is
+// repainted anyway, about once per VALVE, so long work shows how far it went.
 //
 // Host resources (tasks, sockets, timers) are exposed to Trebol as handle!
 // cells holding only a kind and a numeric id; the objects live in a table
@@ -21,6 +22,11 @@ import {
 
 /** Steps a task runs before the scheduler yields to the host. */
 export const SLICE = 10_000;
+
+/** Milliseconds without a quiet point after which the host repaints anyway. */
+export const VALVE = 100;
+
+const clock: () => number = typeof performance !== 'undefined' ? () => performance.now() : () => Date.now();
 
 export interface HostTask {
   readonly id: number;
@@ -46,8 +52,13 @@ export interface Scheduler {
   live: number;
   /** Tasks whose last slice ran out in the middle of their work. */
   midway: number;
-  /** Called after each round of slices that ends quiet (see `quiet`): the browser host syncs the DOM here. */
-  afterPump: (() => void) | null;
+  /** When the program stopped being quiet, or last repainted through the valve; null while quiet. */
+  busySince: number | null;
+  /**
+   * Called after each round of slices that ends quiet (see `quiet`), and through the valve (`valve` true) after
+   * VALVE ms of long work: the browser host syncs the DOM here.
+   */
+  afterPump: ((valve: boolean) => void) | null;
   /** Waiting for the next quiet point, after its `afterPump` (see `whenQuiet`). */
   readonly quietWaiters: Array<() => void>;
   /** The debugger: every task started gets this probe, and a pause stops the whole scheduler (see `resumeDebug`). */
@@ -89,7 +100,7 @@ export function dropHandle(c: Cell): void {
 const schedulers = new WeakMap<Runtime, Scheduler>();
 
 export function makeScheduler(rt: Runtime, onError: Scheduler['onError']): Scheduler {
-  const sch: Scheduler = { rt, ready: [], byTask: new WeakMap(), onError, pumping: false, live: 0, midway: 0, afterPump: null, quietWaiters: [], probe: null, onPause: null, paused: null };
+  const sch: Scheduler = { rt, ready: [], byTask: new WeakMap(), onError, pumping: false, live: 0, midway: 0, busySince: null, afterPump: null, quietWaiters: [], probe: null, onPause: null, paused: null };
   schedulers.set(rt, sch);
   return sch;
 }
@@ -241,9 +252,16 @@ function pump(sch: Scheduler): void {
     }
   }
   if (quiet(sch)) {
-    sch.afterPump?.();
+    sch.busySince = null;
+    sch.afterPump?.(false);
     // afterPump may start a reaction that runs out of its slices: then the quiet point is the next one
     if (quiet(sch)) for (const w of sch.quietWaiters.splice(0)) w();
+  } else if (sch.busySince === null) {
+    sch.busySince = clock();
+  } else if (clock() - sch.busySince >= VALVE) {
+    // long work: the page shows how far it went, about once per valve
+    sch.busySince = clock();
+    sch.afterPump?.(true);
   }
   if (sch.ready.length > 0) schedule(sch);
 }

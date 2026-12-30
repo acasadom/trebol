@@ -5,13 +5,21 @@ view [
     global end-note: text "b0"
     button "Long" [
         start-note/text: "a1"
-        n: 0 loop 300000 [n: n + 1]
+        n: 0 loop 30000 [n: n + 1]
         end-note/text: "b1"
     ]
     button "Breath" [
         start-note/text: "a2"
         wait 0
-        n: 0 loop 300000 [n: n + 1]
+        n: 0 loop 30000 [n: n + 1]
         end-note/text: "b2"
+    ]
+    button "Slow" [
+        t: now/precise
+        until [
+            start-note/text: "a3"
+            (difference now/precise t) > 0:00:00.5
+        ]
+        end-note/text: "b3"
     ]
 ]

@@ -1,11 +1,12 @@
 // Quiet points: the host repaints (afterPump) only when no task stopped in the middle of its work because its
-// slice ran out. A long handler shows its changes when it ends, or at a `wait 0` it asks for.
+// slice ran out. A short handler shows its changes when it ends, or at a `wait 0` it asks for; past VALVE ms
+// without a quiet point the page is repainted anyway, so long work shows how far it went.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mold, getWord, intern, K, type WordCell } from '../src/core/index.ts';
 import { startHost, runSource } from '../src/host/index.ts';
-import { spawn, cancelTask, whenQuiet, taskResult, SLICE } from '../src/host/scheduler.ts';
+import { spawn, cancelTask, whenQuiet, taskResult, SLICE, VALVE } from '../src/host/scheduler.ts';
 import { load, bindSeries } from '../src/core/index.ts';
 
 const tick = (ms = 5) => new Promise(r => setTimeout(r, ms));
@@ -88,4 +89,15 @@ test('whenQuiet resolves after the repaint of the next quiet point, not in the m
   await whenQuiet(host.sch);
   assert.equal(word(host, 'b'), '1', 'it waits for the long task to end');
   assert.equal(seen.at(-1), '1 1', 'and for the repaint that shows it');
+});
+
+test('past VALVE ms without a quiet point the page is repainted anyway: long work shows how far it went', async () => {
+  const host = startHost({ onError: () => {} });
+  const seen = watch(host);
+  // a: set at once, then work that takes three valves by the clock, then b:
+  await runSource(host, `a: 0 b: 0 n: 0 a: 1 t: now/precise until [n: n + 1 (difference now/precise t) > to time! ${(3 * VALVE) / 1000}] b: 1`);
+  await tick();
+  const half = seen.filter(x => x === '1 0').length;
+  assert.ok(half >= 2, `repaints while it works, about one per valve, saw ${half}`);
+  assert.equal(seen.at(-1), '1 1');
 });
