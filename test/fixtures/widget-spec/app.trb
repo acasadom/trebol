@@ -45,8 +45,8 @@ view [
         on-menu [note reduce ['menu event/picked face/selected]]
         on-expand [note reduce ['expand event/kind event/row]]
         on-ping [note reduce ['ping event/detail]]
-        on-clash [note reduce ['clash event/detail]]
-        on-odd [note reduce ['odd event/ok event/detail]]
+        on-clash [note reduce ['clash event/type event/detail/type event/detail]]
+        on-odd [note reduce ['odd event/ok select event/detail "two words" event/detail]]
         on-tick [append ticks event/detail  other/text: rejoin ["TICKS " mold ticks]]
     widget <spec-graph> plain "Plain" [title: "plain"] on-ping [note reduce ['plain-ping event/detail]]
     late: late-graph "Late"

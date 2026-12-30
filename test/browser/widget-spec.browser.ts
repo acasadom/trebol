@@ -113,13 +113,13 @@ test('an object detail gives its keys as words of event', async () => {
 test('keys named type and detail do not take the place of event/detail', async () => {
   await fire(MAIN, 'clash', { type: 'x', detail: 'y' });
   const log = await logHas('[clash ');
-  assert.match(log, /\[clash #\(type: "x" detail: "y"\)\]/, log);
+  assert.match(log, /\[clash clash "x" #\(type: "x" detail: "y"\)\]/, log);
 });
 
 test('keys that are not words are passed over; the others are words and the handler runs', async () => {
   await fire(MAIN, 'odd', { 'two words': 1, '1x': 2, 'a/b': 3, ok: 4 });
   const log = await logHas('[odd ');
-  assert.match(log, /\[odd 4 /, log);
+  assert.match(log, /\[odd 4 1 /, log);
 });
 
 test("an event reaches only its own widget's handler", async () => {

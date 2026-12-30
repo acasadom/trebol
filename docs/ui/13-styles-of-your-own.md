@@ -358,12 +358,15 @@ view [
 ```
 
 `act` gives `none` when the face's element is not on the page, or not yet defined, and in screen tests, where the
-element's JavaScript is left out. A method the style does not name, or one the element does not have, is an error
-that names it, and so is a method that throws or a promise that rejects: a script error with the method's name
-and the element's message. A method that answers nothing gives `none`; an answer JSON cannot write, such as a
-`BigInt` or an object that holds itself, is an error too, not a `none` that would hide it. So is a method every
-element has, such as `insertAdjacentHTML`, `remove` or `focus`, even when the
-style names it: what `act` reaches is what the element's own class defines, by the spelling `actions:` gives it.
+element's JavaScript is left out. A hidden widget's element is still on the page and keeps what it holds, so `act`
+reaches it. A method that answers nothing gives `none`.
+
+Everything else that goes wrong is an error that names the method: one the style does not name (also in screen
+tests, so a test finds a misspelt name), one the element does not have, and one every element has, such as
+`insertAdjacentHTML`, `remove` or `focus`, even when the style names it, as `act` reaches only what the element's
+own class defines, by the spelling `actions:` gives it. So is a method that throws or a promise that rejects, a
+script error with the element's message, and an answer JSON cannot write, such as a `BigInt` or an object that
+holds itself, rather than a `none` that would hide it.
 
 The `props` and facets of a widget are set on its element as properties, and they may come from data the app
 does not trust. The ones that take HTML or change what the element is (`innerHTML`, `outerHTML`, `srcdoc`,
