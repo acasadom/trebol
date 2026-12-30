@@ -318,7 +318,8 @@ carries (from the top left of the window); choosing an item runs `on-menu` with 
 `select` before `menu`: the events of one widget are handled one after another, in the order they were sent, and
 the menu is read when it opens, so `on-select` can give the face the menu that fits what was chosen. A handler
 that waits, for a dialog or a request, makes the widget's later events wait for it too. Such an
-element stops the browser's own `contextmenu` event from going on, so the face's menu does not open a second time.
+element need not stop the browser's own `contextmenu` event: one menu is open at a time, and the one its `menu`
+event asks for, with the row it carries, takes the place of the one the right click opened.
 
 What the element needs to do is little, and it is the web's own way, not Trebol's:
 

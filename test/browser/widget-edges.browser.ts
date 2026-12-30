@@ -132,6 +132,15 @@ test("a long handler makes the widget's later events wait for it", async () => {
   assert.ok(log.indexOf('slow') < log.indexOf('[ping "late"]'), log);
 });
 
+test("a right click on an element that sends its own menu opens one menu, the element's", async () => {
+  await page.locator('edge-probe').click({ button: 'right' });
+  await until(async () => (await openMenus()).length >= 1);
+  await page.waitForTimeout(200);
+  assert.deepEqual(await openMenus(), ['Open']);
+  await page.getByRole('menuitem', { name: 'Open' }).click();
+  await logHas('[menu #(id: 5)]');
+});
+
 test('no errors on the page but the ones the tests asked for', () => {
   assert.deepEqual(errors.filter(e => !/^Trebol: the widget/.test(e)), []);
 });
