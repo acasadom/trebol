@@ -10,7 +10,7 @@ stylize [
 ]
 view [
     g: net graph "Net" on-select [said/text: rejoin ["chose " either block? row [reduce [length? row "rows"]] [row/id] " " event/kind]]
-        on-expand [said/text: rejoin ["expand " event/row/id " " event/kind " " event/detail/kind]]
+        on-expand [said/text: rejoin ["expand " event/row/id " " event/kind " " event/detail/kind " row " row/id]]
         on-menu [said/text: rejoin [event/picked " on " g/selected/id]]
         menu ["Hide" hide "Open" open]
     said: text "nothing yet"

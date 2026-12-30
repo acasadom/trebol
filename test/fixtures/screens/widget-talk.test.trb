@@ -9,7 +9,7 @@ Trebol [title: "Screen tests of widget events"]
 ]
 [
     signal "Net" 'expand #(row: #(id: 7) kind: "edge")
-    see "expand 7 edge edge"
+    see "expand 7 edge edge row 7"
 ]
 [
     signal "Net" 'menu #(row: #(id: 9) x: 10 y: 20)
