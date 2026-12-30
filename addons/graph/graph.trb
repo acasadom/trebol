@@ -1,0 +1,133 @@
+Trebol [
+    title: "trebol-graph"
+    purpose: "A graph face: nodes and the edges between them, laid out, moved around, chosen and opened"
+]
+
+; The element that draws it, <trebol-graph>; in screen tests and in check it defines nothing.
+import %dist/graph.js
+
+; The color words of the draw dialect, which a rule's color takes (Trebol's src/host/draw.ts names them).
+graph-colors: [
+    red maroon orange brown gold yellow olive green teal aqua cyan sky blue navy violet purple magenta pink
+    silver gray black white
+    primary accent danger success warning muted text border border-strong surface raised bg
+]
+
+graph-rule-words: [color color-by size size-by caption]
+graph-words: [caption color-by label type]
+
+; A field a rule names: a word, kept as it is spelled, as JSON spells a row's keys.
+graph-field?: func [v] [any [word? :v  string? :v]]
+
+graph-caption: function [v here [block!] rules [map!]] [
+    case [
+        all [word? :v  v = 'none] [rules/caption: false]
+        graph-field? :v [rules/caption: form v]
+        true [ui-problem here "caption takes a field of the rows, or none for no caption"]
+    ]
+]
+
+graph-color-by: function [v here [block!] rules [map!]] [
+    either graph-field? :v [rules/color-by: form v] [ui-problem here "color-by takes a field of the rows"]
+]
+
+; One rule's block, as a map; its problems told each at its place.
+graph-rule: function [b [block!]] [
+    out: make map! []
+    while [not tail? b] [
+        here: b
+        w: first b
+        v: pick b 2
+        b: next b
+        either all [word? :w  find graph-rule-words w] [
+            switch w [
+                color [
+                    b: next b
+                    either all [word? :v  find graph-colors v] [out/color: form v] [
+                        ui-problem here rejoin ["color " mold :v " is not a color of the draw dialect: " form graph-colors]
+                    ]
+                ]
+                color-by [b: next b  graph-color-by :v here out]
+                caption [b: next b  graph-caption :v here out]
+                size [
+                    b: next b
+                    either all [number? :v  v >= 0] [out/size: v] [ui-problem here rejoin ["size takes a radius that is not negative, not " mold :v]]
+                ]
+                size-by [
+                    lo: pick b 2  hi: pick b 3
+                    b: skip b 3
+                    case [
+                        not all [graph-field? :v  number? :lo  number? :hi] [
+                            ui-problem here "size-by takes a field and the smallest and largest radius: size-by repairs 10 28"
+                        ]
+                        any [lo < 0  hi < 0] [ui-problem here rejoin ["size-by takes radii that are not negative, not " lo " and " hi]]
+                        lo > hi [ui-problem here rejoin ["size-by " v ": the smallest radius, " lo ", is larger than the largest, " hi]]
+                        true [out/size-by: reduce [form v lo hi]]
+                    ]
+                ]
+            ]
+        ] [
+            ui-problem here rejoin [mold :w " is not a word of a graph's rule; it takes " form graph-rule-words]
+            unless any [tail? b  all [word? :v  find graph-rule-words v]] [b: next b]
+        ]
+    ]
+    out
+]
+
+graph-rules: function [
+    "The rules of a graph, the block after its name, as a map its element reads; each problem at its place."
+    b [block!] f place [block!]
+] [
+    rules: make map! reduce ['labels copy [] 'types copy []]
+    while [not tail? b] [
+        here: b
+        w: first b
+        v: pick b 2
+        b: next b
+        either all [word? :w  find graph-words w] [
+            switch w [
+                caption [b: next b  graph-caption :v here rules]
+                color-by [b: next b  graph-color-by :v here rules]
+                label type [
+                    either graph-field? :v [
+                        b: next b
+                        either block? r: first b [
+                            b: next b
+                            append either w = 'label [rules/labels] [rules/types] reduce [form v graph-rule r]
+                        ] [ui-problem here rejoin [w " " v " has no block of rules: " w " " v " [color teal]"]]
+                    ] [ui-problem here rejoin [w " takes a " w " and its rules: " w " " either w = 'label ["Customer"] ["RIDES"] " [color teal]"]]
+                ]
+            ]
+        ] [
+            ui-problem here rejoin [mold :w " is not a word of a graph's rules; it takes " form graph-words]
+            unless any [tail? b  all [word? :v  find graph-words v]] [b: next b]
+        ]
+    ]
+    rules
+]
+
+graph-done: function [f place [block!]] [
+    unless block? f/nodes [f/nodes: copy []]
+    unless block? f/edges [f/edges: copy []]
+    p: either object? f/props [f/props] [make object! []]
+    f/props: make p reduce [
+        to set-word! 'rules any [f/look make map! []]
+        to set-word! 'empty either string? f/hint [f/hint] [""]
+    ]
+]
+
+; where there is no UI dialect (the console), importing it gives no style and is no error
+if value? 'stylize [stylize [
+    graph: widget [
+        tag: "trebol-graph"
+        look: none
+        nodes: none  edges: none  positions: none  highlight: none  hide: none
+        facets: [nodes edges positions highlight hide]
+        actions: [fit fit-selection unpin picture]
+        takes: [
+            hint: text "what it says when it has no nodes"
+            look: block :graph-rules "its rules: caption, color-by, label Customer [...] and type RIDES [...]"
+            done: :graph-done
+        ]
+    ]
+]]

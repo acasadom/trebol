@@ -1,0 +1,70 @@
+Trebol [title: "Graph rules"]
+
+import 'trebol-graph
+
+runs: 0
+
+view [
+    global out: text "OUT 0 null"
+    global code: field "Code"
+    button "Run" [
+        runs: runs + 1
+        run-b: load code/value
+        run-r: try [do either block? :run-b [run-b] [reduce [:run-b]]]
+        out/text: either error? :run-r [rejoin ["ERR " runs " " form :run-r]] [
+            run-j: try [to-json :run-r]
+            rejoin ["OUT " runs " " either error? :run-j [mold :run-r] [run-j]]
+        ]
+    ]
+    global graph r [
+        caption none
+        label customer [color red]
+        label "Spare part" [color blue]
+        label Part [color green caption code]
+        label Bike [color orange size-by repairs 6 30]
+        label Truck [color orange size-by load 6 30]
+        label Region [color purple color-by region]
+        type QUIET [caption none]
+    ]
+]
+
+rule-nodes: [
+    #(id: 1 labels: [Customer] name: "One")
+    #(id: 2 labels: ["Spare part"] name: "Two")
+    #(id: 3 labels: [Part Customer] name: "Three" code: "C-3")
+    #(id: 4 labels: ["CUSTOMER"] name: "Four")
+    #(id: 5 labels: [Part] name: "Five" code: "BP-220")
+    #(id: 6 labels: [Bike] name: "Six" repairs: 1)
+    #(id: 7 labels: [Bike] name: "Seven" repairs: 9)
+    #(id: 8 labels: [Bike] name: "Eight")
+    #(id: 9 labels: [Bike] name: "Nine" repairs: "many")
+    #(id: 10 labels: [Truck] name: "Ten" load: 4)
+    #(id: 11 labels: [Truck] name: "Eleven" load: 4)
+    #(id: 12 labels: [Region] name: "Twelve" region: "north")
+    #(id: 13 labels: [Region] name: "Thirteen" region: "north")
+    #(id: 14 labels: [Region] name: "Fourteen" region: "south")
+    #(id: 15 labels: [Region] name: "Fifteen")
+    #(id: 16 labels: [] name: "Sixteen")
+    #(id: 17 labels: [] name: "Seventeen")
+    #(id: 18 labels: [] name: "Eighteen")
+    #(id: 19 labels: [] name: "Nineteen")
+]
+rule-edges: [
+    #(id: 30 type: SHOWN from: 16 to: 17)
+    #(id: 31 type: QUIET from: 18 to: 19)
+]
+rule-places: [
+    [1 -300 0] [2 -200 0] [3 -100 0] [4 0 0] [5 100 0]
+    [6 -300 150] [7 -200 150] [8 -100 150] [9 0 150] [10 100 150] [11 200 150]
+    [12 -300 300] [13 -200 300] [14 -100 300] [15 0 300]
+    [16 -300 450] [17 -100 450] [18 100 450] [19 300 450]
+]
+load-rules: does [
+    r/nodes: copy/deep rule-nodes
+    r/edges: copy/deep rule-edges
+    true
+]
+place-rules: does [
+    r/positions: collect [foreach p rule-places [keep/only reduce [p/1 p/2 p/3 true]]]
+    true
+]

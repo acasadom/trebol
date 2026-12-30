@@ -57,6 +57,8 @@ export function writeAddOns(modules: string): void {
     mkdirSync(to, { recursive: true });
     cpSync(join(dir, 'package.json'), join(to, 'package.json'));
     cpSync(join(dir, 'dist'), join(to, 'dist'), { recursive: true });
+    // a package of Trebol code (trebol-graph) has its .trb next to its dist/
+    if (!pkg.trebol.startsWith('dist/')) cpSync(join(dir, pkg.trebol), join(to, pkg.trebol));
   }
 }
 

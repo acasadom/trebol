@@ -29,10 +29,15 @@ that extends the draw dialect without a change to Trebol. An app that never pain
   a versioned object (`host.version` is 1) through which it registers draw commands, pen kinds and hooks. See the
   add-on guide.
 - **Widgets share more than a value.** An element's event that carries an object gives each of its keys as a word
-  of `event`; `select` and `menu` sent by the element choose and open the context menu as on Trebol's own faces,
+  of `event`, and one that carries a `row` runs its handler with that row in `row`; `select` and `menu` sent by the element choose and open the context menu as on Trebol's own faces,
   and one widget's events are handled in the order they were sent. A style made from `widget` names `facets:`,
   fields kept in step with the element's properties both ways, and `actions:`, methods of the element the program
   calls with `act`. Screen tests send an element's events with `signal`.
+- **A graph, an add-on**: `npm install trebol-graph` and `import 'trebol-graph` give the `graph` face, a node-link
+  view of two blocks of rows, `nodes` and `edges`, laid out by itself, with rules of color, size and caption by
+  label and type, choosing, expanding, a context menu, the keyboard, `positions` to save and restore a workspace,
+  `highlight` and `hide`, and the actions `fit`, `fit-selection`, `unpin` and `picture`. See the graph page of
+  the UI tutorial.
 - **A package's module may be JavaScript**: its `package.json` names it as `"trebol"`, and `trebol build` copies
   the `.js` files of that module's folder next to the built page.
 

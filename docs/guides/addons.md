@@ -167,6 +167,10 @@ in other folders stay out. A browser imports a script from a server, so the buil
 own `.js` files. The module must be a file of the package itself: a link, or a path that leads out of the package,
 is an error.
 
+A package may also give both: Trebol code as its `"trebol"` file, and a JavaScript module that this `.trb` imports by
+file, as `trebol-graph` does with `import %dist/graph.js` to define the element of its face. `trebol build` copies
+that module's folder the same way, and the same rule holds: it must be a file of the package.
+
 The add-on takes nothing of Trebol in: what it uses comes through `host`, so it works with whatever Trebol the
 app runs, and Trebol's own registries stay one. It may import Trebol's types to check its code, never its code.
 

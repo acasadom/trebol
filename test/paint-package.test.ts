@@ -187,6 +187,29 @@ describe('trebol build of an app that imports trebol-paint', () => {
     }
   });
 
+  test('a package of Trebol code brings the folder of a module its .trb imports by file, not its tools', async () => {
+    const app = await mkdtemp(join(tmpdir(), 'trebol-paint-'));
+    try {
+      const pkg = join(app, 'node_modules', 'trebol-net');
+      await mkdir(join(pkg, 'dist', 'parts'), { recursive: true });
+      await mkdir(join(pkg, 'bin'));
+      await writeFile(join(pkg, 'package.json'), '{"name": "trebol-net", "type": "module", "trebol": "net.trb"}');
+      await writeFile(join(pkg, 'net.trb'), 'Trebol []\nimport %dist/net.js\n');
+      await writeFile(join(pkg, 'dist', 'net.js'), 'export * from "./parts/sky.js";\n');
+      await writeFile(join(pkg, 'dist', 'parts', 'sky.js'), 'export const sky = 1;\n');
+      await writeFile(join(pkg, 'bin', 'make.js'), 'export const make = 1;\n');
+      await writeFile(join(pkg, 'build.mjs'), 'export const b = 1;\n');
+      await writeFile(join(app, 'app.trb'), "import 'trebol-net\n");
+      const built = await buildApp(app, join(app, 'out'));
+      assert.deepEqual(built.copied.filter(f => f.startsWith('node_modules/')).sort(),
+        ['node_modules/trebol-net/dist/net.js', 'node_modules/trebol-net/dist/parts/sky.js']);
+      await writeFile(join(pkg, 'net.trb'), 'Trebol []\nimport %../../real.js\n');
+      await assert.rejects(buildApp(app, join(app, 'out2')), /the package trebol-net imports \.\.\/\.\.\/real\.js in net\.trb, which is not a file of the package/);
+    } finally {
+      await rm(app, { recursive: true, force: true });
+    }
+  });
+
   test('a package whose module is a link, or outside the package, is an error that says so', async () => {
     const app = await mkdtemp(join(tmpdir(), 'trebol-paint-'));
     try {

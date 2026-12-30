@@ -19,8 +19,10 @@ test('every add-on package has Trebol\'s version and is one of its workspaces', 
     const pkg = JSON.parse(readFileSync(join(ROOT, 'addons', n, 'package.json'), 'utf8')) as Record<string, unknown>;
     assert.equal(pkg['name'], `trebol-${n}`);
     assert.equal(pkg['version'], root.version, `addons/${n} has the version of trebol`);
-    assert.equal(pkg['trebol'], `dist/${n}.js`);
-    assert.deepEqual(pkg['files'], ['dist']);
+    // its module is the built dist/<name>.js, or Trebol code next to dist/ that imports it (trebol-graph)
+    const main = pkg['trebol'];
+    assert.ok(main === `dist/${n}.js` || main === `${n}.trb`, `addons/${n} names dist/${n}.js or ${n}.trb: ${String(main)}`);
+    assert.deepEqual(pkg['files'], main === `${n}.trb` ? [`${n}.trb`, 'dist'] : ['dist']);
     assert.equal(readFileSync(join(ROOT, 'addons', n, 'LICENSE'), 'utf8'), readFileSync(join(ROOT, 'LICENSE'), 'utf8'), `addons/${n} ships Trebol's license`);
   }
 });

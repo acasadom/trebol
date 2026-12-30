@@ -9,7 +9,8 @@
 // and its .trb, under node_modules/<name>/, where the page looks for them; a package's own version of
 // another goes under its own node_modules/, as on disk. A package whose module is JavaScript (an add-on, as
 // trebol-paint) has its .js and .mjs copied next to the page at that path, as the folder's own .js are: a
-// browser imports a script from a server, never from inside the page.
+// browser imports a script from a server, never from inside the page. So does a package of Trebol code whose
+// .trb imports a module of its own by file (trebol-graph's `import %dist/graph.js`): that module's folder goes.
 //
 // The page has only the fonts its own text needs beyond Latin: Latin and Latin Extended always, the
 // Cyrillic, Greek and Vietnamese files only when some .trb has one of their letters. Other letters
@@ -142,16 +143,30 @@ async function packagesOf(root: string, texts: Record<string, string>): Promise<
     // must be a plain file of the package, as filesOf takes no link
     const own = js ? relative(dir, resolve(dir, main)).split(sep).join('/') : '';
     if (js && !files.includes(own)) throw new Error(`the package ${name} names ${main} as its module, which is not a file of the package`);
-    const folder = own.includes('/') ? own.slice(0, own.lastIndexOf('/') + 1) : '';
+    const folderOf = (f: string): string => f.includes('/') ? f.slice(0, f.lastIndexOf('/') + 1) : '';
+    // the folders whose scripts go: the module's own, and those of the modules its .trb files import by file
+    const folders = new Set<string>(js ? [folderOf(own)] : []);
     for (const f of files) {
-      if (js && /\.m?js$/i.test(f) && f.startsWith(folder)) scripts.push({ from: join(dir, f), to: `${path}/${f}` });
       if (!f.endsWith('.trb') || f.endsWith('.test.trb')) continue;
       const src = await readFile(join(dir, f), 'utf8');
       out[`${path}/${f}`] = src;
       for (const n of packagesIn(src)) todo.push({ name: n, from: dir, at: path });
+      for (const m of scriptsIn(src)) {
+        const to = relative(dir, resolve(dir, folderOf(f), m)).split(sep).join('/');
+        if (!files.includes(to)) throw new Error(`the package ${name} imports ${m} in ${f}, which is not a file of the package`);
+        folders.add(folderOf(to));
+      }
+    }
+    for (const f of files) {
+      if (/\.m?js$/i.test(f) && [...folders].some(d => f.startsWith(d))) scripts.push({ from: join(dir, f), to: `${path}/${f}` });
     }
   }
   return { texts: out, scripts };
+}
+
+/** The JavaScript modules a .trb imports by file, as written: import %dist/graph.js. */
+function scriptsIn(src: string): string[] {
+  return [...src.matchAll(/(?:^|[\s[(])import\s+%(?:"([^"]+\.m?js)"|([^\s\])"]+\.m?js))(?=[\s\])]|$)/gim)].map(m => (m[1] ?? m[2])!);
 }
 
 /** The "trebol" file a package.json names, or null when it names none. */
