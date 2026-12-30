@@ -360,15 +360,16 @@ view [
 element's JavaScript is left out. A method the style does not name, or one the element does not have, is an error
 that names it.
 
-The `props` of a widget are set on its element as properties, and they may come from data the app does not
-trust. The ones that take HTML or change what the element is (`innerHTML`, `outerHTML`, `srcdoc`,
+The `props` and facets of a widget are set on its element as properties, and they may come from data the app
+does not trust. The ones that take HTML or change what the element is (`innerHTML`, `outerHTML`, `srcdoc`,
 `insertAdjacentHTML`, `__proto__`, `constructor`) are left out; an element that needs HTML makes its own property
 and cleans what it receives. So is any prop whose text is an address that runs script (`javascript:`, `vbscript:`,
 or a `data:` address of any kind but a picture, sound, video, font, plain text, CSV, JSON, PDF or raw bytes),
 whatever the prop is called and also when it is given as a list, so a widget made from an `<a>` or an `<iframe>`
 cannot be given one; other addresses are set. A widget cannot be a `<script>`, `<style>`, `<base>`, `<meta>`,
 `<link>`, `<object>`, `<embed>` or `<template>`: a `<div>` is made in its place. Each prop or tag left out is
-told on the console, by name. A property the element will not take, such as a read-only one, is passed over and
+told on the console, by name, and a facet left out keeps on being read back when the element sends `change`. A
+property the element will not take, such as a read-only one, is passed over and
 the others are still set.
 
 ## The view is a style too

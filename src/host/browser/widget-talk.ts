@@ -84,6 +84,36 @@ export function changedJson(node: HTMLElement, name: string, cell: Cell): string
   return toJson(cell);
 }
 
+/** Properties of an element that take HTML or change what it is: props may come from data the app does not trust. */
+const NO_PROPS = new Set(['innerhtml', 'outerhtml', 'srcdoc', 'insertadjacenthtml', '__proto__', 'constructor', 'prototype']);
+
+/** The kinds of data: address that hold no page, so nothing in them runs wherever it is loaded. */
+const SAFE_DATA = /^(image\/(png|jpeg|jpg|gif|webp|avif|bmp|x-icon|vnd\.microsoft\.icon)|(audio|video|font)\/[a-z0-9.+-]+|text\/(plain|csv)|application\/(json|octet-stream|pdf))$/;
+
+/**
+ * Whether a prop's value is an address that runs script where it is followed or loaded (javascript:, vbscript:, or a
+ * data: address of any kind but the ones in SAFE_DATA): not set whatever the prop is called, as href, src, action,
+ * formAction or an element's own may take one. Read as the browser reads it: a list is the text the element makes
+ * of it (its items joined by commas), and spaces and control characters around and inside the scheme are dropped.
+ */
+function runsScript(v: unknown): boolean {
+  const text = typeof v === 'string' ? v : Array.isArray(v) ? String(v) : null;
+  if (text === null) return false;
+  const bare = text.replace(/[\u0000-\u0020]/g, '').toLowerCase();
+  if (/^(javascript|vbscript):/.test(bare)) return true;
+  if (!bare.startsWith('data:')) return false;
+  const kind = /^data:([^;,]*)/.exec(bare)![1]!;
+  return kind !== '' && (kind.includes('xml') || !SAFE_DATA.test(kind));
+}
+
+/**
+ * Whether a property may be set on a widget's element: props and facets may come from data the app does not trust,
+ * so none that takes HTML or changes what the element is, and no value that runs script.
+ */
+export function safeProp(name: string, v: unknown): boolean {
+  return !NO_PROPS.has(name.toLowerCase()) && !runsScript(v);
+}
+
 /**
  * Forgets the cell last given to the element for a field, as the element has just said what it holds instead: a
  * handler that puts the old cell back must then give it to the element again.
@@ -127,8 +157,13 @@ export function writeFacets(face: ObjectCell, node: HTMLElement): void {
     const json = changedJson(node, name, get(face, name));
     if (json === null || set.get(name) === json) continue;
     set.set(name, json);
+    const v = JSON.parse(json) as unknown;
+    if (!safeProp(name, v)) {
+      console.warn(`Trebol: the widget facet ${name} is not set: it could run script or change what the element is`);
+      continue;
+    }
     try {
-      (node as unknown as Record<string, unknown>)[name] = JSON.parse(json) as unknown;
+      (node as unknown as Record<string, unknown>)[name] = v;
     } catch {
       // a property the element will not take: the others still go
     }

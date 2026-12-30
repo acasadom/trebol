@@ -91,6 +91,12 @@ test('a facet spelled in camelCase is set and read back by that spelling', async
   await outIs(/^OUT \[3\]$/);
 });
 
+test('a facet whose value would run script is not set on the element', async () => {
+  await click('Src');
+  await page.waitForTimeout(200);
+  assert.deepEqual(await onProbe('edgeLog.src.filter(v => typeof v === "string")'), []);
+});
+
 test('no errors on the page but the ones the tests asked for', () => {
   assert.deepEqual(errors.filter(e => !/^Trebol: the widget/.test(e)), []);
 });
