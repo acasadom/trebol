@@ -1,15 +1,18 @@
 // The graph of trebol-graph when things change halfway: rows set again while the nodes are still settling, the
 // face moved to another place on the page while it lays out, positions given with new nodes, rows reordered while
-// a node is dragged, and a long press on a touch screen.
+// a node is dragged, a drag cut short (the touch cancelled, a second finger, the pointer lost), and a long press on
+// a touch screen.
 
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
-import { chromium, type Browser, type Page } from 'playwright';
+import { chromium, type Browser, type CDPSession, type Page } from 'playwright';
 import type { Dev } from '../../tools/dev.ts';
 import { serve, open, run, settled, positions, posOf, type Opened, type Pos } from './graph.ts';
+
+const graph = (page: Page) => page.locator('.tb-widget').first();
 
 let dir = '';
 let dev: Dev;
@@ -277,3 +280,72 @@ test('a long press on a node opens the menu once, on that node, also where the s
     await o.page.keyboard.press('Escape');
   }
 });
+
+// ---------- a drag cut short ----------
+
+/** A touch page with the four nodes at rest; the CDP session that sends its touches. */
+async function touchFour(): Promise<{ o: Opened; cdp: CDPSession }> {
+  for (const p of pages.splice(0)) await p.close();
+  const o = await open(browser, dev, { hasTouch: true });
+  pages.push(o.page);
+  await run(o.page, 'four');
+  await settled(o.page, 4);
+  return { o, cdp: await o.page.context().newCDPSession(o.page) };
+}
+
+/** Drags node 1 by a finger to 60, 40 px from where it is; where in the graph that is. */
+async function fingerDrag(page: Page, cdp: CDPSession): Promise<{ x: number; y: number }> {
+  const a = await onPage(page, 1);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: a.x, y: a.y, id: 1 }] });
+  for (let k = 1; k <= 6; k++) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: a.x + 10 * k, y: a.y + 40 * k / 6, id: 1 }] });
+  }
+  // touch moves reach the page with its frames: the last one is in before anything else comes
+  await page.waitForTimeout(100);
+  return graphAt(page, a.x + 60, a.y + 40);
+}
+
+/** The positions facet says node 1 is pinned at `to`. */
+async function droppedAt(page: Page, to: { x: number; y: number }, how: string): Promise<void> {
+  const ps = await settled(page, 4);
+  const one = posOf(ps, 1)!;
+  assert.equal(one[3], true, `${how}: node 1 is pinned where it was left: ${JSON.stringify(one)}`);
+  assert.ok(Math.hypot(one[1] - to.x, one[2] - to.y) < 1.5, `${how}: node 1 is at ${one[1]},${one[2]}, not ${to.x},${to.y}`);
+}
+
+test('a node dragged by a finger and the touch cancelled: positions say where it was left, pinned', async () => {
+  const { o, cdp } = await touchFour();
+  const to = await fingerDrag(o.page, cdp);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+  await droppedAt(o.page, to, 'touch cancelled');
+  await cdp.detach();
+});
+
+test('a node dragged by a finger and a second finger put down: positions say where it was left, pinned', async () => {
+  const { o, cdp } = await touchFour();
+  const to = await fingerDrag(o.page, cdp);
+  const a = await onPage(o.page, 1);
+  const r = await graph(o.page).boundingBox();
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: a.x, y: a.y, id: 1 }, { x: r!.x + 10, y: r!.y + r!.height - 10, id: 2 }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await droppedAt(o.page, to, 'second finger');
+  await cdp.detach();
+});
+
+test('a node dragged by the mouse and the pointer capture lost before the button is let go outside: positions say where it was left', async () => {
+  const o = await fresh();
+  await run(o.page, 'four');
+  await settled(o.page, 4);
+  const a = await onPage(o.page, 1);
+  await o.page.mouse.move(a.x, a.y);
+  await o.page.mouse.down();
+  await o.page.mouse.move(a.x + 60, a.y + 40, { steps: 6 });
+  const to = await graphAt(o.page, a.x + 60, a.y + 40);
+  await o.page.evaluate(() => { const g = document.querySelector('.tb-widget')!; for (const id of [1, 2]) try { g.releasePointerCapture(id); } catch { /* not this one */ } });
+  const out = await o.page.evaluate(() => { const r = document.querySelector('.tb-widget')!.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.bottom + 30 }; });
+  assert.equal(await o.page.evaluate(({ x, y }) => document.querySelector('.tb-widget')!.contains(document.elementFromPoint(x, y)), out), false, 'the point is outside the graph');
+  await o.page.mouse.move(out.x, out.y, { steps: 3 });
+  await o.page.mouse.up();
+  await droppedAt(o.page, to, 'capture lost');
+});
+

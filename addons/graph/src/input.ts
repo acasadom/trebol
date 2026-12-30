@@ -78,6 +78,15 @@ export function listen(g: Graph): void {
     g.menuAt(client.x, client.y);
   };
 
+  /**
+   * A press that ends with no click (the touch cancelled, a second finger, the pointer taken away): a node dragged
+   * stays where it was left and Trebol reads it back there; a box drawn goes.
+   */
+  const drop = (pr: Press): void => {
+    if (pr.mode === 'node' && pr.moved) g.changed();
+    else if (pr.mode === 'box' && g.box !== null) { g.box = null; g.paint(); }
+  };
+
   g.addEventListener('pointerdown', ev => {
     hideTip();
     if (ev.pointerType === 'touch') {
@@ -86,6 +95,7 @@ export function listen(g: Graph): void {
         const [a, b] = [...touches.values()];
         pinch = { d: Math.hypot(a!.x - b!.x, a!.y - b!.y) || 1, k: g.view.k };
         clearTimeout(longTimer);
+        if (press !== null) drop(press);
         press = null;
         return;
       }
@@ -158,7 +168,7 @@ export function listen(g: Graph): void {
     const pr = press;
     if (pr === null || pr.id !== ev.pointerId) return;
     press = null;
-    if (cancel) { g.box = null; g.paint(); return; }
+    if (cancel) { drop(pr); return; }
     const p = local(ev);
     if (!pr.moved) { click(pr.at, pr.shift); return; }
     if (pr.mode === 'node') g.changed();
@@ -170,6 +180,14 @@ export function listen(g: Graph): void {
   };
   g.addEventListener('pointerup', ev => end(ev, false));
   g.addEventListener('pointercancel', ev => end(ev, true));
+  // the capture taken away before the pointer is let go (it may be let go outside the graph, unheard)
+  g.addEventListener('lostpointercapture', ev => {
+    const pr = press;
+    if (pr === null || pr.id !== ev.pointerId) return;
+    press = null;
+    clearTimeout(longTimer);
+    drop(pr);
+  });
   g.addEventListener('pointerleave', hideTip);
 
   g.addEventListener('dblclick', ev => {
