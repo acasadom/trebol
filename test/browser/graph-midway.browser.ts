@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { chromium, type Browser, type Page } from 'playwright';
 import type { Dev } from '../../tools/dev.ts';
-import { serve, open, run, settled, type Opened, type Pos } from './graph.ts';
+import { serve, open, run, settled, positions, posOf, type Opened, type Pos } from './graph.ts';
 
 let dir = '';
 let dev: Dev;
@@ -195,4 +195,39 @@ test('positions set a turn after the nodes, while the layout runs: the others st
   for (const x of d) assert.ok(x < 80, `a node joined to node 1 starts ${Math.round(x)} away from it`);
   const ps = await settled(o.page, 200);
   assert.deepEqual(ps.find(p => p[0] === 1), [1, 3000, 3000, true]);
+});
+
+/** Where node `id` is on the page, and the graph point under a page point. */
+const onPage = (page: Page, id: number): Promise<{ x: number; y: number }> => page.evaluate((id: number) => {
+  const g = document.querySelector('.tb-widget') as unknown as HTMLElement & { nodeAt: Map<string, number>; screenOf(i: number): { x: number; y: number } };
+  const r = g.getBoundingClientRect(), p = g.screenOf(g.nodeAt.get(`n${id}`)!);
+  return { x: r.left + g.clientLeft + p.x, y: r.top + g.clientTop + p.y };
+}, id);
+const graphAt = (page: Page, x: number, y: number): Promise<{ x: number; y: number }> => page.evaluate(([x, y]) => {
+  const g = document.querySelector('.tb-widget') as unknown as HTMLElement & { view: { k: number; tx: number; ty: number } };
+  const r = g.getBoundingClientRect();
+  return { x: (x - r.left - g.clientLeft - g.view.tx) / g.view.k, y: (y - r.top - g.clientTop - g.view.ty) / g.view.k };
+}, [x, y] as const);
+
+test('rows set again in another order while a node is dragged: the node dragged goes on moving, no other', async () => {
+  const o = await fresh();
+  await run(o.page, 'four');
+  await settled(o.page, 4);
+  const before = await positions(o.page);
+  const a = await onPage(o.page, 1);
+  await o.page.mouse.move(a.x, a.y);
+  await o.page.mouse.down();
+  await o.page.mouse.move(a.x + 10, a.y + 10, { steps: 3 });
+  await o.page.evaluate(() => {
+    const g = document.querySelector('.tb-widget') as unknown as { nodes: unknown[] };
+    g.nodes = [...g.nodes].reverse();
+  });
+  await o.page.mouse.move(a.x + 60, a.y + 40, { steps: 5 });
+  const to = await graphAt(o.page, a.x + 60, a.y + 40);
+  await o.page.mouse.up();
+  const ps = await settled(o.page, 4);
+  const one = posOf(ps, 1)!, four = posOf(ps, 4)!, four0 = posOf(before!, 4)!;
+  assert.ok(Math.hypot(one[1] - to.x, one[2] - to.y) < 1.5, `node 1 is at ${one[1]},${one[2]}, not ${to.x},${to.y}`);
+  assert.equal(one[3], true, 'node 1 is pinned where it was dropped');
+  assert.ok(Math.hypot(four[1] - four0[1], four[2] - four0[2]) < 1.5, `node 4 moved from ${four0[1]},${four0[2]} to ${four[1]},${four[2]}`);
 });

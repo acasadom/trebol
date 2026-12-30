@@ -9,8 +9,8 @@ const LONG_PRESS = 550;
 const TIP_DELAY = 500;
 
 type Press =
-  | { mode: 'node'; i: number; at: Pt; moved: boolean; shift: boolean; id: number }
-  | { mode: 'edge'; i: number; at: Pt; moved: boolean; shift: boolean; id: number }
+  | { mode: 'node'; key: string; at: Pt; moved: boolean; shift: boolean; id: number }
+  | { mode: 'edge'; at: Pt; moved: boolean; shift: boolean; id: number }
   | { mode: 'pan'; at: Pt; tx: number; ty: number; moved: boolean; shift: boolean; id: number }
   | { mode: 'box'; at: Pt; moved: boolean; shift: boolean; id: number };
 
@@ -93,8 +93,9 @@ export function listen(g: Graph): void {
     const p = local(ev);
     const h = hit(p);
     const base = { at: p, moved: false, shift: ev.shiftKey, id: ev.pointerId };
-    if (h?.kind === 'node') press = { mode: 'node', i: h.i, ...base };
-    else if (h?.kind === 'edge') press = { mode: 'edge', i: h.i, ...base };
+    // the node by its key: rows set again while it is dragged may put it at another place among the nodes
+    if (h?.kind === 'node') press = { mode: 'node', key: g.graphNodes[h.i]!.key, ...base };
+    else if (h?.kind === 'edge') press = { mode: 'edge', ...base };
     else if (ev.shiftKey) press = { mode: 'box', ...base };
     else press = { mode: 'pan', tx: g.view.tx, ty: g.view.ty, ...base };
     try { g.setPointerCapture(ev.pointerId); } catch { /* a pointer the page no longer has */ }
@@ -131,7 +132,7 @@ export function listen(g: Graph): void {
     press.moved = true;
     clearTimeout(longTimer);
     if (press.mode === 'node') {
-      const n = g.graphNodes[press.i];
+      const n = g.graphNodes[g.nodeAt.get(press.key) ?? -1];
       if (n === undefined) return;
       const q = toGraph(g.view, p.x, p.y);
       n.x = q.x; n.y = q.y; n.vx = 0; n.vy = 0;
