@@ -146,10 +146,15 @@ test('act gives none for a method that answers nothing', async () => {
   await outIs(/^OUT none$/);
 });
 
-test('act on an answer JSON cannot carry is an error that names the method', async () => {
+test('act on an integer past 2^53 gives it with every digit', async () => {
   await click('Act big');
+  await outIs(/^OUT 9007199254740993$/);
+});
+
+test('act on an answer JSON cannot carry is an error that names the method', async () => {
+  await click('Act loop');
   const out = await outIs(/^ERR /);
-  assert.match(out, /Script error: act: big/);
+  assert.match(out, /Script error: act: loop/);
 });
 
 test('a promise that rejects is a script error, as a method that throws', async () => {

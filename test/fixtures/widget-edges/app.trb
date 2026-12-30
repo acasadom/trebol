@@ -8,7 +8,7 @@ stylize [
         selectedIds: none
         src: none
         facets: [selectedIds src]
-        actions: [Fit2 none big nope setHTMLUnsafe]
+        actions: [Fit2 none big loop nope setHTMLUnsafe]
     ]
 ]
 
@@ -37,6 +37,7 @@ view [
     button "Act Fit2" [tried [act p 'fit2]]
     button "Act none" [tried [act p 'none]]
     button "Act big" [tried [act p 'big]]
+    button "Act loop" [tried [act p 'loop]]
     button "Act nope" [tried [act p 'nope]]
     button "Act html" [tried [act/with p 'setHTMLUnsafe ["<b id=planted>x</b>"]]]
     button "Act direct" [tried [ui-act p 'insertAdjacentHTML ["beforeend" "<b id=planted>x</b>"]]]
