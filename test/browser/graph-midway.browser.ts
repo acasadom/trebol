@@ -231,3 +231,49 @@ test('rows set again in another order while a node is dragged: the node dragged 
   assert.equal(one[3], true, 'node 1 is pinned where it was dropped');
   assert.ok(Math.hypot(four[1] - four0[1], four[2] - four0[2]) < 1.5, `node 4 moved from ${four0[1]},${four0[2]} to ${four[1]},${four[2]}`);
 });
+
+/**
+ * Presses a finger on a page point for `ms`, then lifts it; the graph's menu events on the way, by what they chose.
+ * With `system`, the browser's own context menu event comes that many ms into the press, as Chrome on Android
+ * sends it (desktop Chromium's touch emulation sends none).
+ */
+async function longPress(page: Page, at: { x: number; y: number }, ms: number, system?: number): Promise<unknown[]> {
+  await page.evaluate(() => {
+    const w = window as unknown as { menus?: unknown[] };
+    if (w.menus === undefined) document.querySelector('.tb-widget')!.addEventListener('menu', e => w.menus!.push((e as CustomEvent).detail.row));
+    w.menus = [];
+  });
+  const cdp = await page.context().newCDPSession(page);
+  const pt = [{ x: at.x, y: at.y, id: 1 }];
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt });
+  if (system !== undefined) {
+    await page.waitForTimeout(system);
+    await page.evaluate(({ x, y }) => {
+      document.querySelector('.tb-widget')!.dispatchEvent(new PointerEvent('contextmenu', {
+        bubbles: true, cancelable: true, composed: true, pointerType: 'touch', button: 0, clientX: x, clientY: y,
+      }));
+    }, at);
+  }
+  await page.waitForTimeout(ms - (system ?? 0));
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForTimeout(300);
+  await cdp.detach();
+  return page.evaluate(() => (window as unknown as { menus: unknown[] }).menus);
+}
+
+test('a long press on a node opens the menu once, on that node, also where the system sends its own context menu', async () => {
+  for (const p of pages.splice(0)) await p.close();
+  const o = await open(browser, dev, { hasTouch: true });
+  pages.push(o.page);
+  await run(o.page, 'four');
+  await settled(o.page, 4);
+  // the keyboard's place is on another node, so a menu there would be the wrong one
+  await o.page.evaluate(() => { (document.querySelector('.tb-widget') as unknown as { focusKey: string }).focusKey = 'n4'; });
+  const a = await onPage(o.page, 2);
+  for (const system of [undefined, 480, 620]) {
+    const menus = await longPress(o.page, a, 900, system);
+    assert.equal(menus.length, 1, `system menu at ${system}: the menu opened ${menus.length} times: ${JSON.stringify(menus)}`);
+    assert.equal((menus[0] as { id: number } | null)?.id, 2, `system menu at ${system}: ${JSON.stringify(menus)}`);
+    await o.page.keyboard.press('Escape');
+  }
+});

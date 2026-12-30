@@ -32,8 +32,8 @@ export type Opened = { page: Page; console: string[]; errors: string[]; requests
  * Opens a served app. Before any script of the page runs it counts requestAnimationFrame calls and keeps the
  * names window had, so a test can tell what costs frames and what the page added.
  */
-export async function open(browser: Browser, dev: Dev, opts: { reducedMotion?: 'reduce' | 'no-preference'; graphs?: boolean } = {}): Promise<Opened> {
-  const page = await browser.newPage({ viewport: { width: 1000, height: 900 }, reducedMotion: opts.reducedMotion ?? 'no-preference' });
+export async function open(browser: Browser, dev: Dev, opts: { reducedMotion?: 'reduce' | 'no-preference'; graphs?: boolean; hasTouch?: boolean } = {}): Promise<Opened> {
+  const page = await browser.newPage({ viewport: { width: 1000, height: 900 }, reducedMotion: opts.reducedMotion ?? 'no-preference', hasTouch: opts.hasTouch ?? false });
   const out: Opened = { page, console: [], errors: [], requests: [] };
   page.on('console', m => {
     out.console.push(`${m.type()}: ${m.text()}`);

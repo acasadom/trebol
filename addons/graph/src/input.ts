@@ -19,6 +19,7 @@ export function listen(g: Graph): void {
   let longTimer = 0;
   let tipTimer = 0;
   let keyMenu = 0;
+  let touchMenu = 0;
   const touches = new Map<number, Pt>();
   let pinch: { d: number; k: number } | null = null;
 
@@ -104,6 +105,7 @@ export function listen(g: Graph): void {
       longTimer = window.setTimeout(() => {
         if (press !== null && !press.moved) {
           press = null;
+          touchMenu = performance.now();
           menu(p, client);
         }
       }, LONG_PRESS);
@@ -178,6 +180,17 @@ export function listen(g: Graph): void {
   g.addEventListener('contextmenu', ev => {
     ev.preventDefault();
     if (performance.now() - keyMenu < 600) return; // the menu key opened it already
+    // a long press: some systems send this too, before or after the graph's own long press opens the menu
+    if (press !== null && touches.has(press.id)) {
+      if (press.moved) return; // a drag goes on
+      clearTimeout(longTimer);
+      const at = press.at;
+      press = null;
+      touchMenu = performance.now();
+      menu(at, { x: ev.clientX, y: ev.clientY });
+      return;
+    }
+    if (performance.now() - touchMenu < 1000 || (ev as PointerEvent).pointerType === 'touch') return;
     // the menu key on some systems sends only this, with the pointer nowhere
     if (ev.button !== 2 && g.focusKey !== null && g.nodeAt.has(g.focusKey)) { keyMenuOnFocus(); return; }
     menu(local(ev), { x: ev.clientX, y: ev.clientY });
