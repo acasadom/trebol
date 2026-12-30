@@ -1,0 +1,44 @@
+Trebol [title: "Widget edges"]
+
+import %edge-el.js
+
+stylize [
+    probe: widget [
+        tag: "edge-probe"
+        selectedIds: none
+        src: none
+        facets: [selectedIds src]
+        actions: [Fit2 none big nope setHTMLUnsafe]
+    ]
+]
+
+log: copy []
+note: func [x] [append/only log x  said/text: rejoin ["LOG " mold log]]
+good: "ok"
+show: func [x] [out/text: rejoin ["OUT " mold x]]
+tried: func [code [block!] /local r] [
+    either error? r: try code [out/text: rejoin ["ERR " form r]] [show r]
+]
+
+view [
+    global said: text "LOG []"
+    global out: text "OUT none"
+    p: probe "Probe" [title: "p"]
+        menu ["Open" open]
+        on-change [either value = "bad" [face/value: good] [good: value]  note reduce ['change value]]
+        on-menu [note reduce ['menu face/selected]]
+        on-slow [wait 0.3  note 'slow]
+        on-ping [note reduce ['ping event/detail]]
+    button "Start" [p/value: good]
+    button "Ids" [p/selectedIds: [1 2]]
+    button "Show ids" [show p/selectedIds]
+    button "Src" [p/src: "javascript:alert(1)"]
+    button "Reset" [out/text: "OUT reset"]
+    button "Act Fit2" [tried [act p 'fit2]]
+    button "Act none" [tried [act p 'none]]
+    button "Act big" [tried [act p 'big]]
+    button "Act nope" [tried [act p 'nope]]
+    button "Act html" [tried [act/with p 'setHTMLUnsafe ["<b id=planted>x</b>"]]]
+    button "Act direct" [tried [ui-act p 'insertAdjacentHTML ["beforeend" "<b id=planted>x</b>"]]]
+    button "Act unlisted direct" [tried [ui-act p 'personValue ["x"]]]
+]

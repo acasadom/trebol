@@ -84,6 +84,14 @@ export function changedJson(node: HTMLElement, name: string, cell: Cell): string
   return toJson(cell);
 }
 
+/**
+ * Forgets the cell last given to the element for a field, as the element has just said what it holds instead: a
+ * handler that puts the old cell back must then give it to the element again.
+ */
+export function forgetCell(node: HTMLElement, name: string): void {
+  lastCells.get(node)?.delete(name);
+}
+
 /** The last JSON of each facet given to or read from each element, so only a change crosses. */
 export const facetsSet = new WeakMap<HTMLElement, Map<string, string>>();
 
@@ -105,6 +113,7 @@ export function readFacets(face: ObjectCell, node: HTMLElement): Cell[] {
     const json = toJson(v);
     if (set.get(name) === json) continue;
     set.set(name, json);
+    forgetCell(node, name);
     out.push(wordOf(K.Word, name), v);
   }
   return out;

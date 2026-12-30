@@ -1,0 +1,88 @@
+// The edges of what a widget shares with its element, in a built app in headless Chromium: a handler that puts
+// back an old value, facets spelled in camelCase, facets that would run script, methods act may not reach, a
+// failing read in the queue of events, the element's own menu event, and what act gives for answers JSON
+// cannot carry or promises that reject.
+
+import assert from 'node:assert/strict';
+import { copyFile, mkdtemp, mkdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, test } from 'node:test';
+import { chromium, type Browser, type Page } from 'playwright';
+import { buildApp } from '../../tools/bundle.ts';
+import { startDev, type Dev } from '../../tools/dev.ts';
+
+let dir = '';
+let dev: Dev;
+let browser: Browser;
+let page: Page;
+const errors: string[] = [];
+
+before(async () => {
+  dir = await mkdtemp(join(tmpdir(), 'trebol-browser-'));
+  const src = join(dir, 'src');
+  await mkdir(src, { recursive: true });
+  for (const f of ['app.trb', 'edge-el.js']) {
+    await copyFile(new URL(`../fixtures/widget-edges/${f}`, import.meta.url), join(src, f));
+  }
+  await buildApp(src, join(dir, 'site'));
+  dev = await startDev({ root: join(dir, 'site'), port: 0 });
+  browser = await chromium.launch();
+  page = await browser.newPage();
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(`http://localhost:${dev.port}/`);
+  await page.getByText('LOG []').waitFor({ timeout: 5000 });
+});
+
+after(async () => {
+  await browser?.close();
+  await dev?.close();
+  if (dir) await rm(dir, { recursive: true, force: true });
+});
+
+const text = (prefix: string): Promise<string> => page.getByText(new RegExp(`^(${prefix}) `)).first().innerText();
+const click = async (name: string): Promise<void> => {
+  if (name.startsWith('Act ') || name.startsWith('Show ')) {
+    // OUT starts again from a known text, so a result is never one left by the step before
+    await page.getByRole('button', { name: 'Reset', exact: true }).click();
+    await page.getByText('OUT reset', { exact: true }).waitFor();
+  }
+  await page.getByRole('button', { name, exact: true }).click();
+};
+const onProbe = (code: string): Promise<unknown> => page.evaluate(code);
+
+async function until(what: () => Promise<boolean>, ms = 3000): Promise<void> {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (await what()) return;
+    await page.waitForTimeout(20);
+  }
+  assert.fail('timed out waiting');
+}
+async function logHas(part: string): Promise<string> {
+  let last = '';
+  await until(async () => (last = await text('LOG')).includes(part)).catch(() => assert.fail(`log never had ${part}: ${last}`));
+  return last;
+}
+async function outIs(re: RegExp): Promise<string> {
+  let last = '';
+  await until(async () => re.test(last = await text('OUT|ERR'))).catch(() => assert.fail(`OUT never matched ${re}: ${last}`));
+  return last;
+}
+const openMenus = (): Promise<string[]> => page.evaluate(() =>
+  [...document.querySelectorAll('[role=menu]')].filter(m => (m as HTMLElement).matches(':popover-open'))
+    .map(m => (m as HTMLElement).innerText.trim()));
+
+test('a handler that puts back the value it had before gives it to the element again', async () => {
+  await click('Start');
+  await until(async () => (await onProbe('probe().value')) === 'ok');
+  await onProbe('probe().personValue("bad")');
+  await logHas('[change "bad"]');
+  await until(async () => (await onProbe('probe().value')) === 'ok').catch(() =>
+    assert.fail('the element kept the value the handler refused'));
+});
+
+test('no errors on the page but the ones the tests asked for', () => {
+  assert.deepEqual(errors.filter(e => !/^Trebol: the widget/.test(e)), []);
+});

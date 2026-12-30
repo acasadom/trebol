@@ -9,7 +9,7 @@
 import { K, spell, toJson, blockOf, type ObjectCell, type WordCell } from '../../core/index.ts';
 import { get, str, flag } from './faces.ts';
 import { type Mounted, newId, fire, el } from './mount.ts';
-import { fromJs, facetsSet, inTurn, readFacets, writeFacets, listenWidget, changedJson } from './widget-talk.ts';
+import { fromJs, facetsSet, inTurn, readFacets, writeFacets, listenWidget, changedJson, forgetCell } from './widget-talk.ts';
 import { required } from './fields.ts';
 import { setText } from './set-text.ts';
 
@@ -58,6 +58,7 @@ export function buildWidget(face: ObjectCell, m: Mounted): HTMLElement {
       if (facets.length > 0) await fire('ui-facets', face, blockOf(K.Block, facets));
       if (json === set.value) return;
       set.value = json;
+      forgetCell(node, 'value');
       await fire('ui-input', face, v);
     });
   });
