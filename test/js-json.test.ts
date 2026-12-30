@@ -36,3 +36,24 @@ test('a text spelled like the mark a BigInt crosses as stays that text, both way
     assert.equal(jsonOf([t, { [t]: 1 }]), JSON.stringify([t, { [t]: 1 }]));
   }
 });
+
+test('with no BigInt, jsonOf writes what JSON.stringify writes, also for boxed texts, toJSON and raw JSON', () => {
+  const marks = ['\u0000trebol-int:12', '\u0000trebol-str:x', '\u0000trebol-', 'plain'];
+  const J = JSON as unknown as { rawJSON?: (s: string) => unknown };
+  for (const t of marks) {
+    const cases: unknown[] = [
+      new String(t), [new String(t)], { k: new String(t) }, { toJSON: () => t }, [{ toJSON: () => new String(t) }],
+      { [t]: new String(t) }, new Number(5), [new Boolean(false)], { d: new Date(0) },
+      // a plain object that only says it is a String is still an object
+      { [Symbol.toStringTag]: 'String', a: 1 },
+    ];
+    if (J.rawJSON) cases.push([J.rawJSON(JSON.stringify(t)), J.rawJSON('12')]);
+    for (const c of cases) assert.equal(jsonOf(c), JSON.stringify(c), `${JSON.stringify(t)}: ${String(JSON.stringify(c))}`);
+    // beside a BigInt, the boxed text still stays the text it is
+    assert.deepEqual(jsOf(jsonOf([9007199254740993n, new String(t)])!), [9007199254740993n, t]);
+  }
+});
+
+test('a boxed BigInt is written as its digits, as a BigInt is', () => {
+  assert.equal(jsonOf([Object(9007199254740993n), { n: Object(5n) }]), '[9007199254740993,{"n":5}]');
+});

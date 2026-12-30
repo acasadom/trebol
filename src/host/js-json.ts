@@ -43,10 +43,43 @@ export function jsOf(json: string): unknown {
   });
 }
 
+/** Whether `f`, a valueOf of a boxed kind, takes `v`: only a value of that kind has what it reads. */
+function boxedBy(f: () => unknown, v: object): boolean {
+  try {
+    f.call(v);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A value as JSON.stringify writes it, past the replacer: a boxed text, number, boolean or BigInt as the primitive
+ * it holds, and raw JSON of a text as that text. The replacer sees the value before JSON takes it out of its box,
+ * so without this a boxed text would cross unescaped and a boxed BigInt would fail.
+ */
+function asWritten(v: unknown): unknown {
+  if (typeof v !== 'object' || v === null) return v;
+  const raw = JSON as unknown as { isRawJSON?: (x: unknown) => boolean };
+  if (raw.isRawJSON?.(v)) {
+    const r = JSON.parse((v as { rawJSON: string }).rawJSON) as unknown;
+    return typeof r === 'string' ? r : v;
+  }
+  // the tag first, which a plain object or array answers at once; a tag can be claimed, so the box is checked
+  switch (Object.prototype.toString.call(v)) {
+    case '[object String]': return boxedBy(String.prototype.valueOf, v) ? String(v) : v;
+    case '[object Number]': return boxedBy(Number.prototype.valueOf, v) ? Number(v) : v;
+    case '[object Boolean]': return boxedBy(Boolean.prototype.valueOf, v) ? Boolean.prototype.valueOf.call(v) : v;
+    case '[object BigInt]': return boxedBy(BigInt.prototype.valueOf, v) ? BigInt.prototype.valueOf.call(v) : v;
+    default: return v;
+  }
+}
+
 /** A JavaScript value as JSON text, a BigInt as its digits; undefined for what JSON cannot write. Throws on a cycle. */
 export function jsonOf(x: unknown): string | undefined {
   let big = false;
-  const json = JSON.stringify(x, (_k, v: unknown) => {
+  const json = JSON.stringify(x, (_k, w: unknown) => {
+    const v = asWritten(w);
     if (typeof v === 'bigint') {
       big = true;
       return BIG + v.toString();
