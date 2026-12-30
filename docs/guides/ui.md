@@ -23,8 +23,11 @@ Three things happen between that block and what you see.
    [](themes.md)).
 3. **Changes repaint by themselves.** `count/text: "One bike in."` sets a field of a face that is on screen.
    The host has given that face's context a `watch` list, and the core's `ctxSet` adds the context to it the
-   first time a field changes. After each round of the scheduler, the host copies the fields of the faces in
-   that list to their nodes, and clears it. Repainting costs what changed, not the number of faces.
+   first time a field changes. After each round of the scheduler that ends at a quiet point, the host copies the
+   fields of the faces in that list to their nodes, and clears it. A quiet point is a round after which no task
+   is left in the middle of its work because its slice of steps ran out: every task ended, waits (`wait 0` is
+   one), failed or is paused in the debugger. So the page never shows half of a handler. Repainting costs what
+   changed, not the number of faces.
 
 Changing a series in place, `append count/text "!"` or `append clients/data row`, changes no field, so the
 host watches what the fields hold too (`inplace.ts`). Each time it draws a face it walks the series and the row

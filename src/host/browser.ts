@@ -23,7 +23,7 @@
 
 import { K, NONE, native, value, getWord, intern, spell, text, type ObjectCell, type StringCell } from '../core/index.ts';
 import { startHost, startUi, runSource, report, activeLanguage } from './index.ts';
-import { spawn } from './scheduler.ts';
+import { spawn, quiet } from './scheduler.ts';
 import { DEFAULT_THEME, LOOKS, THEME_WORDS, type ThemeParams } from './theme.ts';
 import { interCss } from './fonts.ts';
 import { addBuiltIn, builtInText } from './modules.ts';
@@ -167,6 +167,8 @@ async function boot(): Promise<void> {
   setHost(startHost({ onError: e => showError(report(e)) }));
   host.sch.afterPump = () => {
     react();
+    // a reaction that runs out of its slices is shown whole, at the next quiet point
+    if (!quiet(host.sch)) return;
     syncDirty();
     devLog.repainted();
   };

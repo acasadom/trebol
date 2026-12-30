@@ -6,7 +6,7 @@ import { address } from '../address.ts';
 import { syncResize, placeResize } from './resize.ts';
 import { K, form, intern, text, blockOf, type Cell, type ObjectCell, type BlockCell, type StringCell } from '../../core/index.ts';
 import { translate } from '../index.ts';
-import { runNow, type HostTask } from '../scheduler.ts';
+import { runNow, quiet, whenQuiet, type HostTask } from '../scheduler.ts';
 import { devLog } from '../devlog.ts';
 import { changeScreen, mayMove, unfold, fold, isFolding, stopFolding } from '../motion.ts';
 import { get, str, optionText, entriesOf, isGroup, optionsOf, optionsKey, fillSelect, own, display, flag, word, paneFaces, paneMoved, drawnStyle, frameRole } from './faces.ts';
@@ -441,6 +441,12 @@ export function react(): void {
       warn(t);
     });
   }
+}
+
+/** Brings the page up to date now if the program is at a quiet point; otherwise waits for the next one. */
+export async function repaintQuiet(): Promise<void> {
+  if (quiet(host.sch)) syncDirty();
+  else await whenQuiet(host.sch);
 }
 
 /** Draws again the faces whose fields were set, and those showing a series or row changed in place. */

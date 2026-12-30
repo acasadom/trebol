@@ -24,6 +24,11 @@ that extends the draw dialect without a change to Trebol. An app that never pain
   actions, and in the arguments and results of a JavaScript module's functions, and comes back with every digit.
   It was a number, rounded, so two such ids could become one.
 
+- **The page shows a long action's changes when it ends.** An action longer than the scheduler's slice was
+  drawn as it went, so the page could show one face it set and not the next. Now the page is drawn only when no
+  action is left in the middle of its work: each one ended or waits. To show progress during a long computation,
+  put `wait 0` where the page may be drawn.
+
 - **A widget's `change` runs `on-change` only when its value changed.** An element that sends `change` with the
   same value as before, for instance to say a facet changed, no longer runs it.
 

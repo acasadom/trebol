@@ -167,8 +167,8 @@ export function defineGraph(): void {
         this.chosen = this.chosen.filter(c => (c.kind === 'node' ? this.nodeAt : this.edgeAt).has(c.key));
         if (this.focusKey !== null && !this.nodeAt.has(this.focusKey)) this.focusKey = null;
         if (this.sim !== null && this.shape() !== shape) {
-          // other nodes or edges while the layout runs (Trebol may set nodes and edges in two turns): it starts
-          // again from where it started, so the places do not hang on when the rows came
+          // other nodes or edges while the layout runs: it starts again from where it started, so the places do
+          // not hang on when the rows came
           restart = true;
         } else if (this.graphNodes.some(n => !n.placed)) {
           // new nodes: the others may move again to make room, unless pinned

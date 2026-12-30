@@ -181,6 +181,24 @@ show-open: does [status/text: "Open"]
 its key in `values`. A text, a heading or a button take no such word; give them a name with a set-word before
 them: `total: text "0"`.
 
+**A long action shows its changes when it ends.** The page never shows half of what an action did: while an
+action is still working, nothing it changed is drawn, so two faces it sets one after the other always change
+together. An action that waits, for the network or for `wait`, lets the page show what it did so far. To show
+how far a long computation got, wait for no time at all, `wait 0`:
+
+```text
+button "Count" [
+    repeat i length? files [
+        check-one pick files i
+        done/text: rejoin [i " of " length? files]
+        wait 0
+    ]
+]
+```
+
+Without `wait 0` the page shows only the last count, once the loop is over. While one action works, no other
+action's changes are drawn either: the page waits for every action to end or wait.
+
 ## Where to go from here
 
 When the trouble is in the language rather than the screen, the console of `npx trebol` is the quickest
