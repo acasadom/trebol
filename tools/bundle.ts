@@ -78,26 +78,34 @@ async function filesOf(root: string, skip: string): Promise<string[]> {
   return out.sort();
 }
 
-/** The packages a source imports by name: the lit-word after each `import`, at any depth. */
-function packagesIn(src: string): string[] {
+/**
+ * What a source imports, at any depth, as loaded (so not what a comment or a text says): packages by name, the
+ * lit-word after `import`, and JavaScript modules by file, the .js or .mjs file after it.
+ */
+function importsIn(src: string): { packages: string[]; scripts: string[] } {
+  const out = { packages: [] as string[], scripts: [] as string[] };
   let code;
   try {
     code = load(src);
   } catch {
-    return [];
+    return out;
   }
-  const out: string[] = [];
   const walk = (cells: readonly Cell[]): void => {
     for (let i = 0; i < cells.length; i++) {
       const c = cells[i]!;
       const next = cells[i + 1];
-      if (c.t === K.Word && spell(c.sym).toLowerCase() === 'import' && next?.t === K.LitWord) out.push(spell(next.sym));
-      else if (c.t === K.Block || c.t === K.Paren) walk(c.s.data.slice(c.i));
+      if (c.t === K.Word && spell(c.sym).toLowerCase() === 'import' && next !== undefined) {
+        if (next.t === K.LitWord) out.packages.push(spell(next.sym));
+        else if (next.t === K.File && /\.m?js$/i.test(text(next as StringCell))) out.scripts.push(text(next as StringCell));
+      } else if (c.t === K.Block || c.t === K.Paren) walk(c.s.data.slice(c.i));
     }
   };
   walk(code.s.data.slice(code.i));
   return out;
 }
+
+/** The packages a source imports by name. */
+const packagesIn = (src: string): string[] => importsIn(src).packages;
 
 /** The folder of a package: node_modules/<name> in `from` or the nearest folder above it that has one. */
 function packageDir(from: string, name: string): string {
@@ -150,8 +158,9 @@ async function packagesOf(root: string, texts: Record<string, string>): Promise<
       if (!f.endsWith('.trb') || f.endsWith('.test.trb')) continue;
       const src = await readFile(join(dir, f), 'utf8');
       out[`${path}/${f}`] = src;
-      for (const n of packagesIn(src)) todo.push({ name: n, from: dir, at: path });
-      for (const m of scriptsIn(src)) {
+      const imports = importsIn(src);
+      for (const n of imports.packages) todo.push({ name: n, from: dir, at: path });
+      for (const m of imports.scripts) {
         const to = relative(dir, resolve(dir, folderOf(f), m)).split(sep).join('/');
         if (!files.includes(to)) throw new Error(`the package ${name} imports ${m} in ${f}, which is not a file of the package`);
         folders.add(folderOf(to));
@@ -162,11 +171,6 @@ async function packagesOf(root: string, texts: Record<string, string>): Promise<
     }
   }
   return { texts: out, scripts };
-}
-
-/** The JavaScript modules a .trb imports by file, as written: import %dist/graph.js. */
-function scriptsIn(src: string): string[] {
-  return [...src.matchAll(/(?:^|[\s[(])import\s+%(?:"([^"]+\.m?js)"|([^\s\])"]+\.m?js))(?=[\s\])]|$)/gim)].map(m => (m[1] ?? m[2])!);
 }
 
 /** The "trebol" file a package.json names, or null when it names none. */
