@@ -10,7 +10,7 @@ import { K, spell, toJson, blockOf, type ObjectCell, type WordCell } from '../..
 import { get, str, flag } from './faces.ts';
 import { type Mounted, newId, fire, el } from './mount.ts';
 import { jsOf } from '../js-json.ts';
-import { fromJs, facetsSet, inTurn, readFacets, writeFacets, listenWidget, changedJson, forgetCell, safeProp } from './widget-talk.ts';
+import { fromJs, facetsSet, inTurn, takeFacets, changedFacets, writeFacets, listenWidget, changedJson, forgetCell, safeProp } from './widget-talk.ts';
 import { required } from './fields.ts';
 import { setText } from './set-text.ts';
 
@@ -53,9 +53,11 @@ export function buildWidget(face: ObjectCell, m: Mounted): HTMLElement {
     const v = fromJs((node as unknown as { value?: unknown }).value);
     const json = toJson(v);
     const set = widgetSet.get(node)!;
+    // value and facets together, as the element had them when it sent this change
+    const taken = takeFacets(face, node);
     void inTurn(node, async () => {
-      // the facets first, so on-change finds them as the element has them
-      const facets = readFacets(face, node);
+      // the facets first, so on-change finds them with the value
+      const facets = changedFacets(node, taken);
       if (facets.length > 0) await fire('ui-facets', face, blockOf(K.Block, facets));
       if (json === set.value) return;
       set.value = json;

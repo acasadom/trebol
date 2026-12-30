@@ -132,6 +132,16 @@ test("a long handler makes the widget's later events wait for it", async () => {
   assert.ok(log.indexOf('slow') < log.indexOf('[ping "late"]'), log);
 });
 
+test('each change gives on-change the value and the facets the element had when it sent it', async () => {
+  await onProbe('pair().send(["A", 10], ["B", 20])');
+  let log = await logHas('[pair "B" 20]');
+  assert.match(log, /\[pair "A" 10\] \[pair "B" 20\]/);
+  // also while the handler of an earlier change is still waiting
+  await onProbe('pair().send(["slow", 1], ["C", 30], ["D", 40])');
+  log = await logHas('[pair "D" 40]');
+  assert.match(log, /\[pair "slow" 1\] \[pair "C" 30\] \[pair "D" 40\]/);
+});
+
 test("a right click on an element that sends its own menu opens one menu, the element's", async () => {
   await page.locator('edge-probe').click({ button: 'right' });
   await until(async () => (await openMenus()).length >= 1);

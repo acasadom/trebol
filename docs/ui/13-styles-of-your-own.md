@@ -333,7 +333,8 @@ view [geo-map place "Where" zoom 12]
 A widget has more than a value to share when the element keeps state the program needs: what is chosen, where
 things are, what is marked. `facets:` names those fields of the style. Each is set on the element as the property
 of the same name, as `value` is, whenever the program changes it; and when the element sends `change`, Trebol reads
-them back with the value, so the program finds in the face what the person did. A facet read back runs no
+them back with the value, as the element had them when it sent it, even when the program handles that change
+later, so the program finds in the face what the person did. A facet read back runs no
 handler: only a new value runs `on-change`. A facet the element fails to read keeps what it had, told on the
 console.
 

@@ -140,10 +140,12 @@ export function inTurn(node: HTMLElement, job: () => Promise<unknown>): Promise<
   return next;
 }
 
-/** The facets whose element property changed since last crossed, as [name value ...]; their JSON is kept. */
-export function readFacets(face: ObjectCell, node: HTMLElement): Cell[] {
-  const set = facetsSet.get(node)!;
-  const out: Cell[] = [];
+/** A facet as the element had it when it sent an event. */
+export type TakenFacet = { name: string; v: Cell; json: string };
+
+/** Each facet as the element has it now, read when its event comes, so its handler finds them as they were then. */
+export function takeFacets(face: ObjectCell, node: HTMLElement): TakenFacet[] {
+  const out: TakenFacet[] = [];
   for (const name of namesOf(face, 'facets')) {
     let x: unknown;
     try {
@@ -154,7 +156,19 @@ export function readFacets(face: ObjectCell, node: HTMLElement): Cell[] {
       continue;
     }
     const v = fromJs(x);
-    const json = toJson(v);
+    out.push({ name, v, json: toJson(v) });
+  }
+  return out;
+}
+
+/**
+ * The facets taken whose JSON differs from what last crossed, as [name value ...], when their event's turn comes;
+ * their JSON is kept as crossed.
+ */
+export function changedFacets(node: HTMLElement, taken: TakenFacet[]): Cell[] {
+  const set = facetsSet.get(node)!;
+  const out: Cell[] = [];
+  for (const { name, v, json } of taken) {
     if (set.get(name) === json) continue;
     set.set(name, json);
     forgetCell(node, name);

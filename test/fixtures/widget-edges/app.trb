@@ -10,6 +10,7 @@ stylize [
         facets: [selectedIds src]
         actions: [Fit2 none big loop nope setHTMLUnsafe]
     ]
+    pair: widget [tag: "edge-pair" picked: none facets: [picked]]
 ]
 
 log: copy []
@@ -29,6 +30,10 @@ view [
         on-menu [note reduce ['menu face/selected]]
         on-slow [wait 0.3  note 'slow]
         on-ping [note reduce ['ping event/detail]]
+    pair on-change [
+        if value = "slow" [wait 0.3]
+        note reduce ['pair value face/picked]
+    ]
     button "Start" [p/value: good]
     button "Ids" [p/selectedIds: [1 2]]
     button "Show ids" [show p/selectedIds]
