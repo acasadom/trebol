@@ -658,6 +658,12 @@ describe('modules and storage', () => {
     assert.equal(mold(spec), '[[a b] ["Gives back what it is given." file [file! string!]]]');
   });
 
+  test('values a .js module exports keep integers past 2^53 with every digit', async () => {
+    const host = fsHost();
+    const v = await runSource(host, 'js: import %big.js reduce [js/id js/rows js/small words-of js]', 'x.trb');
+    assert.equal(mold(v), '[9007199254740993 [9007199254740993 #(id: -9223372036854775808)] 1 [id rows small]]');
+  });
+
   test('a JavaScript exception or rejection is a Trebol error; lib gains no word', async () => {
     const host = fsHost();
     const id = (e: ObjectCell) => form(errorField(e, 'id')) === 'js-error';

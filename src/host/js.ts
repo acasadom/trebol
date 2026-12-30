@@ -171,7 +171,7 @@ export function jsModule(ns: Record<string, unknown>): ObjectCell | string {
     } else {
       let json: string | undefined;
       try {
-        json = JSON.stringify(x);
+        json = jsonOf(x);
       } catch {
         json = undefined;
       }

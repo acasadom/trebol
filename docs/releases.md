@@ -21,7 +21,8 @@ that extends the draw dialect without a change to Trebol. An app that never pain
   folder for `import 'trebol-paint` to find.
 
 - **An integer past 2^53 reaches JavaScript as a `BigInt`**, in a widget's value, props, facets, events and
-  actions, and in the arguments and results of a JavaScript module's functions, and comes back with every digit.
+  actions, and in the values a JavaScript module exports and the arguments and results of its functions, and comes back
+  with every digit.
   It was a number, rounded, so two such ids could become one.
 
 - **The page shows a short action's changes together.** An action longer than the scheduler's slice, a few
