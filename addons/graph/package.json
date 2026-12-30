@@ -1,0 +1,27 @@
+{
+  "name": "trebol-graph",
+  "version": "0.13.0",
+  "description": "A graph face for Trebol: nodes and the edges between them, laid out, moved around, chosen and opened",
+  "keywords": [
+    "trebol",
+    "graph",
+    "network"
+  ],
+  "homepage": "https://trebol-lang.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/acasadom/trebol.git",
+    "directory": "addons/graph"
+  },
+  "type": "module",
+  "trebol": "graph.trb",
+  "license": "Apache-2.0",
+  "files": [
+    "graph.trb",
+    "dist"
+  ],
+  "scripts": {
+    "build": "node --disable-warning=ExperimentalWarning ../../tools/build-addons.ts graph",
+    "prepack": "npm run build"
+  }
+}

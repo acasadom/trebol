@@ -54,3 +54,5 @@ jobs:
       # the add-on packages of addons/ go out with the same version (test/addons-version.test.ts)
       - run: npm stage publish
         working-directory: addons/paint
+      - run: npm stage publish
+        working-directory: addons/graph

@@ -308,7 +308,8 @@ The face's value is the element's `value` property, both ways: Trebol sets it, a
 any other: it is sent with the rest, and `required` and the rules check it. Any other event the element sends
 reaches the `on-` word of the same name with what it carries in `event/detail`: the element above sends
 `delight` for five stars. When what it carries is an object, each of its keys is a word of `event` too: an element
-that sends `expand` with `{row: {...}, kind: "node"}` gives `event/row` and `event/kind`. Two keys are left in
+that sends `expand` with `{row: {...}, kind: "node"}` gives `event/row` and `event/kind`, and its handler's `row`
+is that row, not the face's `selected`; an event that carries no `row` leaves `row` the face's `selected`. Two keys are left in
 `event/detail` alone: `type` and `detail`, as `event/type` is always the event's name and `event/detail` all it
 carries, so an element's own `type` is `event/detail/type`. So are keys that are not words, such as `"two words"`
 or `"2x"`: `select event/detail "two words"` reads one.

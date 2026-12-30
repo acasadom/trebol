@@ -9,7 +9,8 @@
 // and its .trb, under node_modules/<name>/, where the page looks for them; a package's own version of
 // another goes under its own node_modules/, as on disk. A package whose module is JavaScript (an add-on, as
 // trebol-paint) has its .js and .mjs copied next to the page at that path, as the folder's own .js are: a
-// browser imports a script from a server, never from inside the page.
+// browser imports a script from a server, never from inside the page. So does a package of Trebol code whose
+// .trb imports a module of its own by file (trebol-graph's `import %dist/graph.js`): that module's folder goes.
 //
 // The page has only the fonts its own text needs beyond Latin: Latin and Latin Extended always, the
 // Cyrillic, Greek and Vietnamese files only when some .trb has one of their letters. Other letters
@@ -77,26 +78,34 @@ async function filesOf(root: string, skip: string): Promise<string[]> {
   return out.sort();
 }
 
-/** The packages a source imports by name: the lit-word after each `import`, at any depth. */
-function packagesIn(src: string): string[] {
+/**
+ * What a source imports, at any depth, as loaded (so not what a comment or a text says): packages by name, the
+ * lit-word after `import`, and JavaScript modules by file, the .js or .mjs file after it.
+ */
+function importsIn(src: string): { packages: string[]; scripts: string[] } {
+  const out = { packages: [] as string[], scripts: [] as string[] };
   let code;
   try {
     code = load(src);
   } catch {
-    return [];
+    return out;
   }
-  const out: string[] = [];
   const walk = (cells: readonly Cell[]): void => {
     for (let i = 0; i < cells.length; i++) {
       const c = cells[i]!;
       const next = cells[i + 1];
-      if (c.t === K.Word && spell(c.sym).toLowerCase() === 'import' && next?.t === K.LitWord) out.push(spell(next.sym));
-      else if (c.t === K.Block || c.t === K.Paren) walk(c.s.data.slice(c.i));
+      if (c.t === K.Word && spell(c.sym).toLowerCase() === 'import' && next !== undefined) {
+        if (next.t === K.LitWord) out.packages.push(spell(next.sym));
+        else if (next.t === K.File && /\.m?js$/i.test(text(next as StringCell))) out.scripts.push(text(next as StringCell));
+      } else if (c.t === K.Block || c.t === K.Paren) walk(c.s.data.slice(c.i));
     }
   };
   walk(code.s.data.slice(code.i));
   return out;
 }
+
+/** The packages a source imports by name. */
+const packagesIn = (src: string): string[] => importsIn(src).packages;
 
 /** The folder of a package: node_modules/<name> in `from` or the nearest folder above it that has one. */
 function packageDir(from: string, name: string): string {
@@ -142,13 +151,23 @@ async function packagesOf(root: string, texts: Record<string, string>): Promise<
     // must be a plain file of the package, as filesOf takes no link
     const own = js ? relative(dir, resolve(dir, main)).split(sep).join('/') : '';
     if (js && !files.includes(own)) throw new Error(`the package ${name} names ${main} as its module, which is not a file of the package`);
-    const folder = own.includes('/') ? own.slice(0, own.lastIndexOf('/') + 1) : '';
+    const folderOf = (f: string): string => f.includes('/') ? f.slice(0, f.lastIndexOf('/') + 1) : '';
+    // the folders whose scripts go: the module's own, and those of the modules its .trb files import by file
+    const folders = new Set<string>(js ? [folderOf(own)] : []);
     for (const f of files) {
-      if (js && /\.m?js$/i.test(f) && f.startsWith(folder)) scripts.push({ from: join(dir, f), to: `${path}/${f}` });
       if (!f.endsWith('.trb') || f.endsWith('.test.trb')) continue;
       const src = await readFile(join(dir, f), 'utf8');
       out[`${path}/${f}`] = src;
-      for (const n of packagesIn(src)) todo.push({ name: n, from: dir, at: path });
+      const imports = importsIn(src);
+      for (const n of imports.packages) todo.push({ name: n, from: dir, at: path });
+      for (const m of imports.scripts) {
+        const to = relative(dir, resolve(dir, folderOf(f), m)).split(sep).join('/');
+        if (!files.includes(to)) throw new Error(`the package ${name} imports ${m} in ${f}, which is not a file of the package`);
+        folders.add(folderOf(to));
+      }
+    }
+    for (const f of files) {
+      if (/\.m?js$/i.test(f) && [...folders].some(d => f.startsWith(d))) scripts.push({ from: join(dir, f), to: `${path}/${f}` });
     }
   }
   return { texts: out, scripts };

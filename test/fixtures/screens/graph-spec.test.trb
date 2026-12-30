@@ -1,0 +1,84 @@
+Trebol [title: "Screen tests of a graph: signal plays the person, the facets read as the app left them"]
+
+"the graph with no nodes"
+[
+    f: face-of "Nothing in the workshop yet"
+    same? f shop
+]
+"nodes and edges"
+[
+    click "Load"
+    all [6 = length? shop/nodes  5 = length? shop/edges  shop/nodes/3/name = "Road bike"  shop/edges/4/type = 'NEEDS]
+]
+"choosing"
+[
+    click "Load"
+    signal 'shop 'select #(row: #(id: 3 labels: [Bike] name: "Road bike") kind: "node")
+    see "Node 3 Road bike"
+    shop/selected/id = 3
+]
+[
+    click "Load"
+    signal 'shop 'select #(row: #(id: 13 type: NEEDS from: 3 to: 5) kind: "edge")
+    see "Edge 13 of type NEEDS"
+    all [shop/selected/id = 13  shop/selected/from = 3  shop/selected/to = 5]
+]
+[
+    click "Load"
+    signal 'shop 'select #(row: #(id: 3 labels: [Bike] name: "Road bike") kind: "node")
+    signal 'shop 'select make map! reduce ['row none 'kind none]
+    see "Chose nothing none"
+    none? shop/selected
+]
+[
+    click "Load"
+    signal 'shop 'select #(row: [#(id: 1 labels: [Customer] name: "Ada Lovelace") #(id: 13 type: NEEDS from: 3 to: 5)] kind: "many")
+    see "2 chosen"
+    all [block? shop/selected  2 = length? shop/selected  shop/selected/2/from = 3]
+]
+"expanding, the app adding nodes from on-expand"
+[
+    click "Load"
+    signal 'shop 'expand #(row: #(id: 3 labels: [Bike] name: "Road bike"))
+    see "Expanded 3"
+    n: last shop/nodes
+    e: last shop/edges
+    all [7 = length? shop/nodes  6 = length? shop/edges  n/id = 103  e/from = 3  e/to = 103]
+]
+"the menu"
+[
+    click "Load"
+    signal 'shop 'select #(row: #(id: 3 labels: [Bike] name: "Road bike") kind: "node")
+    signal 'shop 'menu #(row: #(id: 3 labels: [Bike] name: "Road bike") x: 10 y: 10)
+    pick-menu 'shop "Unpin"
+    see "Picked unpin on 3"
+]
+"marking"
+[
+    click "Load"
+    click "Mark"
+    all [shop/highlight/nodes = [1 3]  shop/highlight/edges = [10]  shop/hide/nodes = [6]  6 = length? shop/nodes]
+]
+[
+    click "Load"
+    click "Mark"
+    click "Clear marks"
+    all [none? shop/highlight  0 = length? shop/hide  6 = length? shop/nodes]
+]
+"positions stay what the program set"
+[
+    click "Place"
+    click "Load"
+    shop/positions = reduce [reduce [1 -120.5 40.0 false] reduce [3 80.0 -12.5 true]]
+]
+"act gives none"
+[
+    click "Load"
+    click "Fit"
+    see "Fit gave none"
+]
+[none? act shop 'picture]
+[none? act shop 'fit-selection]
+[none? act/with shop 'unpin [5 6]]
+"what fails"
+[act shop 'zap]

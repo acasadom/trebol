@@ -37,8 +37,16 @@ import { extendDraw } from '../src/host/draw-ext.ts';
 
 const DOCS = fileURLToPath(new URL('../docs/', import.meta.url));
 const ROOT = join(DOCS, '..');
-const PAINT = join(ROOT, 'addons', 'paint');
-const PAINT_URL = 'file:///node_modules/trebol-paint/';
+const ADDONS = join(ROOT, 'addons');
+const PACKAGES = 'file:///node_modules/';
+/** The add-on package folder an address of the live pages' node_modules is in, and the path inside it. */
+function addOn(href: string): { dir: string; name: string; rest: string } | null {
+  if (!href.startsWith(PACKAGES)) return null;
+  const [pkg, ...rest] = href.slice(PACKAGES.length).split('/');
+  if (pkg === undefined || !pkg.startsWith('trebol-')) return null;
+  const name = pkg.slice('trebol-'.length);
+  return { dir: join(ADDONS, name), name, rest: rest.join('/') };
+}
 
 // what the browser host does, done here without a page: a view is drawn, nothing more
 let shown = 0;
@@ -128,12 +136,18 @@ async function runApp(code: string, where: string): Promise<void> {
   const loader = {
     base: 'file:///',
     // the add-on packages, as the site puts them in the live pages' folder (tools/site.ts)
-    read: (href: string) => readFile(href.startsWith(PAINT_URL) ? join(PAINT, href.slice(PAINT_URL.length)) : fileURLToPath(href), 'utf8'),
-    // its JavaScript is in docs/_media, which the site copies next to each live page; paint's is its source, a
-    // new copy each time so each app that imports it installs it
-    importJs: async (href: string) => href.startsWith(PAINT_URL)
-      ? { ...await import(pathToFileURL(join(PAINT, 'src', 'paint.ts')).href) as Record<string, unknown> }
-      : import(pathToFileURL(join(DOCS, '_media', basename(new URL(href).pathname))).href),
+    read: (href: string) => {
+      const a = addOn(href);
+      return readFile(a !== null ? join(a.dir, a.rest) : fileURLToPath(href), 'utf8');
+    },
+    // its JavaScript is in docs/_media, which the site copies next to each live page; an add-on's is its source,
+    // a new copy each time so each app that imports it installs it
+    importJs: async (href: string) => {
+      const a = addOn(href);
+      return a !== null
+        ? { ...await import(pathToFileURL(join(a.dir, 'src', `${a.name}.ts`)).href) as Record<string, unknown> }
+        : import(pathToFileURL(join(DOCS, '_media', basename(new URL(href).pathname))).href);
+    },
   };
   // each example starts without paint: one that draws with it says `import 'trebol-paint`
   extendDraw({ name: 'paint' });

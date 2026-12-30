@@ -9,6 +9,7 @@
 import { K, spell, toJson, blockOf, type ObjectCell, type WordCell } from '../../core/index.ts';
 import { get, str, flag } from './faces.ts';
 import { type Mounted, newId, fire, el } from './mount.ts';
+import { jsOf } from '../js-json.ts';
 import { fromJs, facetsSet, inTurn, readFacets, writeFacets, listenWidget, changedJson, forgetCell, safeProp } from './widget-talk.ts';
 import { required } from './fields.ts';
 import { setText } from './set-text.ts';
@@ -96,7 +97,7 @@ export function syncWidget(m: Mounted, err: string | null): void {
   const props = get(f, 'props');
   const propsJson = props.t === K.Object || props.t === K.Map ? toJson(props) : '{}';
   if (propsJson !== set.props) {
-    for (const [k, v] of Object.entries(JSON.parse(propsJson) as Record<string, unknown>)) {
+    for (const [k, v] of Object.entries(jsOf(propsJson) as Record<string, unknown>)) {
       if (!safeProp(k, v)) {
         console.warn(`Trebol: the widget prop ${k} is not set: it could run script or change what the element is`);
         continue;
@@ -112,7 +113,7 @@ export function syncWidget(m: Mounted, err: string | null): void {
   writeFacets(f, node);
   const valueJson = changedJson(node, 'value', get(f, 'value'));
   if (valueJson !== null && valueJson !== set.value) {
-    node.value = JSON.parse(valueJson) as unknown;
+    node.value = jsOf(valueJson);
     set.value = valueJson;
   }
   const disabled = flag(f, 'disabled');

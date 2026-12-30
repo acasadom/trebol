@@ -7,7 +7,7 @@
 //   pdf: import %pdf-tools.js
 //   pages: pdf/count-pages %contract.pdf
 //
-// Arguments and results cross as JSON, so text, numbers, blocks, maps, logic
+// Arguments and results cross as JSON (an integer past 2^53 as a BigInt), so text, numbers, blocks, maps, logic
 // and none keep their shape; a promise is awaited while other tasks run, and
 // a JavaScript exception is a Trebol error. A function's spec comes from its
 // parameters, or from a `spec` property written as Trebol source:
@@ -31,6 +31,7 @@ import {
   type Cell, type BlockCell, type ObjectCell, type NativeDef, type FuncDef, type Step, type Task,
 } from '../core/index.ts';
 import { schedulerOf, spawn, taskResult } from './scheduler.ts';
+import { jsOf, jsonOf } from './js-json.ts';
 
 type JsFunction = (...args: unknown[]) => unknown;
 
@@ -45,7 +46,7 @@ const call = registerNative({
   const name = f.def.name;
   let result: unknown;
   try {
-    result = fn(...f.args.map(a => (isCallable(a) ? callback(t, a) : JSON.parse(toJson(a)) as unknown)));
+    result = fn(...f.args.map(a => (isCallable(a) ? callback(t, a) : jsOf(toJson(a)))));
   } catch (e) {
     return throwError('script', 'js-error', `${name}: ${(e as Error)?.message ?? String(e)}`);
   }
@@ -75,7 +76,7 @@ function callback(t: Task, fn: Cell): (...xs: unknown[]) => Promise<unknown> {
     for (let i = 0; i < arity; i++) {
       let json: string | undefined;
       try {
-        json = xs[i] === undefined ? 'null' : JSON.stringify(xs[i]);
+        json = xs[i] === undefined ? 'null' : jsonOf(xs[i]);
       } catch {
         json = undefined;
       }
@@ -90,7 +91,7 @@ function callback(t: Task, fn: Cell): (...xs: unknown[]) => Promise<unknown> {
     const out = new Promise<unknown>((resolve, reject) => {
       taskResult(task).then(r => {
         try {
-          resolve(r.t === K.Unset ? undefined : JSON.parse(toJson(r)) as unknown);
+          resolve(r.t === K.Unset ? undefined : jsOf(toJson(r)));
         } catch (e) {
           reject(e);
         }
@@ -115,7 +116,7 @@ function toTrebol(r: unknown, name: string): Step {
   if (r === undefined) return value(NONE);
   let json: string | undefined;
   try {
-    json = JSON.stringify(r);
+    json = jsonOf(r);
   } catch {
     json = undefined;
   }

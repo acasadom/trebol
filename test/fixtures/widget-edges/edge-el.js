@@ -29,7 +29,8 @@ class EdgeProbe extends HTMLElement {
   set src(v) { log.src.push(v); }
   Fit2() { return 'fitted'; }
   none() { return undefined; }
-  big() { return 10n; }
+  big() { return 9007199254740993n; }
+  loop() { const a = {}; a.self = a; return a; }
   nope() { return Promise.reject(new Error('rejected inside')); }
   personValue(v) { this._value = v; this.dispatchEvent(new Event('change')); }
   personPick(ids) { this._ids = ids; this.dispatchEvent(new Event('change')); }

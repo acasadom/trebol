@@ -17,7 +17,12 @@ ui-widget-event: function [
         select [f/selected: :row]
         menu [f/selected: :row  exit]
     ]
-    fire-event f to word! join "on-" name fields
+    ; any other event that carries a row runs its handler with that row, as on-expand on a node
+    either all [map? :detail  find keys-of detail 'row] [
+        if h: handler-for f to word! join "on-" name [
+            run-handler/with/on f h make object! append reduce [quote type: to lit-word! name] fields :row
+        ]
+    ] [fire-event f to word! join "on-" name fields]
 ]
 
 ui-facets: function [

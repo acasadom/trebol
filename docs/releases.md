@@ -20,6 +20,16 @@ that extends the draw dialect without a change to Trebol. An app that never pain
   `import https://cdn.jsdelivr.net/npm/trebol-paint@<version>/dist/paint.js`. Such a page has no `node_modules/`
   folder for `import 'trebol-paint` to find.
 
+- **An integer past 2^53 reaches JavaScript as a `BigInt`**, in a widget's value, props, facets, events and
+  actions, and in the arguments and results of a JavaScript module's functions, and comes back with every digit.
+  It was a number, rounded, so two such ids could become one.
+
+- **The page shows a short action's changes together.** An action longer than the scheduler's slice, a few
+  milliseconds, was drawn as it went, so the page could show one face it set and not the next. Now the page is
+  drawn when no action is left in the middle of its work: each one ended or waits. Work that goes on for more
+  than a tenth of a second is still drawn as it goes, about ten times a second. `wait 0` has the page drawn at
+  that point.
+
 - **A widget's `change` runs `on-change` only when its value changed.** An element that sends `change` with the
   same value as before, for instance to say a facet changed, no longer runs it.
 
@@ -29,10 +39,18 @@ that extends the draw dialect without a change to Trebol. An app that never pain
   a versioned object (`host.version` is 1) through which it registers draw commands, pen kinds and hooks. See the
   add-on guide.
 - **Widgets share more than a value.** An element's event that carries an object gives each of its keys as a word
-  of `event`; `select` and `menu` sent by the element choose and open the context menu as on Trebol's own faces,
+  of `event`, and one that carries a `row` runs its handler with that row in `row`; `select` and `menu` sent by the element choose and open the context menu as on Trebol's own faces,
   and one widget's events are handled in the order they were sent. A style made from `widget` names `facets:`,
   fields kept in step with the element's properties both ways, and `actions:`, methods of the element the program
   calls with `act`. Screen tests send an element's events with `signal`.
+- **A graph, an add-on**: `npm install trebol-graph` and `import 'trebol-graph` give the `graph` face, a node-link
+  view of two blocks of rows, `nodes` and `edges`, laid out by itself, with rules of color, size and caption by
+  label and type, choosing, expanding, a context menu, the keyboard, `positions` to save and restore a workspace,
+  `highlight` and `hide`, and the actions `fit`, `fit-selection`, `unpin` and `picture`. See the graph page of
+  the UI tutorial. 1,000 nodes and 5,000 edges settle in 0.3 s in Chrome and WebKit (1.0 s in Chrome four times
+  slower), 10,000 nodes and 20,000 edges in about 4 s; panning and zooming keep the screen's frame rate. Where
+  each frame costs the browser a lot, a graph nobody touches takes fewer, longer frames, so it still rests in not much
+  more than the time its layout takes.
 - **A package's module may be JavaScript**: its `package.json` names it as `"trebol"`, and `trebol build` copies
   the `.js` files of that module's folder next to the built page.
 

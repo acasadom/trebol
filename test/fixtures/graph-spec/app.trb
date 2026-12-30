@@ -1,0 +1,62 @@
+Trebol [title: "Graph spec"]
+
+import 'trebol-graph
+
+runs: 0  sels: 0  exps: 0  menus: 0
+grow: false  thin: false
+
+four-nodes: [
+    #(id: 1 labels: [Customer] name: "Ada Lovelace")
+    #(id: 2 labels: [Bike] name: "Road bike")
+    #(id: 3 labels: [Repair] name: "Rear brake")
+    #(id: 4 labels: [Part] name: "Brake pads")
+]
+four-edges: [
+    #(id: 10 type: LINK from: 1 to: 2)
+    #(id: 11 type: LINK from: 2 to: 3)
+    #(id: 12 type: LINK from: 2 to: 4)
+]
+ids: func [r] [either block? r [collect [foreach x r [keep x/id]]] [all [r r/id]]]
+four: does [g/nodes: copy/deep four-nodes  g/edges: copy/deep four-edges  true]
+
+view [
+    global out: text "OUT 0 null"
+    global sel: text "SEL 0"
+    global ex: text "EXP 0"
+    global mn: text "MENU 0"
+    global code: field "Code"
+    button "Run" [
+        runs: runs + 1
+        run-b: load code/value
+        run-r: try [do either block? :run-b [run-b] [reduce [:run-b]]]
+        out/text: either error? :run-r [rejoin ["ERR " runs " " form :run-r]] [
+            run-j: try [to-json :run-r]
+            rejoin ["OUT " runs " " either error? :run-j [mold :run-r] [run-j]]
+        ]
+    ]
+    global graph g "Workshop" "Nothing here yet" [
+        caption name
+        label Customer [color red]
+        label Bike [color blue]
+        label Repair [color green]
+        label Part [color orange]
+        type LINK [color purple]
+        type ALT [color teal]
+        type LOOP [color yellow]
+    ] menu ["Open" open "Unpin" unpin] on-select [
+        sels: sels + 1
+        sel/text: rejoin ["SEL " sels "|" to-json event/kind "|" to-json ids row]
+        if all [thin map? row] [g/nodes: collect [foreach n g/nodes [if n/id <> row/id [keep n]]]]
+    ] on-expand [
+        exps: exps + 1
+        ex/text: rejoin ["EXP " exps "|" to-json row/id]
+        if grow [
+            append g/nodes make map! reduce ['id 100 + row/id 'labels [] 'name "New"]
+            append g/edges make map! reduce ['id 200 + row/id 'type 'LINK 'from row/id 'to 100 + row/id]
+            g/nodes: g/nodes  g/edges: g/edges
+        ]
+    ] on-menu [
+        menus: menus + 1
+        mn/text: rejoin ["MENU " menus "|" event/picked "|" to-json ids g/selected]
+    ]
+]

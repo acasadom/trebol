@@ -9,12 +9,13 @@ import { K, NONE, isSeries, spell, toJson, parseJson, native, value, throwError,
 import { get, str } from './faces.ts';
 import { byCtx, fire, showError } from './mount.ts';
 import { trebolEntries, openMenu } from './menus.ts';
+import { jsOf, jsonOf } from '../js-json.ts';
 
-/** A JavaScript value as Trebol's, as JSON carries it; none for what JSON cannot write. */
+/** A JavaScript value as Trebol's, as JSON carries it (a BigInt as a 64-bit integer); none for what JSON cannot write. */
 export function fromJs(x: unknown): Cell {
   let json: string | undefined;
   try {
-    json = JSON.stringify(x);
+    json = jsonOf(x);
   } catch {
     json = undefined;
   }
@@ -170,7 +171,7 @@ export function writeFacets(face: ObjectCell, node: HTMLElement): void {
     const json = changedJson(node, name, get(face, name));
     if (json === null || set.get(name) === json) continue;
     set.set(name, json);
-    const v = JSON.parse(json) as unknown;
+    const v = jsOf(json);
     if (!safeProp(name, v)) {
       console.warn(`Trebol: the widget facet ${name} is not set: it could run script or change what the element is`);
       continue;
@@ -201,7 +202,7 @@ export function listenWidget(face: ObjectCell, node: HTMLElement, names: string[
 function openWidgetMenu(face: ObjectCell, node: HTMLElement, detail: Cell): void {
   const menu = get(face, 'menu');
   if (menu.t !== K.Block || !node.isConnected) return;
-  const d = detail.t === K.Map ? (JSON.parse(toJson(detail)) as Record<string, unknown>) : {};
+  const d = detail.t === K.Map ? (jsOf(toJson(detail)) as Record<string, unknown>) : {};
   const r = node.getBoundingClientRect();
   const x = typeof d['x'] === 'number' ? d['x'] : r.left + 8;
   const y = typeof d['y'] === 'number' ? d['y'] : r.top + 8;
@@ -241,7 +242,7 @@ native('ui-act', '["Calls a method of the element of a widget and gives what it 
   if (method === everyElements(name)) {
     return throwError('script', 'invalid-arg', `act: ${name} is a method every element has, which act does not call`);
   }
-  const args = JSON.parse(toJson(f.args[2] as BlockCell)) as unknown[];
+  const args = jsOf(toJson(f.args[2] as BlockCell)) as unknown[];
   let answer: unknown;
   try {
     answer = (method as (...a: unknown[]) => unknown).apply(node, args);
@@ -257,7 +258,7 @@ native('ui-act', '["Calls a method of the element of a widget and gives what it 
         if (x === undefined || x === null) return NONE;
         let json: string | undefined;
         try {
-          json = JSON.stringify(x);
+          json = jsonOf(x);
         } catch {
           json = undefined;
         }
