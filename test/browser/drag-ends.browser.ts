@@ -1,0 +1,181 @@
+// A drag ends however the pointer goes, in headless Chromium against a real `trebol dev` server: an orbit, the
+// handle of a grid with `resize` and the grip of the dev tools each stop following the pointer when their capture
+// is lost or the button comes up where they never hear it, so a later move with no button changes nothing.
+
+import assert from 'node:assert/strict';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, test } from 'node:test';
+import { chromium, type Browser, type Page } from 'playwright';
+import { startDev, type Dev } from '../../tools/dev.ts';
+
+const APP = `Trebol [title: "Drags"]
+
+view [
+    orbit small [
+        focus a
+        nodes [a "Alpha" [primary] b "Beta" [accent] c "Gamma" [teal]]
+        edges [a b "Has" a c "Has"]
+    ] []
+    text "Below the orbit"
+    grid [small 1] resize [
+        panel "Left" [text "One"]
+        panel "Right" [text "Two"]
+    ]
+    text "Below the grid"
+    panel reorder [
+        text "Row one"
+        text "Row two"
+        text "Row three"
+    ] on-reorder [moved/text: "Moved"]
+    moved: text "Not moved"
+]
+`;
+
+let dir = '';
+let dev: Dev;
+let browser: Browser;
+let page: Page;
+const errors: string[] = [];
+
+before(async () => {
+  dir = await mkdtemp(join(tmpdir(), 'trebol-drags-'));
+  await writeFile(join(dir, 'app.trb'), APP);
+  dev = await startDev({ root: dir, port: 0 });
+  browser = await chromium.launch();
+  page = await browser.newPage({ viewport: { width: 1000, height: 900 } });
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(`http://localhost:${dev.port}/`);
+  await page.locator('.tb-orbit svg').waitFor();
+  await page.locator('.tb-grid-handle').waitFor();
+});
+
+after(async () => {
+  await browser?.close();
+  await dev?.close();
+  if (dir) await rm(dir, { recursive: true, force: true });
+});
+
+const camera = (): Promise<string | null> => page.locator('.tb-orbit svg > g').first().getAttribute('transform');
+
+/** The camera once it rests: a fit after a change moves it for a while. */
+async function restingCamera(): Promise<string | null> {
+  let last = await camera();
+  for (let i = 0; i < 50; i++) {
+    await page.waitForTimeout(100);
+    const now = await camera();
+    if (now === last) return now;
+    last = now;
+  }
+  assert.fail('the camera never rests');
+}
+
+async function centre(selector: string): Promise<{ x: number; y: number; w: number; h: number }> {
+  const b = await page.locator(selector).first().boundingBox();
+  assert.ok(b, `${selector} is on the page`);
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2, w: b.width, h: b.height };
+}
+
+/** Takes away the capture an element holds, as the page or the browser can: its release never reaches it. */
+const loseCapture = (selector: string): Promise<void> => page.evaluate(sel => {
+  const node = document.querySelector(sel)!;
+  // pointer 1 is the mouse in Chromium
+  if (node.hasPointerCapture(1)) node.releasePointerCapture(1);
+}, selector);
+
+test('an orbit whose capture is lost pans no more when the pointer moves with no button', async () => {
+  const o = await centre('.tb-orbit svg');
+  await page.mouse.move(o.x, o.y);
+  await page.mouse.down();
+  await page.mouse.move(o.x + 30, o.y + 10, { steps: 4 });
+  assert.equal(await page.locator('.tb-orbit svg.tb-orbit-panning').count(), 1, 'the drag pans');
+  await loseCapture('.tb-orbit svg');
+  const below = await centre('text=Below the grid');
+  await page.mouse.move(below.x, below.y);
+  await page.mouse.up();
+  assert.equal(await page.locator('.tb-orbit svg.tb-orbit-panning').count(), 0, 'losing the capture ends the drag');
+  const before = await restingCamera();
+  await page.mouse.move(o.x - 20, o.y - 20, { steps: 4 });
+  await page.mouse.move(o.x + 40, o.y + 20, { steps: 4 });
+  assert.equal(await camera(), before, 'a move with no button leaves the camera');
+});
+
+test('an orbit pressed and released outside it, before the drag took the pointer, pans no more', async () => {
+  const o = await centre('.tb-orbit svg');
+  // a press and a move too short to start a pan; the button comes up outside the orbit
+  await page.mouse.move(o.x, o.y);
+  await page.mouse.down();
+  await page.mouse.move(o.x + 2, o.y + 1);
+  const below = await centre('text=Below the grid');
+  await page.mouse.move(below.x, below.y);
+  await page.mouse.up();
+  const before = await restingCamera();
+  await page.mouse.move(o.x, o.y, { steps: 2 });
+  await page.mouse.move(o.x + 60, o.y + 30, { steps: 6 });
+  assert.equal(await camera(), before, 'hovering the orbit leaves the camera');
+  assert.equal(await page.locator('.tb-orbit svg.tb-orbit-panning').count(), 0);
+});
+
+test('a grid handle whose capture is lost stops dragging and keeps the width it reached', async () => {
+  const h = await centre('.tb-grid-handle');
+  await page.mouse.move(h.x, h.y);
+  await page.mouse.down();
+  await page.mouse.move(h.x + 80, h.y, { steps: 5 });
+  assert.equal(await page.locator('.tb-grid-handle.tb-dragging').count(), 1, 'the drag is on');
+  await loseCapture('.tb-grid-handle');
+  const below = await centre('text=Below the grid');
+  await page.mouse.move(below.x, below.y + 40);
+  await page.mouse.up();
+  assert.equal(await page.locator('.tb-grid-handle.tb-dragging').count(), 0, 'losing the capture ends the drag');
+  const kept = await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('trebol-grid:'))
+    .map(k => localStorage.getItem(k)));
+  assert.equal(kept.length, 1, 'the width the drag reached is kept');
+  assert.match(kept[0]!, /^\[\d+,null\]$/);
+});
+
+test('a row drag whose release the page never hears ends at the next move with no button, and moves nothing', async () => {
+  const from = await centre('text=Row one');
+  const to = await centre('text=Row three');
+  // something on the page swallows the release
+  await page.evaluate(() => {
+    const swallow = (e: Event): void => { e.stopImmediatePropagation(); removeEventListener('pointerup', swallow, true); };
+    addEventListener('pointerup', swallow, true);
+  });
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x, from.y + 20, { steps: 4 });
+  await page.mouse.move(to.x, to.y + to.h / 3, { steps: 6 });
+  assert.equal(await page.locator('html.tb-drag-active').count(), 1, 'the row is being dragged');
+  await page.mouse.up();
+  await page.mouse.move(to.x + 5, to.y + 5, { steps: 3 });
+  assert.equal(await page.locator('html.tb-drag-active').count(), 0, 'a move with no button ends the drag');
+  assert.equal(await page.getByText('Not moved', { exact: true }).count(), 1, 'nothing was moved');
+});
+
+test('the dev tools grip whose capture is lost resizes no more on hover, and keeps the height', async () => {
+  await page.keyboard.press('Control+Backquote');
+  await page.locator('.tb-dev-grip').waitFor();
+  const panelHeight = (): Promise<number> => page.evaluate(() =>
+    (document.querySelector('.tb-dev-tools') as HTMLElement).getBoundingClientRect().height);
+  const g = await centre('.tb-dev-grip');
+  await page.mouse.move(g.x, g.y);
+  await page.mouse.down();
+  await page.mouse.move(g.x, g.y - 100, { steps: 5 });
+  const reached = await panelHeight();
+  await loseCapture('.tb-dev-grip');
+  await page.mouse.move(g.x, 20);
+  await page.mouse.up();
+  const saved = await page.evaluate(() => Object.entries(sessionStorage)
+    .map(([, v]) => { try { return JSON.parse(v) as { height?: number }; } catch { return null; } })
+    .find(v => v !== null && typeof v === 'object' && typeof v.height === 'number')?.height ?? null);
+  assert.equal(saved, Math.round(reached), 'the height the drag reached is kept');
+  // hover the grip from its top to its bottom edge: the panel stays as it is
+  const now = await page.locator('.tb-dev-grip').boundingBox();
+  assert.ok(now);
+  await page.mouse.move(now.x + now.width / 2, now.y + 1);
+  await page.mouse.move(now.x + now.width / 2, now.y + now.height - 1, { steps: 3 });
+  assert.equal(await panelHeight(), reached, 'a move with no button leaves the height');
+  assert.deepEqual(errors, []);
+});

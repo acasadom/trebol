@@ -104,6 +104,8 @@ export function orbitCamera(m: Mounted, st: OrbitState): void {
   });
   svg.addEventListener('pointermove', ev => {
     if (drag === null || ev.pointerId !== drag.id) return;
+    // the button came up where the orbit never heard it (outside it, before the drag took the pointer)
+    if (ev.buttons === 0) { end(); return; }
     const dx = ev.clientX - drag.x;
     const dy = ev.clientY - drag.y;
     if (!st.dragged && Math.hypot(dx, dy) > 4) {
@@ -116,14 +118,19 @@ export function orbitCamera(m: Mounted, st: OrbitState): void {
       orbitApplyCam(st);
     }
   });
-  const end = (): void => {
+  function end(): void {
     drag = null;
     svg.classList.remove('tb-orbit-panning');
     // the click that ends a drag picks nothing
     setTimeout(() => { st.dragged = false; }, 0);
+  }
+  const release = (ev: PointerEvent): void => {
+    if (drag !== null && ev.pointerId === drag.id) end();
   };
-  svg.addEventListener('pointerup', end);
-  svg.addEventListener('pointercancel', end);
+  svg.addEventListener('pointerup', release);
+  svg.addEventListener('pointercancel', release);
+  // the orbit lost the pointer (taken from the page, or released): its release would never come
+  svg.addEventListener('lostpointercapture', release);
   svg.addEventListener('wheel', ev => {
     // the page scrolls past an orbit; with Ctrl (or a pinch), or when it fills the window, the wheel zooms
     if (!ev.ctrlKey && !ev.metaKey && !flag(m.face, 'fit')) return;

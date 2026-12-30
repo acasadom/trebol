@@ -248,6 +248,8 @@ export function onPointerDown(ev: PointerEvent): void {
 export function onPointerMove(ev: PointerEvent): void {
   const d = dragging;
   if (d === null || ev.pointerId !== d.id) return;
+  // the button came up where the page never heard it: the drag is over, and lands nowhere
+  if (ev.buttons === 0) return endDrag(false);
   if (!d.on) {
     const far = Math.hypot(ev.clientX - d.x, ev.clientY - d.y) > 5;
     if (!far) return;
