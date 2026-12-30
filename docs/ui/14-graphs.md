@@ -295,6 +295,6 @@ Panning and zooming kept the screen's rate in every case (a frame each 10 ms her
 at 10,000 nodes in Chrome 4x. Once at rest the graph asks for no frames at all.
 
 Where each frame costs the browser a lot besides the layout, as on a slow phone or a computer with no graphics
-card, a graph nobody touches moves in fewer, longer frames on its way to rest, so it rests in about the time its
-work takes and not several times that. While the person drags, pans, zooms or moves the pointer over it, the
+card, a graph nobody touches moves in fewer, longer frames on its way to rest, so it rests in not much more than
+the time its work takes, not several times that. While the person drags, pans, zooms or moves the pointer over it, the
 frames stay short and the graph answers at once.

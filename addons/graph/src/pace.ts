@@ -2,9 +2,9 @@
 // the canvas to the screen, the frame itself); on a slow machine that cost alone can be tens of milliseconds, and a
 // layout held to a few milliseconds a frame would then spend most of its time waiting for frames. So, while nobody
 // moves the graph, the ticks get about two thirds of each frame: on a fast machine that changes nothing, on a slow
-// one the graph comes to rest in about the time its work takes, in fewer and longer frames. While the person drags,
-// pans, zooms or uses the keys, the ticks keep to 12 ms a frame so the graph answers smoothly. However long the
-// frames, the layout never runs faster than it does at 60 frames a second, so it never looks hurried.
+// one the graph comes to rest in not much more than the time its work takes, in fewer and longer frames. While the
+// person drags, pans, zooms or uses the keys, the ticks keep to 12 ms a frame so the graph answers smoothly. However
+// long the frames, the layout never runs faster than it does at 60 frames a second, so it never looks hurried.
 
 /** What the frames so far say. Times are performance.now() milliseconds; 0 is none yet. */
 export interface Pace {
