@@ -365,8 +365,7 @@ Everything else that goes wrong is an error that names the method: one the style
 tests, so a test finds a misspelt name), one the element does not have, and one every element has, such as
 `insertAdjacentHTML`, `remove` or `focus`, even when the style names it, as `act` reaches only what the element's
 own class defines, by the spelling `actions:` gives it. So is a method that throws or a promise that rejects, a
-script error with the element's message, and an answer JSON cannot write, such as a `BigInt` or an object that
-holds itself, rather than a `none` that would hide it.
+script error with the element's message, and an answer JSON cannot write, such as an object that holds itself, rather than a `none` that would hide it.
 
 The `props` and facets of a widget are set on its element as properties, and they may come from data the app
 does not trust. The ones that take HTML or change what the element is (`innerHTML`, `outerHTML`, `srcdoc`,

@@ -23,3 +23,16 @@ test('a BigInt is written as its digits, and what comes in goes out the same', (
   }
   assert.equal(jsonOf(undefined), undefined);
 });
+
+test('a text spelled like the mark a BigInt crosses as stays that text, both ways', () => {
+  const texts = ['\u0000trebol-int:12', '\u0000trebol-int:abc', '\u0000trebol-str:x', '\u0000trebol-', 'a\u0000trebol-int:1'];
+  for (const t of texts) {
+    // alone, beside a BigInt, nested, and as a key
+    const x = [9007199254740993n, t, { [t]: t, deep: [t, 9223372036854775807n] }];
+    const json = jsonOf(x)!;
+    assert.deepEqual(JSON.parse(json.replace(/(-?\d{16,})/g, '"$1"')), ['9007199254740993', t, { [t]: t, deep: [t, '9223372036854775807'] }]);
+    assert.deepEqual(jsOf(json), x);
+    assert.deepEqual(jsOf(JSON.stringify([t, { [t]: 1 }])), [t, { [t]: 1 }]);
+    assert.equal(jsonOf([t, { [t]: 1 }]), JSON.stringify([t, { [t]: 1 }]));
+  }
+});
