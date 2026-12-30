@@ -37,7 +37,8 @@ that extends the draw dialect without a change to Trebol. An app that never pain
   view of two blocks of rows, `nodes` and `edges`, laid out by itself, with rules of color, size and caption by
   label and type, choosing, expanding, a context menu, the keyboard, `positions` to save and restore a workspace,
   `highlight` and `hide`, and the actions `fit`, `fit-selection`, `unpin` and `picture`. See the graph page of
-  the UI tutorial.
+  the UI tutorial. 1,000 nodes and 5,000 edges settle in 0.3 s in Chrome and WebKit (1.0 s in Chrome four times
+  slower), 10,000 nodes and 20,000 edges in about 4 s; panning and zooming keep the screen's frame rate.
 - **A package's module may be JavaScript**: its `package.json` names it as `"trebol"`, and `trebol build` copies
   the `.js` files of that module's folder next to the built page.
 

@@ -247,11 +247,19 @@ describe('1,000 nodes and 5,000 edges at 4x CPU', () => {
     const cdp = await o.page.context().newCDPSession(o.page);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
     try {
-      const t0 = Date.now();
+      // the time to rest is read in the page, from setting the facets to the element's change: polling through
+      // the app's Run button at 4x would add its own cost to what is measured
+      await o.page.evaluate(() => {
+        const w = window as unknown as { __gsRest: number };
+        w.__gsRest = 0;
+        document.querySelector('trebol-graph')!.addEventListener('change', () => { w.__gsRest ||= performance.now(); });
+      });
+      const t0 = await o.page.evaluate(() => performance.now());
       await run(o.page, 'g/nodes: big-nodes  g/edges: big-edges  true');
-      await until(async () => (await run(o.page, 'length? any [g/positions []]')) === 1000, 15000, 'the big graph comes to rest');
-      const took = Date.now() - t0;
+      await o.page.waitForFunction(() => (window as unknown as { __gsRest: number }).__gsRest > 0, undefined, { timeout: 15000 });
+      const took = await o.page.evaluate(t => (window as unknown as { __gsRest: number }).__gsRest - t, t0);
       assert.ok(took < 10000, `settled in ${took} ms`);
+      assert.equal(await run(o.page, 'length? any [g/positions []]'), 1000, 'every node has a place');
       const box = (await nth(o.page, 0).boundingBox())!;
       const c = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
       await o.page.evaluate(() => {

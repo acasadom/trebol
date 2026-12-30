@@ -274,5 +274,18 @@ and reads `nodes`, `edges`, `selected`, `highlight` and `hide` as the app left t
 
 ## How big
 
-A graph of 1,000 nodes and 5,000 edges moves and zooms smoothly and settles in about two seconds on a normal laptop;
-at 10,000 nodes it is still usable, with fewer captions. The [release notes](../releases) give the measured times.
+A graph of 1,000 nodes and 5,000 edges settles in a third of a second on a laptop and pans and zooms at the
+screen's own frame rate. Bigger graphs take longer to settle, while panning and zooming stay smooth: past 300 nodes
+on the screen the captions are left out, past 3,000 edges the arrowheads too.
+
+Measured on a laptop (Apple M5), from setting `nodes` and `edges` to the moment the graph comes to rest, the rows
+passed from Trebol included; "4x" is Chrome made four times slower, as a modest laptop:
+
+| Nodes, edges | Chrome | Chrome 4x | Safari's engine (WebKit) |
+|---|---|---|---|
+| 1,000, 5,000 | 0.3 s | 1.0 s | 0.3 s |
+| 5,000, 10,000 | 1.7 s | 8.4 s | 1.7 s |
+| 10,000, 20,000 | 3.9 s | 18.5 s | 4.2 s |
+
+Panning and zooming kept the screen's rate in every case (a frame each 10 ms here), with a slowest frame of 70 ms
+at 10,000 nodes in Chrome 4x. Once at rest the graph asks for no frames at all.
