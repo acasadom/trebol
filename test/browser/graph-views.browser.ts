@@ -262,6 +262,10 @@ describe('1,000 nodes and 5,000 edges at 4x CPU', () => {
       assert.equal(await run(o.page, 'length? any [g/positions []]'), 1000, 'every node has a place');
       const box = (await nth(o.page, 0).boundingBox())!;
       const c = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      await cdp.send('Performance.enable');
+      const layouts = async (): Promise<number> =>
+        ((await cdp.send('Performance.getMetrics')) as { metrics: Array<{ name: string; value: number }> }).metrics.find(m => m.name === 'LayoutCount')!.value;
+      const laidOut = await layouts();
       await o.page.evaluate(() => {
         const w = window as unknown as { __gsTimes: number[]; __gsOn: boolean };
         w.__gsTimes = []; w.__gsOn = true;
@@ -274,6 +278,8 @@ describe('1,000 nodes and 5,000 edges at 4x CPU', () => {
       await o.page.mouse.down();
       await o.page.mouse.move(box.x + 120, box.y + box.height - 60, { steps: 10 });
       await o.page.mouse.up();
+      // panning and zooming draw on the canvas alone: the page around is not laid out again
+      assert.ok((await layouts()) - laidOut <= 2, `the page was laid out ${(await layouts()) - laidOut} times`);
       const times = await o.page.evaluate(() => {
         const w = window as unknown as { __gsTimes: number[]; __gsOn: boolean };
         w.__gsOn = false;
