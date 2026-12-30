@@ -34,7 +34,7 @@ view [
             rejoin ["OUT " runs " " either error? :run-j [mold :run-r] [run-j]]
         ]
     ]
-    global graph g "Nothing here yet" [
+    global graph g "Workshop" "Nothing here yet" [
         caption name
         label Customer [color red]
         label Bike [color blue]

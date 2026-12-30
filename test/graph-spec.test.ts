@@ -145,7 +145,7 @@ view [
     const { clean, lines } = await problems(`Trebol [title: "Plain"]
 import 'trebol-graph
 view [
-    global graph shop "Nothing in the workshop yet" [caption name] menu ["Open" open] on-select [print row] on-expand [print row] on-menu [print event/picked]
+    global graph shop "Workshop" "Nothing in the workshop yet" [caption name] menu ["Open" open] on-select [print row] on-expand [print row] on-menu [print event/picked]
     graph other []
 ]
 `);

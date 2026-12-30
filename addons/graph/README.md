@@ -10,7 +10,7 @@ npm install trebol-graph
 ```
 import 'trebol-graph
 view [
-    global graph shop "Nothing in the workshop yet" [caption name label Customer [color teal]]
+    global graph shop "Workshop" "Nothing in the workshop yet" [caption name label Customer [color teal]]
 ]
 shop/nodes: [#(id: 1 labels: [Customer] name: "Ada Lovelace") #(id: 2 labels: [Bike] name: "Road bike")]
 shop/edges: [#(id: 10 type: RIDES from: 1 to: 2)]

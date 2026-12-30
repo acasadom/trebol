@@ -124,8 +124,9 @@ if value? 'stylize [stylize [
         nodes: none  edges: none  positions: none  highlight: none  hide: none
         facets: [nodes edges positions highlight hide]
         actions: [fit fit-selection unpin picture]
+        ; as every face: its first text is its label, the name a screen reader says; a second, the hint, what it
+        ; says when it has no nodes
         takes: [
-            hint: text "what it says when it has no nodes"
             look: block :graph-rules "its rules: caption, color-by, label Customer [...] and type RIDES [...]"
             done: :graph-done
         ]

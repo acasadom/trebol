@@ -111,6 +111,14 @@ test('the focused node has a focus ring, and a screen reader hears its caption, 
   assert.match(await liveText(o.page), /Ada Lovelace/);
 });
 
+test('a screen reader names the graph by its first text; the second is what it says when it has no nodes', async () => {
+  const o = await fresh();
+  const named = o.page.getByRole('application', { name: 'Workshop', exact: true });
+  assert.equal(await named.count(), 1, 'one graph named Workshop');
+  assert.equal(await named.getAttribute('aria-roledescription'), 'graph');
+  assert.equal(await named.evaluate(e => (e as unknown as { empty: string }).empty), 'Nothing here yet');
+});
+
 // ---------- rows that cannot be drawn ----------
 
 test('rows that cannot be drawn are left out and the console says which; the rest is drawn', async () => {

@@ -31,7 +31,7 @@ arrows between them. Each node has an `id`, a value of its own that no other nod
 ```trebol-ui
 import 'trebol-graph
 view [
-    global graph shop "Nothing in the workshop yet" [caption name]
+    global graph shop "Workshop" "Nothing in the workshop yet" [caption name]
 ]
 
 shop/nodes: [
@@ -51,8 +51,9 @@ shop/edges: [
 ]
 ```
 
-The word after `graph` names it, as a field's does (with `global`, the program reaches it by that word), and the
-string is what it says when it has no nodes. Each node
+The word after `graph` names it, as a field's does (with `global`, the program reaches it by that word). As a
+field's, its first string is its label, shown above it and said by a screen reader, and the second is the hint,
+what it says when it has no nodes. Each node
 is a circle with its caption under it, cut short with an ellipsis when it is long; each edge is a line with an
 arrowhead at its `to` end and its `type` along it. With no rules, the caption is the first of the fields `name`,
 `title` and `id` that the node has, and each label has a color of its own, taken from the theme's so it reads in
