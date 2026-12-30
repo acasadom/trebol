@@ -243,8 +243,9 @@ FAIL  app.test.trb:25:1  booking a repair
 ```
 
 Here the test forgot to choose a bike: the form keeps its submit disabled until every field is valid, and a
-person could not have clicked it either. An error in the app is told the same way, with the line of
-`app.trb` where it happened.
+person could not have clicked it either. A step on a face that cannot take it says what the face is instead,
+as `type: "Welcome" is a title, which type cannot be used on`. An error in the app is told the same way, with the
+line of `app.trb` where it happened.
 
 ## Where to go from here
 

@@ -34,7 +34,7 @@ test('click, type, choose and see act on the faces on show, and serve answers th
     '        ** User error: click: "Save" cannot be used now',
     '        ** At: app.test.trb:49:20',
     'FAIL  app.test.trb:50:1  what fails',
-    '        ** User error: type: nothing on the screen is "Welcome"',
+    '        ** User error: type: "Welcome" is a title, which type cannot be used on',
     '        ** At: app.test.trb:50:2',
     'FAIL  app.test.trb:51:1  what fails',
     '        ** User error: choose: "Size" has no option "Huge"',
