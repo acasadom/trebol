@@ -90,6 +90,8 @@ export function listen(g: Graph): void {
   g.addEventListener('pointerdown', ev => {
     hideTip();
     if (ev.pointerType === 'touch') {
+      // the first finger down: no other is on the screen, whatever ending the graph did not hear
+      if (ev.isPrimary) { touches.clear(); pinch = null; }
       touches.set(ev.pointerId, local(ev));
       if (touches.size === 2) {
         const [a, b] = [...touches.values()];
@@ -161,7 +163,11 @@ export function listen(g: Graph): void {
     }
   });
 
-  const end = (ev: PointerEvent, cancel: boolean): void => {
+  /**
+   * A pointer that ends, however it ends (let go, cancelled, its capture taken away): its contact goes, and a pinch
+   * with it; its press ends, with a click, a drop or a box chosen when it was let go.
+   */
+  const release = (ev: PointerEvent, cancel: boolean): void => {
     touches.delete(ev.pointerId);
     if (touches.size < 2) pinch = null;
     clearTimeout(longTimer);
@@ -178,16 +184,10 @@ export function listen(g: Graph): void {
       g.choose(idx.map(i => ({ kind: 'node' as const, key: g.graphNodes[i]!.key })));
     }
   };
-  g.addEventListener('pointerup', ev => end(ev, false));
-  g.addEventListener('pointercancel', ev => end(ev, true));
-  // the capture taken away before the pointer is let go (it may be let go outside the graph, unheard)
-  g.addEventListener('lostpointercapture', ev => {
-    const pr = press;
-    if (pr === null || pr.id !== ev.pointerId) return;
-    press = null;
-    clearTimeout(longTimer);
-    drop(pr);
-  });
+  g.addEventListener('pointerup', ev => release(ev, false));
+  g.addEventListener('pointercancel', ev => release(ev, true));
+  // the capture taken away before the pointer is let go: it may be let go outside the graph, unheard
+  g.addEventListener('lostpointercapture', ev => release(ev, true));
   g.addEventListener('pointerleave', hideTip);
 
   g.addEventListener('dblclick', ev => {

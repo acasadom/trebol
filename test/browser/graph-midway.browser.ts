@@ -332,6 +332,36 @@ test('a node dragged by a finger and a second finger put down: positions say whe
   await cdp.detach();
 });
 
+test('a finger whose capture is lost and lifted outside the graph leaves no contact behind: the next drag drags, no zoom', async () => {
+  const { o, cdp } = await touchFour();
+  await o.page.evaluate(() => {
+    const g = document.querySelector('.tb-widget')!;
+    g.addEventListener('pointerdown', e => { (window as unknown as { lastId: number }).lastId = (e as PointerEvent).pointerId; });
+  });
+  const to = await fingerDrag(o.page, cdp);
+  await o.page.evaluate(() => document.querySelector('.tb-widget')!.releasePointerCapture((window as unknown as { lastId: number }).lastId));
+  const r = (await graph(o.page).boundingBox())!;
+  const out = { x: r.x + r.width / 2, y: r.y + r.height + 30 };
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: out.x, y: out.y, id: 1 }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await droppedAt(o.page, to, 'capture lost');
+  const k0 = await o.page.evaluate(() => (document.querySelector('.tb-widget') as unknown as { view: { k: number } }).view.k);
+  for (const id of [2, 3]) {
+    const a = await onPage(o.page, id);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: a.x, y: a.y, id: 1 }] });
+    for (let k = 1; k <= 6; k++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: a.x + 5 * k, y: a.y + 5 * k, id: 1 }] });
+    await o.page.waitForTimeout(100);
+    const at = await graphAt(o.page, a.x + 30, a.y + 30);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    const ps = await settled(o.page, 4);
+    const n = posOf(ps, id)!;
+    assert.ok(n[3] === true && Math.hypot(n[1] - at.x, n[2] - at.y) < 1.5, `drag of node ${id} after: ${JSON.stringify(n)}, not ${at.x},${at.y}`);
+  }
+  const k1 = await o.page.evaluate(() => (document.querySelector('.tb-widget') as unknown as { view: { k: number } }).view.k);
+  assert.equal(k1, k0, 'no zoom');
+  await cdp.detach();
+});
+
 test('a node dragged by the mouse and the pointer capture lost before the button is let go outside: positions say where it was left', async () => {
   const o = await fresh();
   await run(o.page, 'four');
