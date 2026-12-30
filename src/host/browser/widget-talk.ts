@@ -123,9 +123,6 @@ export function forgetCell(node: HTMLElement, name: string): void {
   lastCells.get(node)?.delete(name);
 }
 
-/** The last JSON of each facet given to or read from each element, so only a change crosses. */
-export const facetsSet = new WeakMap<HTMLElement, Map<string, string>>();
-
 const queues = new WeakMap<HTMLElement, Promise<unknown>>();
 
 /**
@@ -138,64 +135,6 @@ export function inTurn(node: HTMLElement, job: () => Promise<unknown>): Promise<
   });
   queues.set(node, next);
   return next;
-}
-
-/** A facet as the element had it when it sent an event. */
-export type TakenFacet = { name: string; v: Cell; json: string };
-
-/** Each facet as the element has it now, read when its event comes, so its handler finds them as they were then. */
-export function takeFacets(face: ObjectCell, node: HTMLElement): TakenFacet[] {
-  const out: TakenFacet[] = [];
-  for (const name of namesOf(face, 'facets')) {
-    let x: unknown;
-    try {
-      x = (node as unknown as Record<string, unknown>)[name];
-    } catch (e) {
-      // a getter that fails: the field keeps what it had, the other facets are still read
-      console.warn(`Trebol: the widget facet ${name} could not be read: ${(e as Error)?.message ?? String(e)}`);
-      continue;
-    }
-    const v = fromJs(x);
-    out.push({ name, v, json: toJson(v) });
-  }
-  return out;
-}
-
-/**
- * The facets taken whose JSON differs from what last crossed, as [name value ...], when their event's turn comes;
- * their JSON is kept as crossed.
- */
-export function changedFacets(node: HTMLElement, taken: TakenFacet[]): Cell[] {
-  const set = facetsSet.get(node)!;
-  const out: Cell[] = [];
-  for (const { name, v, json } of taken) {
-    if (set.get(name) === json) continue;
-    set.set(name, json);
-    forgetCell(node, name);
-    out.push(wordOf(K.Word, name), v);
-  }
-  return out;
-}
-
-/** Sets on the element each facet whose field changed since last crossed. */
-export function writeFacets(face: ObjectCell, node: HTMLElement): void {
-  const set = facetsSet.get(node)!;
-  for (const name of namesOf(face, 'facets')) {
-    if (name.toLowerCase() === 'value') continue;
-    const json = changedJson(node, name, get(face, name));
-    if (json === null || set.get(name) === json) continue;
-    set.set(name, json);
-    const v = jsOf(json);
-    if (!safeProp(name, v)) {
-      console.warn(`Trebol: the widget facet ${name} is not set: it could run script or change what the element is`);
-      continue;
-    }
-    try {
-      (node as unknown as Record<string, unknown>)[name] = v;
-    } catch {
-      // a property the element will not take: the others still go
-    }
-  }
 }
 
 /** Listens to the element's events: select and menu always, any other the face has an on- word for. */
