@@ -23,13 +23,13 @@ export function fromJs(x: unknown): Cell {
   return typeof v === 'string' ? NONE : v;
 }
 
-/** The words of a block field of the face (facets, actions), lowercase. */
+/** The words of a block field of the face (facets, actions), spelled as written: they name properties and methods. */
 export function namesOf(face: ObjectCell, field: string): string[] {
   const b = get(face, field);
   if (b.t !== K.Block) return [];
   return (b as BlockCell).s.data.slice((b as BlockCell).i)
     .filter(w => w.t === K.Word || w.t === K.LitWord)
-    .map(w => spell((w as WordCell).sym).toLowerCase());
+    .map(w => spell((w as WordCell).sym));
 }
 
 /**
@@ -123,7 +123,7 @@ export function readFacets(face: ObjectCell, node: HTMLElement): Cell[] {
 export function writeFacets(face: ObjectCell, node: HTMLElement): void {
   const set = facetsSet.get(node)!;
   for (const name of namesOf(face, 'facets')) {
-    if (name === 'value') continue;
+    if (name.toLowerCase() === 'value') continue;
     const json = changedJson(node, name, get(face, name));
     if (json === null || set.get(name) === json) continue;
     set.set(name, json);

@@ -83,6 +83,14 @@ test('a handler that puts back the value it had before gives it to the element a
     assert.fail('the element kept the value the handler refused'));
 });
 
+test('a facet spelled in camelCase is set and read back by that spelling', async () => {
+  await click('Ids');
+  await until(async () => JSON.stringify(await onProbe('edgeLog.ids.at(-1)')) === '[1,2]');
+  await onProbe('probe().personPick([3])');
+  await click('Show ids');
+  await outIs(/^OUT \[3\]$/);
+});
+
 test('no errors on the page but the ones the tests asked for', () => {
   assert.deepEqual(errors.filter(e => !/^Trebol: the widget/.test(e)), []);
 });
