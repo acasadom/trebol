@@ -134,3 +134,19 @@ test('with motion reduced, a node taken away while the layout runs: the others g
   assert.ok(await stopped(o.page), 'the layout came to rest');
   assert.ok(moved(then, after) > 1500, `only ${moved(then, after)} of 2999 nodes moved after the change`);
 });
+
+test('the face taken off the page and put back while the layout runs: it goes on and comes to rest', async () => {
+  const o = await fresh();
+  await run(o.page, TREE(500));
+  await midLayout(o.page, 30);
+  await o.page.evaluate(() => {
+    const g = document.querySelector('.tb-widget')!;
+    const parent = g.parentNode!, next = g.nextSibling;
+    parent.removeChild(g);
+    parent.insertBefore(g, next);
+  });
+  const then = await now(o.page);
+  const after = await settled(o.page, 500);
+  assert.ok(await stopped(o.page), 'the layout came to rest');
+  assert.ok(moved(then, after) > 250, `only ${moved(then, after)} of 500 nodes moved after it came back`);
+});

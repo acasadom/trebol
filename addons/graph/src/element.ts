@@ -102,6 +102,8 @@ export function defineGraph(): void {
       this.setAttribute('aria-roledescription', 'graph');
       this.sized.observe(this);
       this.resize();
+      // back on the page at the same size: a layout cut short when it was taken off goes on
+      this.paint();
     }
 
     disconnectedCallback(): void {
