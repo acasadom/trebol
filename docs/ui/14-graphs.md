@@ -245,7 +245,8 @@ write %workspace.json to-json reduce [shop/positions]
 ```
 
 and setting it puts each node it names exactly there, so a saved workspace comes back as it was: the layout leaves
-those nodes where they are, and places only the nodes it does not name, around them. Later, a node that is not
+those nodes where they are, and places only the nodes it does not name, around them, also when `positions` comes
+while the nodes are still moving. Later, a node that is not
 pinned may move again to make room for new ones. A position for an id that is no node is ignored.
 
 ## Marking

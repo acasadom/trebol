@@ -150,3 +150,49 @@ test('the face taken off the page and put back while the layout runs: it goes on
   assert.ok(await stopped(o.page), 'the layout came to rest');
   assert.ok(moved(then, after) > 250, `only ${moved(then, after)} of 500 nodes moved after it came back`);
 });
+
+/**
+ * Sets on the page's graph what `set` gives (nodes, edges, positions, in one turn), and reads, before the layout's
+ * first step, how far each node of `ids` starts from node 1.
+ */
+async function startsFrom1(page: Page, set: string, ids: number[]): Promise<number[]> {
+  return page.evaluate(async ([set, ids]) => {
+    const g = document.querySelector('.tb-widget') as unknown as Record<string, unknown> & {
+      graphNodes: Array<{ key: string; x: number; y: number }>; onFrame(): void;
+    };
+    const frame = g.onFrame;
+    g.onFrame = () => undefined; // no step of the layout until read
+    Object.assign(g, (0, eval)(`(${set as string})`) as Record<string, unknown>);
+    await Promise.resolve();
+    const at = (id: number) => g.graphNodes.find(n => n.key === `n${id}`)!;
+    const one = at(1);
+    const out = (ids as number[]).map(id => Math.hypot(at(id).x - one.x, at(id).y - one.y));
+    g.onFrame = frame;
+    (g as unknown as { frame: number }).frame = 0;
+    (g as unknown as { paint(): void }).paint();
+    return out;
+  }, [set, ids] as const);
+}
+
+const TREE_JS = `{
+  nodes: Array.from({ length: 200 }, (_, i) => ({ id: i + 1, labels: [], name: 'N' + (i + 1) })),
+  edges: Array.from({ length: 199 }, (_, i) => ({ id: 10001 + i, type: 'LINK', from: i + 2, to: Math.floor((i + 1) / 2) + 1 })),
+  positions: [[1, 3000, 3000, true]] }`;
+
+test('positions set in the same turn as the nodes: the nodes they do not name start around the named ones', async () => {
+  const o = await fresh();
+  const d = await startsFrom1(o.page, TREE_JS, [2, 3]);
+  for (const x of d) assert.ok(x < 80, `a node joined to node 1 starts ${Math.round(x)} away from it`);
+  const ps = await settled(o.page, 200);
+  assert.deepEqual(ps.find(p => p[0] === 1), [1, 3000, 3000, true]);
+});
+
+test('positions set a turn after the nodes, while the layout runs: the others start again around them', async () => {
+  const o = await fresh();
+  await run(o.page, TREE(200));
+  await midLayout(o.page, 5);
+  const d = await startsFrom1(o.page, `{ positions: [[1, 3000, 3000, true]] }`, [2, 3]);
+  for (const x of d) assert.ok(x < 80, `a node joined to node 1 starts ${Math.round(x)} away from it`);
+  const ps = await settled(o.page, 200);
+  assert.deepEqual(ps.find(p => p[0] === 1), [1, 3000, 3000, true]);
+});

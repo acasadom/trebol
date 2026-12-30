@@ -150,7 +150,7 @@ export function defineGraph(): void {
 
     flush(): void {
       this.pending.flush = false;
-      let fresh = false, again = false, resume = false;
+      let fresh = false, again = false, resume = false, restart = false;
       let old = new Map<string, GNode>();
       if (this.pending.data) {
         this.pending.data = false;
@@ -169,13 +169,11 @@ export function defineGraph(): void {
         if (this.sim !== null && this.shape() !== shape) {
           // other nodes or edges while the layout runs (Trebol may set nodes and edges in two turns): it starts
           // again from where it started, so the places do not hang on when the rows came
-          this.restart();
+          restart = true;
         } else if (this.graphNodes.some(n => !n.placed)) {
           // new nodes: the others may move again to make room, unless pinned
           for (const n of this.graphNodes) n.held = false;
           fresh = !placedBefore;
-          this.origin = this.from(fresh ? 1 : 0.5);
-          seed(this.graphNodes, this.links(), hash);
           again = true;
         } else if (this.sim !== null) {
           // the layout was running over the nodes read before: it goes on over these, from where it was
@@ -185,6 +183,7 @@ export function defineGraph(): void {
           this.sim = null;
           this.autoFit = true;
           resume = false;
+          restart = false;
         }
       }
       if (this.pending.positions) {
@@ -199,12 +198,18 @@ export function defineGraph(): void {
           n.pinned = p[3] === true;
           n.held = true;
           n.placed = true;
+          // given while the layout runs: it starts again, so the nodes it placed go around this one
+          if (this.sim !== null && !again) { restart = true; resume = false; }
         }
         if (this.sim === null && !again) this.changed();
       }
-      // a running layout takes given places as they are, and those nodes stay
-      if (again) this.start(fresh ? 1 : 0.5);
-      else if (resume) this.resume(old);
+      // new nodes are placed after the given places are taken, so they go around them; given places stay
+      if (restart) this.restart();
+      else if (again) {
+        this.origin = this.from(fresh ? 1 : 0.5);
+        seed(this.graphNodes, this.links(), hash);
+        this.start(fresh ? 1 : 0.5);
+      } else if (resume) this.resume(old);
       this.paint();
     }
 
