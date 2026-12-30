@@ -289,7 +289,7 @@ passed from Trebol included; "4x" is Chrome made four times slower, as a modest 
 |---|---|---|---|
 | 1,000, 5,000 | 0.3 s | 1.0 s | 0.3 s |
 | 5,000, 10,000 | 1.7 s | 8.4 s | 1.7 s |
-| 10,000, 20,000 | 3.9 s | 18.5 s | 4.2 s |
+| 10,000, 20,000 | 3.9 s | 18.5 s | 4.1 s |
 
-Panning and zooming kept the screen's rate in every case (a frame each 10 ms here), with a slowest frame of 70 ms
+Panning and zooming kept the screen's rate in every case (a frame each 10 ms here), with a slowest frame of 80 ms
 at 10,000 nodes in Chrome 4x. Once at rest the graph asks for no frames at all.
