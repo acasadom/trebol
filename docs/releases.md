@@ -20,6 +20,10 @@ that extends the draw dialect without a change to Trebol. An app that never pain
   `import https://cdn.jsdelivr.net/npm/trebol-paint@<version>/dist/paint.js`. Such a page has no `node_modules/`
   folder for `import 'trebol-paint` to find.
 
+- **An integer past 2^53 reaches JavaScript as a `BigInt`**, in a widget's value, props, facets, events and
+  actions, and in the arguments and results of a JavaScript module's functions, and comes back with every digit.
+  It was a number, rounded, so two such ids could become one.
+
 - **A widget's `change` runs `on-change` only when its value changed.** An element that sends `change` with the
   same value as before, for instance to say a facet changed, no longer runs it.
 

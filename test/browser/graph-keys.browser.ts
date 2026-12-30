@@ -155,6 +155,25 @@ test('1 and "1" are two ids', async () => {
   assert.deepEqual(clean(o), []);
 });
 
+test('ids past 2^53 stay exact: two of them that a JavaScript number would make one are two nodes, given back as set', async () => {
+  const o = await fresh();
+  // 2^53 + 1 rounds to 2^53 as a JavaScript number
+  await run(o.page, `g/nodes: [#(id: 9007199254740993 labels: [Customer] name: "Odd") #(id: 9007199254740992 labels: [Bike] name: "Even")]
+    g/edges: [#(id: 9007199254740999 type: LINK from: 9007199254740993 to: 9007199254740992)]
+    g/positions: [[9007199254740993 -100 0 true] [9007199254740992 100 0 true]] true`);
+  await settled(o.page, 2);
+  assert.deepEqual(await run(o.page, 'collect [foreach p g/positions [keep rejoin [form first p " " form second p]]]'),
+    ['9007199254740993 -100', '9007199254740992 100']);
+  await tabIn(o.page);
+  const n = (await said(o.page, 'SEL')).n;
+  await o.page.keyboard.press('ArrowLeft');
+  await o.page.keyboard.press('Space');
+  await next(o.page, 'SEL', n);
+  const t = await o.page.getByText(/^SEL \d+/).innerText();
+  assert.match(t, /\|9007199254740993$/, `on-select got the id as set: ${t}`);
+  assert.deepEqual(clean(o), []);
+});
+
 // ---------- the layout ----------
 
 test('the same nodes and edges get the same layout every time', async () => {

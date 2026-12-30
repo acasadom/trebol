@@ -56,13 +56,20 @@ export interface GEdge {
   loop: number;
 }
 
-/** The key of an id: its value and kind, so 1 and "1" are two. */
+/**
+ * The key of an id: its value and kind, so 1 and "1" are two. An integer past 2^53 comes from Trebol as a BigInt,
+ * so it keeps every digit: a number key and a BigInt key of the same value never meet.
+ */
 export const keyOf = (id: unknown): string | null =>
-  typeof id === 'number' && Number.isFinite(id) ? `n${id}` : typeof id === 'string' ? `s${id}` : null;
+  typeof id === 'number' && Number.isFinite(id) ? `n${id}` : typeof id === 'bigint' ? `n${id}` : typeof id === 'string' ? `s${id}` : null;
 
-const shown = (id: unknown): string => JSON.stringify(id) ?? String(id);
+/** A value as JSON writes it, a BigInt as its digits. */
+export const json = (v: unknown): string | undefined =>
+  JSON.stringify(v, (_k, x: unknown) => typeof x === 'bigint' ? `\u0000${x}` : x)?.replace(/"\\u0000(-?\d+)"/g, '$1');
 
-const textOf = (v: unknown): string => typeof v === 'string' ? v : v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v);
+const shown = (id: unknown): string => json(id) ?? String(id);
+
+const textOf = (v: unknown): string => typeof v === 'string' ? v : v === null || v === undefined ? '' : typeof v === 'object' ? json(v) ?? '' : String(v);
 
 /** A row's field, its key matched without case, as Trebol's words are. */
 export function field(row: Row, name: string): unknown {
@@ -222,7 +229,7 @@ export function applyRules(rules: Rules | null, nodes: GNode[], edges: GEdge[]):
     const rule = chosen[i];
     const by = rule?.['color-by'] ?? rules?.['color-by'];
     const byValue = by === undefined ? undefined : field(n.row, by);
-    if (byValue !== undefined && byValue !== null) n.color = `c:${pick(JSON.stringify(byValue))}`;
+    if (byValue !== undefined && byValue !== null) n.color = `c:${pick(json(byValue) ?? '')}`;
     else if (rule?.color) n.color = rule.color;
     else n.color = n.labels.length > 0 ? `c:${pick(n.labels[0]!.toLowerCase())}` : '';
     n.r = number(rule?.size) ?? 12;

@@ -24,9 +24,9 @@ Without it, `graph` is a word the view does not know, and `trebol check` says so
 ## A graph
 
 A graph shows two blocks of rows, the same maps a table shows: its `nodes`, the things, and its `edges`, the
-arrows between them. Each node has an `id`, a value of its own that no other node has (a number or a text), and
-`labels`, a block of the kinds of thing it is; any other field is the node's own. Each edge has an `id`, a
-`type`, and `from` and `to`, the ids of the nodes it joins:
+arrows between them. Each node has an `id`, a value of its own that no other node has (a number, the 64-bit ids
+of a database too, or a text), and `labels`, a block of the kinds of thing it is; any other field is the node's
+own. Each edge has an `id`, a `type`, and `from` and `to`, the ids of the nodes it joins:
 
 ```trebol-ui
 import 'trebol-graph

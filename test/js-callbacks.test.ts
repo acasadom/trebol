@@ -33,6 +33,14 @@ describe('Trebol functions as JavaScript callbacks', () => {
     assert.equal(await run('cb/twice func [n] [#(a: [1 "b"])] 1'), '[#(a: [1 "b"]) #(a: [1 "b"])]');
   });
 
+  test('an integer past 2^53 crosses as a BigInt, each way, with every digit', async () => {
+    assert.equal(await run('cb/kind 9007199254740993'), '"bigint"');
+    assert.equal(await run('cb/kind 9007199254740991'), '"number"');
+    assert.equal(await run('cb/same [9007199254740993 -9223372036854775808 #(id: 9223372036854775807)]'),
+      '[9007199254740993 -9223372036854775808 #(id: 9223372036854775807)]');
+    assert.equal(await run('cb/back func [n] [n + 1] 9007199254740993'), '9007199254740994');
+  });
+
   test('missing arguments are none and extra ones are left out, as in JavaScript', async () => {
     assert.equal(await run('cb/with-args func [a b] [reduce [a b]]'), '[1 2]');
     assert.equal(await run('cb/with-args func [a b c d] [d]'), 'none');
