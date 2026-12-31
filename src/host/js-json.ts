@@ -43,90 +43,79 @@ export function jsOf(json: string): unknown {
   });
 }
 
-/** Whether `f`, a valueOf of a boxed kind, takes `v`: only a value of that kind has what it reads. */
-function boxedBy(f: () => unknown, v: object): boolean {
+/** Whether `v` holds what `f`, a valueOf of a boxed kind, reads: only a box of that kind does, whatever its tag says. */
+function holds(f: () => unknown, v: object): boolean {
+  // the error thrown for any other object is dropped: no stack to take (most of what it costs, where engines take one)
+  const E = Error as { stackTraceLimit?: number };
+  const limit = E.stackTraceLimit;
+  if (typeof limit === 'number') E.stackTraceLimit = 0;
   try {
     f.call(v);
     return true;
   } catch {
     return false;
+  } finally {
+    if (typeof limit === 'number') E.stackTraceLimit = limit;
   }
 }
 
-/** The box a value of a boxed kind is in, read from what only that kind holds: no tag or prototype can claim it. */
-function unbox(v: object): unknown {
-  if (boxedBy(String.prototype.valueOf, v)) return String.prototype.valueOf.call(v);
-  if (boxedBy(Number.prototype.valueOf, v)) return Number.prototype.valueOf.call(v);
-  if (boxedBy(Boolean.prototype.valueOf, v)) return Boolean.prototype.valueOf.call(v);
-  if (boxedBy(BigInt.prototype.valueOf, v)) return BigInt.prototype.valueOf.call(v);
+/**
+ * Whether `v` may be a box of a text, number, boolean or BigInt, told without throwing for the objects data is made
+ * of: an array never is, and a plain object is one only with a text's own length or no keys of its own (a box whose
+ * prototype was set to a plain one). Anything else may be, and `unboxed` asks it.
+ */
+function mayBeBox(v: object): boolean {
+  if (Array.isArray(v)) return false;
+  const p = Object.getPrototypeOf(v) as unknown;
+  if (p !== Object.prototype && p !== null) return true;
+  if (Object.hasOwn(v, 'length')) return true;
+  for (const _ in v) return false;
+  return true;
+}
+
+/**
+ * A box as JSON.stringify takes it out: a number or a text through its own conversion (valueOf, toString,
+ * Symbol.toPrimitive), a boolean or a BigInt as what it holds. Anything else as it is.
+ */
+function unboxed(v: object): unknown {
+  if (holds(Number.prototype.valueOf, v)) return +(v as unknown as number);
+  if (holds(String.prototype.valueOf, v)) return `${v as unknown as string}`;
+  if (holds(Boolean.prototype.valueOf, v)) return Boolean.prototype.valueOf.call(v);
+  if (holds(BigInt.prototype.valueOf, v)) return BigInt.prototype.valueOf.call(v);
   return v;
 }
 
 /**
- * A value as JSON.stringify writes it, past the replacer: a boxed text, number, boolean or BigInt as the primitive
- * it holds, and raw JSON of a text as that text. The replacer sees the value before JSON takes it out of its box,
- * so without this a boxed text would cross unescaped and a boxed BigInt would fail. `every` checks every object
- * for a box; otherwise only those whose tag says one, which a plain object or array answers at once.
+ * A JavaScript value as JSON text, a BigInt as its digits; undefined for what JSON cannot write. Throws on a cycle,
+ * and whatever a toJSON, a getter or a conversion of the data throws.
+ *
+ * One JSON.stringify, so every getter, toJSON and conversion of the data runs once, as JSON.stringify runs it.
+ * Its replacer sees each value after toJSON but before JSON takes a box apart, so it takes the boxes apart itself,
+ * with the same conversions, and hands JSON the primitive. Then a BigInt becomes a mark, a text that starts with
+ * the mark gets another in front, and a walk over the JSON turns the marks back: a BigInt into its digits, a text
+ * into itself. The one box this misses is a BigInt's with its prototype set to a plain one and keys of its own:
+ * JSON.stringify throws its TypeError for it, as it does for any BigInt.
  */
-function asWritten(v: unknown, every: boolean): unknown {
-  if (typeof v !== 'object' || v === null) return v;
-  const raw = JSON as unknown as { isRawJSON?: (x: unknown) => boolean };
-  if (raw.isRawJSON?.(v)) {
-    const r = JSON.parse((v as { rawJSON: string }).rawJSON) as unknown;
-    return typeof r === 'string' ? r : v;
-  }
-  // an array is never a box
-  if (Array.isArray(v)) return v;
-  if (every) return unbox(v);
-  switch (Object.prototype.toString.call(v)) {
-    case '[object String]': case '[object Number]': case '[object Boolean]': case '[object BigInt]': return unbox(v);
-    default: return v;
-  }
-}
-
-/** How many texts of a JSON text may start with the mark: every one does hold this, and a few others may. */
-function marksIn(json: string): number {
-  let n = 0;
-  for (let i = json.indexOf('"\\u0000trebol-'); i >= 0; i = json.indexOf('"\\u0000trebol-', i + 1)) n++;
-  return n;
-}
-
-/**
- * JSON.stringify with BigInts and texts that start with the mark marked; with the marks it put. With `every` false,
- * a box whose tag hides it is missed: a text in it crosses unescaped, and a BigInt in it fails.
- */
-function stringify(x: unknown, every: boolean): { json: string | undefined; marks: number; big: boolean } {
+export function jsonOf(x: unknown): string | undefined {
   let big = false;
-  let marks = 0;
+  const raw = JSON as unknown as { isRawJSON?: (x: unknown) => boolean };
   const json = JSON.stringify(x, (_k, w: unknown) => {
-    const v = asWritten(w, every);
+    let v = w;
+    if (typeof v === 'object' && v !== null) {
+      // raw JSON goes out as written: a text in it is still a text that may start with the mark
+      if (raw.isRawJSON?.(v)) {
+        const r = JSON.parse((v as { rawJSON: string }).rawJSON) as unknown;
+        return typeof r === 'string' && r.startsWith(MARK) ? STR + r : v;
+      }
+      if (mayBeBox(v)) v = unboxed(v);
+    }
     if (typeof v === 'bigint') {
       big = true;
-      marks++;
       return BIG + v.toString();
     }
-    if (typeof v === 'string' && v.startsWith(MARK)) {
-      marks++;
-      return STR + v;
-    }
+    if (typeof v === 'string' && v.startsWith(MARK)) return STR + v;
     return v;
   }) as string | undefined;
-  return { json, marks, big };
-}
-
-/** A JavaScript value as JSON text, a BigInt as its digits; undefined for what JSON cannot write. Throws on a cycle. */
-export function jsonOf(x: unknown): string | undefined {
-  let out: ReturnType<typeof stringify>;
-  try {
-    out = stringify(x, false);
-    // more texts start with the mark than were marked: one came from a box the tag hid; write again, every box seen
-    if (out.json !== undefined && marksIn(out.json) > out.marks) out = stringify(x, true);
-  } catch (e) {
-    // a BigInt in a box the tag hid, which JSON cannot write: again, every box seen (a cycle throws again)
-    if (!(e instanceof TypeError)) throw e;
-    out = stringify(x, true);
-  }
-  const { json, big } = out;
   if (json === undefined || !json.includes('"\\u0000trebol-')) return json;
   // a whole-token walk: a text that holds the mark in its middle is one token, never cut
   return json.replace(TOKENS, (t: string, key: string | undefined) => {
