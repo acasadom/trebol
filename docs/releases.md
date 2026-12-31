@@ -23,7 +23,8 @@ that extends the draw dialect without a change to Trebol. An app that never pain
 - **An integer past 2^53 reaches JavaScript as a `BigInt`**, in a widget's value, props, facets, events and
   actions, and in the values a JavaScript module exports and the arguments and results of its functions, and comes back
   with every digit.
-  It was a number, rounded, so two such ids could become one.
+  It was a number, rounded, so two such ids could become one. A value goes as `JSON.stringify` writes it: its
+  getters, `toJSON` and conversions run once each, and what one of them throws comes out as the error.
 
 - **The page shows a short action's changes together.** An action longer than the scheduler's slice, a few
   milliseconds, was drawn as it went, so the page could show one face it set and not the next. Now the page is
@@ -54,6 +55,13 @@ that extends the draw dialect without a change to Trebol. An app that never pain
   more than the time its layout takes.
 - **A package's module may be JavaScript**: its `package.json` names it as `"trebol"`, and `trebol build` copies
   the `.js` files of that module's folder next to the built page.
+
+### Fixed
+
+- **An orbit's drag goes as far as the pointer** from its first move, however few moves the browser sends, and a
+  drag or a zoom while the orbit glides to fit a change stops the glide and stays. A change or a resize while the
+  hand holds the view leaves it where the hand puts it. A drag ends when the pointer's capture is lost or its button
+  comes up outside, and a click or a tap on a neighbour's name picks it, as one on its circle does.
 
 ## 0.13.0
 
