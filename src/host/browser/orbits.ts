@@ -129,8 +129,11 @@ export function orbitCamera(m: Mounted, st: OrbitState): void {
   };
   svg.addEventListener('pointerup', release);
   svg.addEventListener('pointercancel', release);
-  // the orbit lost the pointer (taken from the page, or released): its release would never come
-  svg.addEventListener('lostpointercapture', release);
+  // the orbit lost the pointer (taken from the page, or released): its release would never come. A bubble
+  // under a finger holds it until the drag takes it, and that loss comes up here too: it is not the orbit's
+  svg.addEventListener('lostpointercapture', ev => {
+    if (ev.composedPath()[0] === svg) release(ev);
+  });
   svg.addEventListener('wheel', ev => {
     // the page scrolls past an orbit; with Ctrl (or a pinch), or when it fills the window, the wheel zooms
     if (!ev.ctrlKey && !ev.metaKey && !flag(m.face, 'fit')) return;

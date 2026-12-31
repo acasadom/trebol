@@ -118,6 +118,102 @@ test('an orbit pressed and released outside it, before the drag took the pointer
   assert.equal(await page.locator('.tb-orbit svg.tb-orbit-panning').count(), 0);
 });
 
+/** A page with a touch screen, and a finger moved on it as a real one is, through the browser's own input. */
+async function touchPage(): Promise<{ t: Page; finger: (type: 'touchStart' | 'touchMove' | 'touchEnd', x?: number, y?: number) => Promise<void> }> {
+  const t = await browser.newPage({ viewport: { width: 1000, height: 900 }, hasTouch: true });
+  t.on('pageerror', e => errors.push(String(e)));
+  await t.goto(`http://localhost:${dev.port}/`);
+  await t.locator('.tb-orbit-node').first().waitFor();
+  // the bubbles are born: a finger can land on one
+  await t.waitForFunction(() => [...document.querySelectorAll<SVGGElement>('.tb-orbit-node')].every(n => n.style.opacity === '1'));
+  // the finger's pointer, to take its capture away
+  await t.evaluate(() => {
+    document.querySelector('.tb-orbit svg')!.addEventListener('pointerdown', e => {
+      (window as unknown as { finger: number }).finger = (e as PointerEvent).pointerId;
+    });
+
+  });
+  const cdp = await t.context().newCDPSession(t);
+  const finger = async (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0): Promise<void> => {
+    await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
+  };
+  return { t, finger };
+}
+
+const panX = (t: Page): Promise<number> => t.locator('.tb-orbit svg > g').first().getAttribute('transform')
+  .then(v => Number(/translate\(([-\d.]+)/.exec(v ?? '')![1]));
+
+async function restingX(t: Page): Promise<number> {
+  let last = await panX(t);
+  for (let i = 0; i < 50; i++) {
+    await t.waitForTimeout(100);
+    const now = await panX(t);
+    if (now === last) return now;
+    last = now;
+  }
+  assert.fail('the camera never rests');
+}
+
+/**
+ * Where a finger starts: on a neighbour's circle, on the title of the focus (which lets the finger through to its
+ * circle), or on the orbit's background.
+ */
+async function startOn(t: Page, on: 'circle' | 'title' | 'background'): Promise<{ x: number; y: number }> {
+  await restingX(t);
+  const at = await t.evaluate(where => {
+    const svg = document.querySelector('.tb-orbit svg')!;
+    const r = svg.getBoundingClientRect();
+    if (where === 'background') return { x: r.left + 12, y: r.top + 12 };
+    // a neighbour, whose press would pick it; the focus has its title inside its circle
+    const name = where === 'circle' ? 'Gamma' : 'Alpha';
+    const node = [...document.querySelectorAll('.tb-orbit-node')].find(n => n.querySelector('title')?.textContent?.startsWith(name))!;
+    const b = node.querySelector(where === 'circle' ? 'circle.tb-orbit-body' : 'text.tb-orbit-title')!.getBoundingClientRect();
+    return { x: b.left + b.width / 2, y: where === 'circle' ? b.top + b.height * 0.2 : b.top + b.height / 2 };
+  }, on);
+  const hit = await t.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.localName ?? '', at);
+  assert.equal(hit, on === 'background' ? 'svg' : 'circle', `the finger starts on the ${on}`);
+  return at;
+}
+
+for (const on of ['circle', 'title', 'background'] as const) {
+  test(`a finger dragged from the ${on} of an orbit pans as far as it goes`, async () => {
+    const { t, finger } = await touchPage();
+    const p = await startOn(t, on);
+    await finger('touchStart', p.x, p.y);
+    const seen: number[] = [];
+    for (let d = 20; d <= 100; d += 20) {
+      await finger('touchMove', p.x + d, p.y);
+      seen.push(await panX(t));
+    }
+    await finger('touchEnd');
+    await t.close();
+    // the browser may keep the first few pixels of a touch; from then on the camera follows every step
+    const steps = seen.slice(2).map((x, i) => x - seen[i + 1]!);
+    assert.deepEqual(steps.map(Math.round), [20, 20, 20], `the camera followed the finger: ${seen.join(', ')}`);
+  });
+}
+
+test('a finger on an orbit whose capture is lost pans no more', async () => {
+  const { t, finger } = await touchPage();
+  const p = await startOn(t, 'circle');
+  await finger('touchStart', p.x, p.y);
+  for (let d = 20; d <= 60; d += 20) await finger('touchMove', p.x + d, p.y);
+  assert.equal(await t.locator('.tb-orbit svg.tb-orbit-panning').count(), 1, 'the finger pans');
+  await t.waitForFunction(() => document.querySelector('.tb-orbit svg')!.hasPointerCapture((window as unknown as { finger: number }).finger));
+  await t.evaluate(() => {
+    document.querySelector('.tb-orbit svg')!.releasePointerCapture((window as unknown as { finger: number }).finger);
+  });
+  await finger('touchMove', p.x + 70, p.y);
+  assert.equal(await t.locator('.tb-orbit svg.tb-orbit-panning').count(), 0, 'losing the capture ends the drag');
+  const x = await panX(t);
+  await finger('touchMove', p.x + 120, p.y);
+  await finger('touchMove', p.x + 160, p.y);
+  const after = await panX(t);
+  await finger('touchEnd');
+  await t.close();
+  assert.equal(after, x, 'the finger moves the camera no more');
+});
+
 test('a grid handle whose capture is lost stops dragging and keeps the width it reached', async () => {
   const h = await centre('.tb-grid-handle');
   await page.mouse.move(h.x, h.y);
