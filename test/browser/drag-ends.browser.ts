@@ -31,6 +31,11 @@ view [
         text "Row three"
     ] on-reorder [moved/text: "Moved"]
     moved: text "Not moved"
+    button "Grow" [map/data: [
+        focus a
+        nodes [a "Alpha" [primary] b "Beta" [accent] c "Gamma" [teal] d "Delta" [teal]]
+        edges [a b "Has" a c "Has" a d "Has"]
+    ]]
 ]
 `;
 
@@ -183,16 +188,18 @@ for (const on of ['circle', 'title', 'background'] as const) {
     const { t, finger } = await touchPage();
     const p = await startOn(t, on);
     await finger('touchStart', p.x, p.y);
+    const from = await panX(t);
     const seen: number[] = [];
     for (let d = 20; d <= 100; d += 20) {
       await finger('touchMove', p.x + d, p.y);
-      seen.push(await panX(t));
+      // Chromium hands a touch move to the page with the next frame
+      await t.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+      seen.push(await panX(t) - from);
     }
     await finger('touchEnd');
     await t.close();
-    // the browser may keep the first few pixels of a touch; from then on the camera follows every step
-    const steps = seen.slice(2).map((x, i) => x - seen[i + 1]!);
-    assert.deepEqual(steps.map(Math.round), [20, 20, 20], `the camera followed the finger: ${seen.join(', ')}`);
+    // once past the few pixels a press may wander, the camera is as far as the finger, the first ones included
+    assert.deepEqual(seen.map(Math.round), [20, 40, 60, 80, 100], `the camera followed the finger: ${seen.join(', ')}`);
   });
 }
 
@@ -215,6 +222,71 @@ test('a finger on an orbit whose capture is lost pans no more', async () => {
   await finger('touchEnd');
   await t.close();
   assert.equal(after, x, 'the finger moves the camera no more');
+});
+
+/** A page whose clock stands still unless the test moves it: a glide stays where the test leaves it. */
+async function stillPage(): Promise<Page> {
+  const t = await browser.newPage({ viewport: { width: 1000, height: 900 } });
+  t.on('pageerror', e => errors.push(String(e)));
+  await t.clock.install();
+  await t.goto(`http://localhost:${dev.port}/`);
+  await t.locator('.tb-orbit-node').first().waitFor();
+  return t;
+}
+
+/** Where the camera is before and after the mouse drags `d` pixels across the orbit's background in `steps` moves. */
+async function panBy(t: Page, d: number, steps: number): Promise<{ from: number; to: number }> {
+  const r = (await t.locator('.tb-orbit svg').boundingBox())!;
+  const at = { x: r.x + 12, y: r.y + 12 };
+  await t.mouse.move(at.x, at.y);
+  const from = await panX(t);
+  await t.mouse.down();
+  await t.mouse.move(at.x + d, at.y, { steps });
+  const to = await panX(t);
+  await t.mouse.up();
+  return { from, to };
+}
+
+for (const steps of [1, 2, 5]) {
+  test(`a drag of 100 pixels in ${steps} move${steps === 1 ? '' : 's'} pans the orbit 100 pixels`, async () => {
+    const t = await stillPage();
+    await t.clock.runFor(3000);
+    const { from, to } = await panBy(t, 100, steps);
+    await t.close();
+    assert.equal(Math.round(to - from), 100);
+  });
+
+  test(`a drag of 100 pixels in ${steps} move${steps === 1 ? '' : 's'} while the orbit glides pans it 100 pixels`, async () => {
+    const t = await stillPage();
+    // halfway through the glide that fits the first bubbles
+    await t.clock.runFor(300);
+    const { from, to } = await panBy(t, 100, steps);
+    await t.clock.runFor(3000);
+    const x = await panX(t);
+    await t.close();
+    assert.equal(Math.round(to - from), 100, 'the camera went as far as the mouse');
+    assert.equal(x, to, 'the glide did not take it back');
+  });
+}
+
+test('a change while the hand holds the orbit leaves the camera where the hand puts it', async () => {
+  const t = await stillPage();
+  await t.clock.runFor(3000);
+  const r = (await t.locator('.tb-orbit svg').boundingBox())!;
+  const at = { x: r.x + 12, y: r.y + 12 };
+  await t.mouse.move(at.x, at.y);
+  const from = await panX(t);
+  await t.mouse.down();
+  await t.mouse.move(at.x + 50, at.y, { steps: 2 });
+  await t.evaluate(() => [...document.querySelectorAll('button')].find(b => b.textContent === 'Grow')!.click());
+  await t.locator('.tb-orbit-node', { hasText: 'Delta' }).waitFor({ state: 'attached' });
+  await t.clock.runFor(3000);
+  assert.equal(Math.round(await panX(t) - from), 50, 'the change did not glide the camera away');
+  await t.mouse.move(at.x + 80, at.y);
+  const held = await panX(t);
+  await t.mouse.up();
+  await t.close();
+  assert.equal(Math.round(held - from), 80, 'the hand still moves it');
 });
 
 test('a drag while the orbit settles after a change pans, and the settling does not undo it', async () => {

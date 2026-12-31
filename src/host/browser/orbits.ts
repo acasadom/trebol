@@ -50,6 +50,8 @@ export interface OrbitState {
   /** The pick came from the keyboard: once redrawn, the focus goes back to the orbit. */
   byKey: boolean;
   dragged: boolean;
+  /** A hand holds the camera: a change redraws without gliding it away. */
+  panning: boolean;
   gradients: Map<string, [string, string]>;
   width: number;
   height: number;
@@ -72,7 +74,7 @@ export function buildOrbit(m: Mounted): HTMLElement {
   node.append(svg);
   const st: OrbitState = {
     svg, defs, world, lines, bubbles, vis: new Map(), edges: [], spec: readOrbit(NONE).spec, signature: '', page: 0, pageOf: null,
-    box: { x0: -100, y0: -100, x1: 100, y1: 100 }, placed: [], left: 0, cam: { x: 0, y: 0, s: 1 }, camFrom: null, camTo: null, anim: 0, picked: null, byKey: false, dragged: false,
+    box: { x0: -100, y0: -100, x1: 100, y1: 100 }, placed: [], left: 0, cam: { x: 0, y: 0, s: 1 }, camFrom: null, camTo: null, anim: 0, picked: null, byKey: false, dragged: false, panning: false,
     gradients: new Map(), width: 0, height: 0,
   };
   m.kids = st;
@@ -82,7 +84,11 @@ export function buildOrbit(m: Mounted): HTMLElement {
     if (svg.clientWidth === st.width && svg.clientHeight === st.height) return;
     st.width = svg.clientWidth;
     st.height = svg.clientHeight;
-    // a move under way ends where the new size fits; titles take the new zoom
+    // a move under way ends where the new size fits; titles take the new zoom. A hand on the camera keeps it
+    if (st.panning) {
+      orbitApplyCam(st);
+      return;
+    }
     const fit = fitCamera(st.width, st.height, st.box);
     if (st.camTo !== null) st.camTo = fit;
     else st.cam = fit;
@@ -96,10 +102,11 @@ export function buildOrbit(m: Mounted): HTMLElement {
 /** Drag to pan, Ctrl and the wheel (or a pinch) to zoom about the pointer, double click to fit again. */
 export function orbitCamera(m: Mounted, st: OrbitState): void {
   const { svg } = st;
-  let drag: { x: number; y: number; cx: number; cy: number; id: number } | null = null;
+  // where the pointer went down, and where the camera last followed it to
+  let drag: { x: number; y: number; lx: number; ly: number; id: number } | null = null;
   svg.addEventListener('pointerdown', ev => {
     if (ev.button !== 0) return;
-    drag = { x: ev.clientX, y: ev.clientY, cx: st.cam.x, cy: st.cam.y, id: ev.pointerId };
+    drag = { x: ev.clientX, y: ev.clientY, lx: ev.clientX, ly: ev.clientY, id: ev.pointerId };
     st.dragged = false;
   });
   svg.addEventListener('pointermove', ev => {
@@ -112,18 +119,22 @@ export function orbitCamera(m: Mounted, st: OrbitState): void {
       st.dragged = true;
       svg.setPointerCapture(ev.pointerId);
       svg.classList.add('tb-orbit-panning');
-      // the hand takes the camera from a fit under way, from where it is now: the fit would undo the pan
+      st.panning = true;
+      // the hand takes the camera from a fit under way, which would undo the pan
       st.camFrom = st.camTo = null;
-      drag.cx = st.cam.x - dx;
-      drag.cy = st.cam.y - dy;
     }
     if (st.dragged) {
-      st.cam = { ...st.cam, x: drag.cx + dx, y: drag.cy + dy };
+      // the camera moves as far as the pointer did since it last followed it, the first time since the press:
+      // it keeps up however few moves the browser sends, from wherever a fit or a zoom left it
+      st.cam = { ...st.cam, x: st.cam.x + ev.clientX - drag.lx, y: st.cam.y + ev.clientY - drag.ly };
+      drag.lx = ev.clientX;
+      drag.ly = ev.clientY;
       orbitApplyCam(st);
     }
   });
   function end(): void {
     drag = null;
+    st.panning = false;
     svg.classList.remove('tb-orbit-panning');
     // the click that ends a drag picks nothing
     setTimeout(() => { st.dragged = false; }, 0);
@@ -269,11 +280,13 @@ export function orbitRender(m: Mounted, st: OrbitState): void {
   }
   st.width = st.svg.clientWidth;
   st.height = st.svg.clientHeight;
-  st.camFrom = { ...st.cam };
-  st.camTo = fitCamera(st.width || 600, st.height || 480, lay.box);
+  const fit = fitCamera(st.width || 600, st.height || 480, lay.box);
+  // a hand on the camera keeps it: the new bubbles come where the pan leaves them
+  st.camFrom = st.panning ? null : { ...st.cam };
+  st.camTo = st.panning ? null : fit;
   st.placed = lay.placed;
   st.left = lay.left;
-  orbitDressAll(m, st, st.camTo.s);
+  orbitDressAll(m, st, st.panning ? st.cam.s : fit.s);
   st.bubbles.append(...lay.placed.map(p => st.vis.get(p.key)!.g));
   st.picked = null;
   orbitAnimate(st, mayMove(m.el) ? 900 : 0);
