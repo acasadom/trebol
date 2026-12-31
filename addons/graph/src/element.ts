@@ -272,8 +272,10 @@ export function defineGraph(): void {
       this.quiet = sim;
       const slice = (): void => {
         if (this.quiet !== sim) return;
-        // another layout, or motion on again: the frames go on with it
-        if (this.sim !== sim || !this.motion.matches) { this.quiet = null; return; }
+        if (this.sim !== sim) { this.quiet = null; return; }
+        // motion on again: the frames go on with the layout, now; the media query's change event comes only with a
+        // frame, and on a slow machine none may be coming
+        if (!this.motion.matches) { this.quiet = null; this.paint(); return; }
         const t0 = performance.now();
         for (const n of this.graphNodes) n.fixed = n.pinned || n.held;
         while (running(sim) && performance.now() - t0 < 30) tick(sim);
@@ -329,6 +331,8 @@ export function defineGraph(): void {
           this.changed();
         }
       }
+      // motion off, seen by the frame before its change event: the layout goes on quietly
+      if (this.sim !== null && this.motion.matches) this.settleQuietly(this.sim);
       if (this.sim === null || !this.motion.matches) this.render();
       if (this.sim !== null && !this.motion.matches) { frameEnd(this.pace, performance.now()); this.paint(); }
     }

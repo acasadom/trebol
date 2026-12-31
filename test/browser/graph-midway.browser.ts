@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { chromium, type Browser, type CDPSession, type Page } from 'playwright';
 import type { Dev } from '../../tools/dev.ts';
-import { serve, open, run, settled, positions, posOf, type Opened, type Pos } from './graph.ts';
+import { serve, open, run, settled, until, positions, posOf, type Opened, type Pos } from './graph.ts';
 
 const graph = (page: Page) => page.locator('.tb-widget').first();
 
@@ -398,6 +398,28 @@ test('motion turned on while the layout runs with none: it goes on and comes to 
   await settled(o.page, 3000, 'g', 30000);
   assert.ok(await stopped(o.page), 'the layout came to rest');
 });
+
+test('motion turned on while a slow machine lays out with none: the layout goes on in frames, with no event to wait for', async () => {
+  // a race of the browser's: three tries, so a loss shows
+  for (let i = 0; i < 3; i++) await slowSwitch();
+});
+
+async function slowSwitch(): Promise<void> {
+  const o = await fresh('reduce');
+  // a slow machine: a slice of the quiet layout is waiting when motion comes on, and sees it before any frame does
+  const cdp = await o.page.context().newCDPSession(o.page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 20 });
+  await run(o.page, TREE(3000));
+  await midLayout(o.page, 30);
+  const ticks = (): Promise<number> =>
+    o.page.evaluate(() => (document.querySelector('.tb-widget') as unknown as { sim: { ticks: number } | null }).sim?.ticks ?? Infinity);
+  const before = await ticks();
+  await o.page.emulateMedia({ reducedMotion: 'no-preference' });
+  await until(async () => (await ticks()) > before + 5, 20000, 'the layout went on in frames after motion came on');
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  await settled(o.page, 3000, 'g', 30000);
+  assert.ok(await stopped(o.page), 'the layout came to rest');
+}
 
 /** The graph's view: its zoom and where its origin is on the face. */
 const viewOf = (page: Page): Promise<{ k: number; tx: number; ty: number }> =>
