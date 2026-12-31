@@ -19,6 +19,9 @@ that extends the draw dialect without a change to Trebol. An app that never pain
 - **A page that brings Trebol from a CDN imports paint by its address**, with Trebol's version:
   `import https://cdn.jsdelivr.net/npm/trebol-paint@<version>/dist/paint.js`. Such a page has no `node_modules/`
   folder for `import 'trebol-paint` to find.
+- **An add-on goes with its own Trebol.** `trebol-paint` and `trebol-graph` have Trebol's version and name
+  `trebol` of that version as an optional peer: npm refuses them next to an older `trebol`, and installs them alone
+  for a page that brings Trebol from a CDN.
 
 - **An integer past 2^53 reaches JavaScript as a `BigInt`**, in a widget's value, props, facets, events and
   actions, and in the values a JavaScript module exports and the arguments and results of its functions, and comes back

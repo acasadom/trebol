@@ -20,6 +20,14 @@
     "graph.trb",
     "dist"
   ],
+  "peerDependencies": {
+    "trebol": "^0.13.0"
+  },
+  "peerDependenciesMeta": {
+    "trebol": {
+      "optional": true
+    }
+  },
   "scripts": {
     "build": "node --disable-warning=ExperimentalWarning ../../tools/build-addons.ts graph",
     "prepack": "npm run build"
