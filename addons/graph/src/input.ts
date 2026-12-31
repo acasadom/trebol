@@ -11,7 +11,7 @@ const TIP_DELAY = 500;
 type Press =
   | { mode: 'node'; key: string; at: Pt; moved: boolean; shift: boolean; id: number }
   | { mode: 'edge'; at: Pt; moved: boolean; shift: boolean; id: number }
-  | { mode: 'pan'; at: Pt; tx: number; ty: number; moved: boolean; shift: boolean; id: number }
+  | { mode: 'pan'; at: Pt; last: Pt; moved: boolean; shift: boolean; id: number }
   | { mode: 'box'; at: Pt; moved: boolean; shift: boolean; id: number };
 
 export function listen(g: Graph): void {
@@ -78,14 +78,26 @@ export function listen(g: Graph): void {
     g.menuAt(client.x, client.y);
   };
 
+  /**
+   * A press that ends with no click (the touch cancelled, a second finger, the pointer taken away): a node dragged
+   * stays where it was left and Trebol reads it back there; a box drawn goes.
+   */
+  const drop = (pr: Press): void => {
+    if (pr.mode === 'node' && pr.moved) g.changed();
+    else if (pr.mode === 'box' && g.box !== null) { g.box = null; g.paint(); }
+  };
+
   g.addEventListener('pointerdown', ev => {
     hideTip();
     if (ev.pointerType === 'touch') {
+      // the first finger down: no other is on the screen, whatever ending the graph did not hear
+      if (ev.isPrimary) { touches.clear(); pinch = null; }
       touches.set(ev.pointerId, local(ev));
       if (touches.size === 2) {
         const [a, b] = [...touches.values()];
         pinch = { d: Math.hypot(a!.x - b!.x, a!.y - b!.y) || 1, k: g.view.k };
         clearTimeout(longTimer);
+        if (press !== null) drop(press);
         press = null;
         return;
       }
@@ -98,7 +110,7 @@ export function listen(g: Graph): void {
     if (h?.kind === 'node') press = { mode: 'node', key: g.graphNodes[h.i]!.key, ...base };
     else if (h?.kind === 'edge') press = { mode: 'edge', ...base };
     else if (ev.shiftKey) press = { mode: 'box', ...base };
-    else press = { mode: 'pan', tx: g.view.tx, ty: g.view.ty, ...base };
+    else press = { mode: 'pan', last: p, ...base };
     try { g.setPointerCapture(ev.pointerId); } catch { /* a pointer the page no longer has */ }
     if (ev.pointerType === 'touch') {
       const client = { x: ev.clientX, y: ev.clientY };
@@ -142,7 +154,10 @@ export function listen(g: Graph): void {
       g.autoFit = false;
       g.paint();
     } else if (press.mode === 'pan') {
-      g.view = { k: g.view.k, tx: press.tx + p.x - press.at.x, ty: press.ty + p.y - press.at.y };
+      // as far as the pointer went since the view last followed it (the press, the first time): a fit or a zoom
+      // since then stays, and the hand moves on from it
+      g.view = { k: g.view.k, tx: g.view.tx + p.x - press.last.x, ty: g.view.ty + p.y - press.last.y };
+      press.last = p;
       g.autoFit = false;
       g.paint();
     } else if (press.mode === 'box') {
@@ -151,14 +166,18 @@ export function listen(g: Graph): void {
     }
   });
 
-  const end = (ev: PointerEvent, cancel: boolean): void => {
+  /**
+   * A pointer that ends, however it ends (let go, cancelled, its capture taken away): its contact goes, and a pinch
+   * with it; its press ends, with a click, a drop or a box chosen when it was let go.
+   */
+  const release = (ev: PointerEvent, cancel: boolean): void => {
     touches.delete(ev.pointerId);
     if (touches.size < 2) pinch = null;
     clearTimeout(longTimer);
     const pr = press;
     if (pr === null || pr.id !== ev.pointerId) return;
     press = null;
-    if (cancel) { g.box = null; g.paint(); return; }
+    if (cancel) { drop(pr); return; }
     const p = local(ev);
     if (!pr.moved) { click(pr.at, pr.shift); return; }
     if (pr.mode === 'node') g.changed();
@@ -168,8 +187,10 @@ export function listen(g: Graph): void {
       g.choose(idx.map(i => ({ kind: 'node' as const, key: g.graphNodes[i]!.key })));
     }
   };
-  g.addEventListener('pointerup', ev => end(ev, false));
-  g.addEventListener('pointercancel', ev => end(ev, true));
+  g.addEventListener('pointerup', ev => release(ev, false));
+  g.addEventListener('pointercancel', ev => release(ev, true));
+  // the capture taken away before the pointer is let go: it may be let go outside the graph, unheard
+  g.addEventListener('lostpointercapture', ev => release(ev, true));
   g.addEventListener('pointerleave', hideTip);
 
   g.addEventListener('dblclick', ev => {
@@ -192,7 +213,7 @@ export function listen(g: Graph): void {
     }
     if (performance.now() - touchMenu < 1000 || (ev as PointerEvent).pointerType === 'touch') return;
     // the menu key on some systems sends only this, with the pointer nowhere
-    if (ev.button !== 2 && g.focusKey !== null && g.nodeAt.has(g.focusKey)) { keyMenuOnFocus(); return; }
+    if (ev.button !== 2 && focusIndex() >= 0) { keyMenuOnFocus(); return; }
     menu(local(ev), { x: ev.clientX, y: ev.clientY });
   });
 
@@ -207,7 +228,11 @@ export function listen(g: Graph): void {
 
   // ---------- the keyboard ----------
 
-  const focusIndex = (): number => (g.focusKey === null ? -1 : g.nodeAt.get(g.focusKey) ?? -1);
+  /** The focused node, if it is there and shown; -1 if not (an arrow then takes the node nearest the middle). */
+  const focusIndex = (): number => {
+    const i = g.focusKey === null ? -1 : g.nodeAt.get(g.focusKey) ?? -1;
+    return i >= 0 && g.nodeShown(i) ? i : -1;
+  };
   const setFocus = (i: number): void => {
     g.focusKey = g.graphNodes[i]!.key;
     // keep it on the screen

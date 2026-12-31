@@ -10,12 +10,13 @@ import { K, spell, toJson, blockOf, type ObjectCell, type WordCell } from '../..
 import { get, str, flag } from './faces.ts';
 import { type Mounted, newId, fire, el } from './mount.ts';
 import { jsOf } from '../js-json.ts';
-import { fromJs, facetsSet, inTurn, readFacets, writeFacets, listenWidget, changedJson, forgetCell, safeProp } from './widget-talk.ts';
+import { inTurn, listenWidget, safeProp } from './widget-talk.ts';
+import { takeSent, hearSent, toElement, writeFacets, VALUE } from './widget-sync.ts';
 import { required } from './fields.ts';
 import { setText } from './set-text.ts';
 
-/** What was last given to or taken from each widget, as JSON, so a repaint sets only what changed. */
-export const widgetSet = new WeakMap<HTMLElement, { value: string; props: string }>();
+/** The props last given to each widget, as JSON, so a repaint sets only what changed. */
+const propsSet = new WeakMap<HTMLElement, string>();
 
 /** Events every face has, which the host listens to itself. */
 export const FACE_EVENTS = new Set(['on-change', 'on-focus', 'on-unfocus', 'on-over', 'on-dbl-click', 'on-key', 'on-end',
@@ -46,21 +47,17 @@ export function buildWidget(face: ObjectCell, m: Mounted): HTMLElement {
   error.id = `${id}-error`;
   error.setAttribute('aria-live', 'polite');
   node.setAttribute('aria-describedby', error.id);
-  widgetSet.set(node, { value: '', props: '' });
-  facetsSet.set(node, new Map());
+  propsSet.set(node, '');
   node.addEventListener('change', ev => {
     if (ev.target !== node) return;
-    const v = fromJs((node as unknown as { value?: unknown }).value);
-    const json = toJson(v);
-    const set = widgetSet.get(node)!;
+    // value and facets together, as the element has them now, when it sends this change (widget-sync.ts)
+    const sent = takeSent(face, node);
     void inTurn(node, async () => {
-      // the facets first, so on-change finds them as the element has them
-      const facets = readFacets(face, node);
+      // the facets first, so on-change finds them with the value
+      const facets = hearSent(node, sent, false);
       if (facets.length > 0) await fire('ui-facets', face, blockOf(K.Block, facets));
-      if (json === set.value) return;
-      set.value = json;
-      forgetCell(node, 'value');
-      await fire('ui-input', face, v);
+      const value = hearSent(node, sent, true);
+      if (value.length > 0) await fire('ui-input', face, value[1]!);
     });
   });
   const events = get(face, 'events');
@@ -93,10 +90,9 @@ export function syncWidget(m: Mounted, err: string | null): void {
   m.label!.hidden = t === '';
   m.label!.classList.toggle('tb-required', required(f));
   const node = m.box! as HTMLElement & { value?: unknown; disabled?: boolean; readOnly?: boolean };
-  const set = widgetSet.get(node)!;
   const props = get(f, 'props');
   const propsJson = props.t === K.Object || props.t === K.Map ? toJson(props) : '{}';
-  if (propsJson !== set.props) {
+  if (propsJson !== propsSet.get(node)) {
     for (const [k, v] of Object.entries(jsOf(propsJson) as Record<string, unknown>)) {
       if (!safeProp(k, v)) {
         console.warn(`Trebol: the widget prop ${k} is not set: it could run script or change what the element is`);
@@ -108,14 +104,11 @@ export function syncWidget(m: Mounted, err: string | null): void {
         // a property the element will not take (read-only, or its setter refuses the value): the others still go
       }
     }
-    set.props = propsJson;
+    propsSet.set(node, propsJson);
   }
   writeFacets(f, node);
-  const valueJson = changedJson(node, 'value', get(f, 'value'));
-  if (valueJson !== null && valueJson !== set.value) {
-    node.value = jsOf(valueJson);
-    set.value = valueJson;
-  }
+  const valueJson = toElement(node, VALUE, get(f, 'value'));
+  if (valueJson !== null) node.value = jsOf(valueJson);
   const disabled = flag(f, 'disabled');
   node.toggleAttribute('disabled', disabled);
   if ('disabled' in node) node.disabled = disabled;

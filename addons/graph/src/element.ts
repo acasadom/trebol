@@ -2,39 +2,13 @@
 // and its props (rules, empty) as properties, listens to its select, expand and menu events, reads the facets back
 // when it sends change (each time the nodes come to rest and after a drag), and calls its actions.
 
-import { readNodes, readEdges, applyRules, keyOf, hash, type GNode, type GEdge, type Rules } from './model.ts';
+import { readNodes, readEdges, applyRules, keyOf, hash, marks, type GNode, type GEdge, type Rules } from './model.ts';
 import { makeSim, tick, running, seed, type Sim } from './layout.ts';
 import { fitView, toScreen, type View, type Pt } from './geometry.ts';
 import { draw, type Scene } from './draw.ts';
 import { listen } from './input.ts';
 import { newPace, touch, restartPace, frameBudget, frameEnd } from './pace.ts';
-
-const CSS = `
-:host { display: block; position: relative; width: 100%; min-width: 320px; height: 360px; min-height: 160px; box-sizing: border-box;
-  border: 1px solid var(--tb-border, #ccc); border-radius: 4px; outline: none; touch-action: none;
-  user-select: none; -webkit-user-select: none; overflow: hidden; }
-:host(:focus-visible) { outline: 2px solid var(--tb-focus, Highlight); outline-offset: 2px; }
-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.tip { position: absolute; pointer-events: none; max-width: 240px; padding: 4px 8px; border-radius: 4px;
-  font: 12px/1.35 inherit; color: var(--tb-text, #222); background: var(--tb-raised, #fff);
-  border: 1px solid var(--tb-border, #ccc); box-shadow: 0 2px 6px rgb(0 0 0 / 0.12); white-space: pre-line; }
-.tip[hidden] { display: none; }
-.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-`;
-
-/** The ids a highlight or hide map gives, by kind, as keys. */
-function marks(v: unknown): { nodes: Set<string>; edges: Set<string> } {
-  const out = { nodes: new Set<string>(), edges: new Set<string>() };
-  if (v === null || typeof v !== 'object' || Array.isArray(v)) return out;
-  for (const kind of ['nodes', 'edges'] as const) {
-    const ids = (v as Record<string, unknown>)[kind];
-    for (const id of Array.isArray(ids) ? ids : []) {
-      const k = keyOf(id);
-      if (k !== null) out[kind].add(k);
-    }
-  }
-  return out;
-}
+import { CSS } from './css.ts';
 
 export type Chosen = { kind: 'node' | 'edge'; key: string };
 
@@ -65,6 +39,8 @@ export function defineGraph(): void {
     view: View = { k: 1, tx: 0, ty: 0 };
     autoFit = true;
     sim: Sim | null = null;
+    /** The layout settling with no drawing (motion off), if one is. */
+    quiet: Sim | null = null;
     /** Where the running layout started: its alpha and the places the nodes had before new ones were seeded. */
     origin: { alpha: number; at: Map<string, [number, number]> } | null = null;
     frame = 0;
@@ -106,13 +82,15 @@ export function defineGraph(): void {
       if (this.style.minWidth === '') this.style.minWidth = '320px';
       this.setAttribute('aria-roledescription', 'graph');
       this.sized.observe(this);
+      this.motion.addEventListener('change', this.onMotion);
       this.resize();
       // back on the page at the same size: a layout cut short when it was taken off goes on
-      this.paint();
+      this.onMotion();
     }
 
     disconnectedCallback(): void {
       this.sized.disconnect();
+      this.motion.removeEventListener('change', this.onMotion);
       if (this.frame !== 0) cancelAnimationFrame(this.frame);
       this.frame = 0;
       restartPace(this.pace);
@@ -130,7 +108,13 @@ export function defineGraph(): void {
     get highlight(): unknown { return this.rawHighlight; }
     set highlight(v: unknown) { this.rawHighlight = v; this.lit = marks(v); this.paint(); }
     get hide(): unknown { return this.rawHide; }
-    set hide(v: unknown) { this.rawHide = v; this.hiddenMarks = marks(v); this.paint(); }
+    set hide(v: unknown) {
+      this.rawHide = v;
+      this.hiddenMarks = marks(v);
+      // the keyboard's place leaves a node hidden: shown again, it is not focused unless an arrow takes it
+      if (this.focusKey !== null && this.hiddenMarks.nodes.has(this.focusKey)) this.focusKey = null;
+      this.paint();
+    }
     get rules(): unknown { return this.rulesValue; }
     set rules(v: unknown) {
       this.rulesValue = v !== null && typeof v === 'object' ? v as Rules : null;
@@ -276,15 +260,28 @@ export function defineGraph(): void {
       else this.paint();
     }
 
+    /** Motion turned off or on (or the face back on the page): the running layout goes on the way it now asks. */
+    onMotion = (): void => {
+      if (this.sim !== null && this.motion.matches) this.settleQuietly(this.sim);
+      else this.paint();
+    };
+
     /** With motion off: the layout runs in slices with no drawing, and the nodes show where they settle. */
     settleQuietly(sim: Sim): void {
+      if (this.quiet === sim) return;
+      this.quiet = sim;
       const slice = (): void => {
-        if (this.sim !== sim) return;
+        if (this.quiet !== sim) return;
+        if (this.sim !== sim) { this.quiet = null; return; }
+        // motion on again: the frames go on with the layout, now; the media query's change event comes only with a
+        // frame, and on a slow machine none may be coming
+        if (!this.motion.matches) { this.quiet = null; this.paint(); return; }
         const t0 = performance.now();
         for (const n of this.graphNodes) n.fixed = n.pinned || n.held;
         while (running(sim) && performance.now() - t0 < 30) tick(sim);
         if (running(sim)) { setTimeout(slice, 0); return; }
         this.sim = null;
+        this.quiet = null;
         if (this.autoFit) this.fitAll();
         this.paint();
         this.changed();
@@ -334,6 +331,8 @@ export function defineGraph(): void {
           this.changed();
         }
       }
+      // motion off, seen by the frame before its change event: the layout goes on quietly
+      if (this.sim !== null && this.motion.matches) this.settleQuietly(this.sim);
       if (this.sim === null || !this.motion.matches) this.render();
       if (this.sim !== null && !this.motion.matches) { frameEnd(this.pace, performance.now()); this.paint(); }
     }

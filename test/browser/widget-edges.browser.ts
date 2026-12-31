@@ -132,6 +132,57 @@ test("a long handler makes the widget's later events wait for it", async () => {
   assert.ok(log.indexOf('slow') < log.indexOf('[ping "late"]'), log);
 });
 
+test('each change gives on-change the value and the facets the element had when it sent it', async () => {
+  await onProbe('pair().send(["A", 10], ["B", 20])');
+  let log = await logHas('[pair "B" 20]');
+  assert.match(log, /\[pair "A" 10\] \[pair "B" 20\]/);
+  // also while the handler of an earlier change is still waiting
+  await onProbe('pair().send(["slow", 1], ["C", 30], ["D", 40])');
+  log = await logHas('[pair "D" 40]');
+  assert.match(log, /\[pair "slow" 1\] \[pair "C" 30\] \[pair "D" 40\]/);
+});
+
+/** Waits until Trebol's pair face and its element both hold `value` and `picked`. */
+async function pairIs(value: string, picked: number): Promise<void> {
+  const want = `OUT [${JSON.stringify(value)} ${picked}]`;
+  let last = '';
+  await until(async () => {
+    await click('Pair state');
+    last = `${await text('OUT|ERR')} / element ${JSON.stringify(await onProbe('[pair().value, pair().picked]'))}`;
+    return last === `${want} / element ${JSON.stringify([value, picked])}`;
+  }, 5000).catch(() => assert.fail(`pair never held ${value} ${picked} on both sides: ${last}`));
+}
+const writes = (): Promise<unknown> => onProbe('pair().writes.splice(0)');
+
+test('a handler that writes back while later changes wait: Trebol and the element end the same, with the last change', async () => {
+  await onProbe('pair().send(["start", 0])');
+  await pairIs('start', 0);
+  // a facet written at once, while a later change waits
+  await writes();
+  await onProbe('pair().send(["A", 10], ["B", 20])');
+  await logHas('[pair "B" 20]');
+  await pairIs('B', 20);
+  // the value is never set back to an older one while the later change waits
+  assert.ok(!JSON.stringify(await writes()).includes('"value","A"'), 'value A was set back on the element');
+  // the value written at once
+  await onProbe('pair().send(["V", 1], ["W", 2])');
+  await logHas('[pair "W" 2]');
+  await pairIs('W', 2);
+  // a facet written after a wait, while a later change waits
+  await onProbe('pair().send(["late", 1], ["E", 5])');
+  await logHas('[pair "E" 5]');
+  await pairIs('E', 5);
+  // the value written after a wait, while a later change waits
+  await onProbe('pair().send(["Vlate", 1], ["X", 6])');
+  await logHas('[pair "X" 6]');
+  await pairIs('X', 6);
+  // with no later change, the facet written reaches the element
+  await onProbe('pair().send(["solo", 1])');
+  await logHas('[pair "solo" 1]');
+  await pairIs('solo', 55);
+  assert.deepEqual(errors, []);
+});
+
 test("a right click on an element that sends its own menu opens one menu, the element's", async () => {
   await page.locator('edge-probe').click({ button: 'right' });
   await until(async () => (await openMenus()).length >= 1);

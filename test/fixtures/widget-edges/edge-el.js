@@ -39,3 +39,23 @@ class EdgeProbe extends HTMLElement {
 customElements.define('edge-probe', EdgeProbe);
 
 window.probe = () => document.querySelector('edge-probe');
+
+// Sends changes one after another, each with its own value and facet, faster than Trebol handles them; keeps what
+// Trebol sets on it, to tell its writes from its own.
+class EdgePair extends HTMLElement {
+  constructor() { super(); this._value = null; this._picked = null; this.writes = []; }
+  get value() { return this._value; }
+  set value(v) { this._value = v; this.writes.push(['value', v]); }
+  get picked() { return this._picked; }
+  set picked(v) { this._picked = v; this.writes.push(['picked', v]); }
+  send(...pairs) {
+    for (const [value, picked] of pairs) {
+      this._value = value;
+      this._picked = picked;
+      this.dispatchEvent(new Event('change'));
+    }
+  }
+}
+customElements.define('edge-pair', EdgePair);
+
+window.pair = () => document.querySelector('edge-pair');

@@ -63,6 +63,38 @@ test('the menu key opens the menu of the focused node, chosen first', async () =
   assert.deepEqual([picked.kind, picked.ids], ['open', 1]);
 });
 
+test('a focused node hidden: Space, Enter and the menu key do nothing to it; an arrow takes a node shown', async () => {
+  const o = await fresh();
+  await four(o.page);
+  await tabIn(o.page);
+  for (let i = 0; i < 3; i++) await o.page.keyboard.press('ArrowLeft');
+  await run(o.page, 'g/hide: #(nodes: [1]) true');
+  await graph(o.page).focus();
+  const sel = (await said(o.page, 'SEL')).n, exp = (await said(o.page, 'EXP')).n;
+  await o.page.keyboard.press('Space');
+  await o.page.keyboard.press('Enter');
+  await o.page.keyboard.press('ContextMenu');
+  await o.page.waitForTimeout(700);
+  // the menu key of some systems sends only a context menu event, with the pointer nowhere
+  await graph(o.page).dispatchEvent('contextmenu', { button: 0, clientX: 0, clientY: 0 });
+  await o.page.waitForTimeout(400);
+  const s = await said(o.page, 'SEL');
+  assert.ok(s.n === sel || (s.kind === null && s.ids === null), `nothing chose the hidden node: ${JSON.stringify(s)}`);
+  assert.equal((await said(o.page, 'EXP')).n, exp, 'Enter expanded no node');
+  await o.page.keyboard.press('Escape');
+  await run(o.page, 'g/hide: none true');
+  await graph(o.page).focus();
+  const n = (await said(o.page, 'SEL')).n;
+  await o.page.keyboard.press('Space');
+  await o.page.waitForTimeout(400);
+  assert.equal((await said(o.page, 'SEL')).n, n, 'the focus left the node when it was hidden, and does not come back with it');
+  await o.page.keyboard.press('ArrowLeft');
+  await o.page.keyboard.press('Space');
+  const got = await next(o.page, 'SEL', n);
+  assert.equal(got.kind, 'node', 'an arrow takes a node again');
+  assert.deepEqual(clean(o), []);
+});
+
 test('+ and - zoom, 0 fits; Tab goes out of the graph', async () => {
   const o = await fresh();
   const s0 = await four(o.page);

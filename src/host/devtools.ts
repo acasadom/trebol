@@ -168,14 +168,19 @@ export function resizeFrom(ev: PointerEvent): void {
   ev.preventDefault();
   const grip = ev.currentTarget as HTMLElement;
   grip.setPointerCapture(ev.pointerId);
-  const move = (e: PointerEvent): void => setHeight(innerHeight - e.clientY);
-  const up = (): void => {
+  const id = ev.pointerId;
+  const move = (e: PointerEvent): void => {
+    if (e.pointerId === id) setHeight(innerHeight - e.clientY);
+  };
+  // the drag ends however the pointer goes: released, cancelled, or the capture lost (its release never comes)
+  const up = (e: PointerEvent): void => {
+    if (e.pointerId !== id) return;
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) grip.removeEventListener(t, up);
     grip.removeEventListener('pointermove', move);
-    grip.removeEventListener('pointerup', up);
     write(() => sessionStorage, STATE_KEY, state);
   };
   grip.addEventListener('pointermove', move);
-  grip.addEventListener('pointerup', up);
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) grip.addEventListener(t, up);
 }
 
 export function openTab(tab: Tab): void {

@@ -333,7 +333,11 @@ view [geo-map place "Where" zoom 12]
 A widget has more than a value to share when the element keeps state the program needs: what is chosen, where
 things are, what is marked. `facets:` names those fields of the style. Each is set on the element as the property
 of the same name, as `value` is, whenever the program changes it; and when the element sends `change`, Trebol reads
-them back with the value, so the program finds in the face what the person did. A facet read back runs no
+them back with the value, as the element had them when it sent it, even when the program handles that change
+later, so the program finds in the face what the person did. A handler that sets the value or a facet while later
+changes wait for their turn sets it on the element too, and the later change, heard after it, wins: once every
+change is handled, the face and the element hold the same. A value or facet the program only caught up on is never
+set back on the element over a newer one the element has still to tell. A facet read back runs no
 handler: only a new value runs `on-change`. A facet the element fails to read keeps what it had, told on the
 console.
 
@@ -365,8 +369,7 @@ Everything else that goes wrong is an error that names the method: one the style
 tests, so a test finds a misspelt name), one the element does not have, and one every element has, such as
 `insertAdjacentHTML`, `remove` or `focus`, even when the style names it, as `act` reaches only what the element's
 own class defines, by the spelling `actions:` gives it. So is a method that throws or a promise that rejects, a
-script error with the element's message, and an answer JSON cannot write, such as a `BigInt` or an object that
-holds itself, rather than a `none` that would hide it.
+script error with the element's message, and an answer JSON cannot write, such as an object that holds itself, rather than a `none` that would hide it.
 
 The `props` and facets of a widget are set on its element as properties, and they may come from data the app
 does not trust. The ones that take HTML or change what the element is (`innerHTML`, `outerHTML`, `srcdoc`,

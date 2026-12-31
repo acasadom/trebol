@@ -10,6 +10,7 @@ stylize [
         facets: [selectedIds src]
         actions: [Fit2 none big loop nope setHTMLUnsafe]
     ]
+    pair: widget [tag: "edge-pair" picked: none facets: [picked]]
 ]
 
 log: copy []
@@ -29,11 +30,24 @@ view [
         on-menu [note reduce ['menu face/selected]]
         on-slow [wait 0.3  note 'slow]
         on-ping [note reduce ['ping event/detail]]
+    pr: pair on-change [
+        if value = "slow" [wait 0.3]
+        note reduce ['pair value face/picked]
+        ; handlers that write back while later changes wait their turn
+        switch value [
+            "A" [face/picked: 99]
+            "V" [face/value: "Vx"]
+            "late" [wait 0.3  face/picked: 77]
+            "Vlate" [wait 0.3  face/value: "Vy"]
+            "solo" [face/picked: 55]
+        ]
+    ]
     button "Start" [p/value: good]
     button "Ids" [p/selectedIds: [1 2]]
     button "Show ids" [show p/selectedIds]
     button "Src" [p/src: "javascript:alert(1)"]
     button "Reset" [out/text: "OUT reset"]
+    button "Pair state" [show reduce [pr/value pr/picked]]
     button "Act Fit2" [tried [act p 'fit2]]
     button "Act none" [tried [act p 'none]]
     button "Act big" [tried [act p 'big]]

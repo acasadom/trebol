@@ -596,13 +596,15 @@ that stands for many, `dashed` for a shortcut, and `steps 3 at 2` for a ring of 
 current one, as the brake's repair is half done. `edges` joins two ids with a label, and `trail` lists where
 the person came from.
 
-The orbit never fetches anything. Picking a bubble sets its `value` to the id and runs the action, and the
+The orbit never fetches anything. A bubble is picked with a click or a tap on it or on its name. Picking it sets its `value` to the id and runs the action, and the
 action gives it a new block; the orbit moves from what it showed to what it is given, so the bubbles that stay
 glide to their places and the new ones grow from the one picked. Here the graph is two blocks, but `around`
 could just as well be a `fetch`. Picking a node of the trail, or pressing Escape, runs `on-back` if the orbit
 has one, and the action otherwise.
 
-Drag to move the view and double-click to centre it again; Ctrl and the wheel zoom. With `fit`, the orbit
+Drag to move the view and double-click to centre it again; Ctrl and the wheel zoom. After each change the
+orbit glides to fit everything in, and a drag or a zoom while it glides stops it there and wins; a change that
+comes while a hand holds the view leaves the view where the hand puts it. With `fit`, the orbit
 takes the height the window has left, and then the wheel alone zooms. Tab goes through the bubbles and Enter
 picks one, and a screen reader reads each as a link: "Ada Lovelace, Customer". A test clicks them by their
 title, `click "Road bike"`, and `see` finds the titles on show.

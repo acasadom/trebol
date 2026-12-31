@@ -22,9 +22,10 @@ in order before its own body and share its words. See [A module in several files
 
 A `.js` or `.mjs` file is a JavaScript module: the object has a function for each function it exports, with its
 name in Trebol's way (`inchesToCm` is `inches-to-cm`) and its parameters as the spec, or the Trebol spec in its
-`spec` property; its other exports are values. Arguments and results cross as JSON, an integer past 2^53 (more
+`spec` property; its other exports are values. Values, arguments and results cross as JSON, an integer past 2^53 (more
 than a JavaScript number holds exactly) as a `BigInt` each way, a promise is waited for, and an exception is a
-`script/js-error`. See [A module in JavaScript](../language/13-modules.md#a-module-in-javascript).
+`script/js-error`. A value goes out as `JSON.stringify` writes it, with its getters, `toJSON` and conversions run
+once each, and what one of them throws is that `script/js-error`. See [A module in JavaScript](../language/13-modules.md#a-module-in-javascript).
 
 ## download
 
