@@ -398,3 +398,30 @@ test('motion turned on while the layout runs with none: it goes on and comes to 
   await settled(o.page, 3000, 'g', 30000);
   assert.ok(await stopped(o.page), 'the layout came to rest');
 });
+
+/** The graph's view: its zoom and where its origin is on the face. */
+const viewOf = (page: Page): Promise<{ k: number; tx: number; ty: number }> =>
+  page.evaluate(() => ({ ...(document.querySelector('.tb-widget') as unknown as { view: { k: number; tx: number; ty: number } }).view }));
+
+test('a pan goes as far as the mouse, also when the wheel zooms halfway through it: the zoom stays', async () => {
+  const { page } = await fresh();
+  await run(page, 'four');
+  await settled(page, 4);
+  const r = (await graph(page).boundingBox())!;
+  const at = { x: r.x + 8, y: r.y + 8 };
+  await page.mouse.move(at.x, at.y);
+  const v0 = await viewOf(page);
+  await page.mouse.down();
+  await page.mouse.move(at.x + 50, at.y, { steps: 1 });
+  const v1 = await viewOf(page);
+  assert.equal(Math.round(v1.tx - v0.tx), 50, 'one move of 50 pixels pans 50');
+  await page.mouse.wheel(0, -100);
+  await page.waitForFunction((k: number) => (document.querySelector('.tb-widget') as unknown as { view: { k: number } }).view.k !== k, v1.k);
+  const v2 = await viewOf(page);
+  await page.mouse.move(at.x + 80, at.y, { steps: 1 });
+  const v3 = await viewOf(page);
+  await page.mouse.up();
+  assert.equal(v3.k, v2.k, 'the zoom stays');
+  assert.equal(Math.round(v3.tx - v2.tx), 30, 'the hand moves on from the zoom');
+  assert.equal(Math.round(v3.ty - v2.ty), 0);
+});

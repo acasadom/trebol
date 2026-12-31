@@ -11,7 +11,7 @@ const TIP_DELAY = 500;
 type Press =
   | { mode: 'node'; key: string; at: Pt; moved: boolean; shift: boolean; id: number }
   | { mode: 'edge'; at: Pt; moved: boolean; shift: boolean; id: number }
-  | { mode: 'pan'; at: Pt; tx: number; ty: number; moved: boolean; shift: boolean; id: number }
+  | { mode: 'pan'; at: Pt; last: Pt; moved: boolean; shift: boolean; id: number }
   | { mode: 'box'; at: Pt; moved: boolean; shift: boolean; id: number };
 
 export function listen(g: Graph): void {
@@ -110,7 +110,7 @@ export function listen(g: Graph): void {
     if (h?.kind === 'node') press = { mode: 'node', key: g.graphNodes[h.i]!.key, ...base };
     else if (h?.kind === 'edge') press = { mode: 'edge', ...base };
     else if (ev.shiftKey) press = { mode: 'box', ...base };
-    else press = { mode: 'pan', tx: g.view.tx, ty: g.view.ty, ...base };
+    else press = { mode: 'pan', last: p, ...base };
     try { g.setPointerCapture(ev.pointerId); } catch { /* a pointer the page no longer has */ }
     if (ev.pointerType === 'touch') {
       const client = { x: ev.clientX, y: ev.clientY };
@@ -154,7 +154,10 @@ export function listen(g: Graph): void {
       g.autoFit = false;
       g.paint();
     } else if (press.mode === 'pan') {
-      g.view = { k: g.view.k, tx: press.tx + p.x - press.at.x, ty: press.ty + p.y - press.at.y };
+      // as far as the pointer went since the view last followed it (the press, the first time): a fit or a zoom
+      // since then stays, and the hand moves on from it
+      g.view = { k: g.view.k, tx: g.view.tx + p.x - press.last.x, ty: g.view.ty + p.y - press.last.y };
+      press.last = p;
       g.autoFit = false;
       g.paint();
     } else if (press.mode === 'box') {

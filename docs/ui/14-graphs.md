@@ -147,8 +147,8 @@ problems of the view, each with its place.
 
 ## Moving around
 
-Dragging the background moves the whole graph; the wheel, a pinch, or `+` and `-` zoom in and out. `0` fits the
-graph to its face. The layout places the nodes so that joined ones stay near and the rest keep apart, and stops as
+Dragging the background moves the whole graph as far as the pointer goes; the wheel, a pinch, or `+` and `-` zoom
+in and out, also halfway through a drag, which goes on from there. `0` fits the graph to its face. The layout places the nodes so that joined ones stay near and the rest keep apart, and stops as
 soon as they are still: a graph nobody touches costs nothing. It is the same layout for the same nodes and edges,
 every time, so screenshots and screen tests repeat, even when `nodes` and `edges` are set one after the other while
 the nodes are still moving: other nodes or edges start the layout again from where it began, and new rows of the
