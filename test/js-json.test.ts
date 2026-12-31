@@ -2,6 +2,7 @@
 // BigInt and come back with every digit; everything else is as JSON.parse and JSON.stringify make it.
 
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
 import { jsOf, jsonOf } from '../src/host/js-json.ts';
 
@@ -54,8 +55,11 @@ test('with no BigInt, jsonOf writes what JSON.stringify writes, also for boxed t
   }
 });
 
-test('a boxed BigInt is written as its digits, as a BigInt is', () => {
-  assert.equal(jsonOf([Object(9007199254740993n), { n: Object(5n) }]), '[9007199254740993,{"n":5}]');
+test('a box of a BigInt throws the TypeError JSON.stringify throws for it: it is an object, not a BigInt', () => {
+  for (const c of [Object(5n), [Object(9007199254740993n)], { n: Object(5n) }]) {
+    assert.throws(() => JSON.stringify(c), TypeError);
+    assert.throws(() => jsonOf(c), TypeError);
+  }
 });
 
 test('a box whose tag hides it is still a box: a subclass, a prototype set again, or a tag of its own', () => {
@@ -78,12 +82,6 @@ test('a box whose tag hides it is still a box: a subclass, a prototype set again
       assert.deepEqual(jsOf(jsonOf([9007199254740993n, c])!), [9007199254740993n, JSON.parse(JSON.stringify(c))]);
     }
   }
-  class Big extends Object {
-    get [Symbol.toStringTag](): string { return 'Big'; }
-  }
-  const big = Object(9007199254740993n) as object;
-  Object.setPrototypeOf(big, Big.prototype);
-  assert.equal(jsonOf([big, { n: reset(Object(5n) as object) }]), '[9007199254740993,{"n":5}]');
   // a cycle still throws as JSON does
   const loop: unknown[] = [];
   loop.push(loop);
@@ -138,12 +136,76 @@ test("a box of a number or a text is written through its own conversion, as JSON
   }
 });
 
-test('a BigInt box with its prototype set to a plain one and no keys is still its digits', () => {
-  const b = Object(9007199254740993n) as object;
-  Object.setPrototypeOf(b, Object.prototype);
-  assert.equal(jsonOf({ n: b }), '{"n":9007199254740993}');
-  Object.setPrototypeOf(b, null);
-  assert.equal(jsonOf([b]), '[9007199254740993]');
+test('a Proxy of the data meets the traps JSON.stringify sets off, no more, also beside a BigInt', () => {
+  const traced = (log: string[]): unknown => {
+    const h = (name: string): ProxyHandler<object> => ({
+      get: (t, k, r) => (log.push(`${name} get ${String(k)}`), Reflect.get(t, k, r)),
+      has: (t, k) => (log.push(`${name} has ${String(k)}`), Reflect.has(t, k)),
+      ownKeys: (t) => (log.push(`${name} ownKeys`), Reflect.ownKeys(t)),
+      getOwnPropertyDescriptor: (t, k) => (log.push(`${name} gopd ${String(k)}`), Reflect.getOwnPropertyDescriptor(t, k)),
+      getPrototypeOf: (t) => (log.push(`${name} proto`), Reflect.getPrototypeOf(t)),
+    });
+    class Row {
+      id = 1;
+    }
+    return [new Proxy({ id: 1 }, h('plain')), new Proxy({}, h('empty')), new Proxy(new Row(), h('row')),
+      new Proxy([1, 2], h('array')), new Proxy(new String('s'), h('box')), 5];
+  };
+  for (const big of [false, true]) {
+    const a: string[] = [];
+    const b: string[] = [];
+    const want = JSON.stringify(traced(a));
+    const data = traced(b) as unknown[];
+    if (big) data.push(9007199254740993n);
+    const got = jsonOf(data);
+    assert.equal(got, big ? want.slice(0, -1) + ',9007199254740993]' : want);
+    assert.deepEqual(b, a);
+  }
+  // keys a Proxy gives only the first time: JSON.stringify takes the one time
+  let calls = 0;
+  const once = new Proxy({ id: 1 }, { ownKeys: (t) => (++calls === 1 ? Reflect.ownKeys(t) : []) });
+  assert.equal(jsonOf([once, 1n]), '[{"id":1},1]');
+  assert.equal(calls, 1);
+});
+
+test('jsonOf leaves the globals of JavaScript alone: it works with Error and BigInt frozen', () => {
+  const code = `
+    Object.freeze(Error); Object.freeze(BigInt.prototype); Object.freeze(Object.prototype);
+    const { jsonOf } = await import(${JSON.stringify(new URL('../src/host/js-json.ts', import.meta.url).href)});
+    class Row { constructor(i) { this.id = i; } }
+    process.stdout.write(jsonOf([{}, new Row(1), new String('s'), 9007199254740993n]));`;
+  const out = execFileSync(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8' });
+  assert.equal(out, '[{},{"id":1},"s",9007199254740993]');
+});
+
+test('jsonOf costs about what JSON.stringify with a replacer costs, for objects, instances, empty objects and boxes', () => {
+  class Row {
+    id: number;
+    constructor(id: number) {
+      this.id = id;
+    }
+  }
+  const sets: Record<string, unknown[]> = {
+    objects: Array.from({ length: 10000 }, (_, i) => ({ id: i })),
+    instances: Array.from({ length: 10000 }, (_, i) => new Row(i)),
+    empty: Array.from({ length: 10000 }, () => ({})),
+    boxes: Array.from({ length: 10000 }, (_, i) => (i % 2 ? new String('s') : new Number(i))),
+  };
+  const median = (f: () => unknown): number => {
+    const ts: number[] = [];
+    for (let i = 0; i < 11; i++) {
+      const t = performance.now();
+      f();
+      ts.push(performance.now() - t);
+    }
+    return ts.sort((p, q) => p - q)[5]!;
+  };
+  for (const [name, xs] of Object.entries(sets)) {
+    const native = median(() => JSON.stringify(xs, (_k, v: unknown) => v));
+    const ours = median(() => jsonOf(xs));
+    // the old way threw for every instance and empty object: 17 to 38 times the cost
+    assert.ok(ours < native * 3 + 1, `${name}: ${ours.toFixed(2)} ms against ${native.toFixed(2)} ms`);
+  }
 });
 
 /** A little pseudo-random generator, so a failing case can be found again by its seed. */

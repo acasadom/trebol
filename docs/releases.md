@@ -24,7 +24,8 @@ that extends the draw dialect without a change to Trebol. An app that never pain
   actions, and in the values a JavaScript module exports and the arguments and results of its functions, and comes back
   with every digit.
   It was a number, rounded, so two such ids could become one. A value goes as `JSON.stringify` writes it: its
-  getters, `toJSON` and conversions run once each, and what one of them throws comes out as the error.
+  getters, `toJSON`, conversions and a `Proxy`'s traps run as they run there, what one of them throws comes out as
+  the error, and a box of a `BigInt` is the same `TypeError`.
 
 - **The page shows a short action's changes together.** An action longer than the scheduler's slice, a few
   milliseconds, was drawn as it went, so the page could show one face it set and not the next. Now the page is
