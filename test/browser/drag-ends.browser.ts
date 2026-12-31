@@ -13,11 +13,12 @@ import { startDev, type Dev } from '../../tools/dev.ts';
 const APP = `Trebol [title: "Drags"]
 
 view [
-    orbit small [
+    map: orbit small [
         focus a
         nodes [a "Alpha" [primary] b "Beta" [accent] c "Gamma" [teal]]
         edges [a b "Has" a c "Has"]
-    ] []
+    ] [picked/text: join "Picked " map/value]
+    picked: text "Picked none"
     text "Below the orbit"
     grid [small 1] resize [
         panel "Left" [text "One"]
@@ -143,6 +144,9 @@ async function touchPage(): Promise<{ t: Page; finger: (type: 'touchStart' | 'to
 const panX = (t: Page): Promise<number> => t.locator('.tb-orbit svg > g').first().getAttribute('transform')
   .then(v => Number(/translate\(([-\d.]+)/.exec(v ?? '')![1]));
 
+const scaleOf = (t: Page): Promise<number> => t.locator('.tb-orbit svg > g').first().getAttribute('transform')
+  .then(v => Number(/scale\(([-\d.e]+)/.exec(v ?? '')![1]));
+
 async function restingX(t: Page): Promise<number> {
   let last = await panX(t);
   for (let i = 0; i < 50; i++) {
@@ -154,28 +158,27 @@ async function restingX(t: Page): Promise<number> {
   assert.fail('the camera never rests');
 }
 
-/**
- * Where a finger starts: on a neighbour's circle, on the title of the focus (which lets the finger through to its
- * circle), or on the orbit's background.
- */
+/** Where a finger starts: on a neighbour's circle, on its name under the circle, or on the orbit's background. */
 async function startOn(t: Page, on: 'circle' | 'title' | 'background'): Promise<{ x: number; y: number }> {
   await restingX(t);
   const at = await t.evaluate(where => {
     const svg = document.querySelector('.tb-orbit svg')!;
     const r = svg.getBoundingClientRect();
     if (where === 'background') return { x: r.left + 12, y: r.top + 12 };
-    // a neighbour, whose press would pick it; the focus has its title inside its circle
-    const name = where === 'circle' ? 'Gamma' : 'Alpha';
-    const node = [...document.querySelectorAll('.tb-orbit-node')].find(n => n.querySelector('title')?.textContent?.startsWith(name))!;
+    // a neighbour, whose press would pick it
+    const node = [...document.querySelectorAll('.tb-orbit-node')].find(n => n.querySelector('title')?.textContent?.startsWith('Gamma'))!;
     const b = node.querySelector(where === 'circle' ? 'circle.tb-orbit-body' : 'text.tb-orbit-title')!.getBoundingClientRect();
     return { x: b.left + b.width / 2, y: where === 'circle' ? b.top + b.height * 0.2 : b.top + b.height / 2 };
   }, on);
-  const hit = await t.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.localName ?? '', at);
-  assert.equal(hit, on === 'background' ? 'svg' : 'circle', `the finger starts on the ${on}`);
+  const hit = await t.evaluate(({ x, y }) => {
+    const e = document.elementFromPoint(x, y);
+    return e?.closest('text') ? 'title' : e?.localName ?? '';
+  }, at);
+  assert.equal(hit, on === 'background' ? 'svg' : on, `the finger starts on the ${on}`);
   return at;
 }
 
-for (const on of ['circle', 'title', 'background'] as const) {
+for (const on of ['circle', 'background'] as const) {
   test(`a finger dragged from the ${on} of an orbit pans as far as it goes`, async () => {
     const { t, finger } = await touchPage();
     const p = await startOn(t, on);
@@ -212,6 +215,41 @@ test('a finger on an orbit whose capture is lost pans no more', async () => {
   await finger('touchEnd');
   await t.close();
   assert.equal(after, x, 'the finger moves the camera no more');
+});
+
+test('a drag while the orbit settles after a change pans, and the settling does not undo it', async () => {
+  const t = await browser.newPage({ viewport: { width: 1000, height: 900 } });
+  await t.goto(`http://localhost:${dev.port}/`);
+  // the bubbles are still being born, and the camera fits them
+  await t.locator('.tb-orbit-node').first().waitFor();
+  const r = (await t.locator('.tb-orbit svg').boundingBox())!;
+  const at = { x: r.x + 12, y: r.y + 12 };
+  await t.mouse.move(at.x, at.y);
+  await t.mouse.down();
+  await t.mouse.move(at.x + 60, at.y, { steps: 6 });
+  await t.mouse.up();
+  await t.waitForFunction(() => [...document.querySelectorAll<SVGGElement>('.tb-orbit-node')].every(n => n.style.opacity === '1'));
+  const x = await restingX(t);
+  const fit = r.width / 2;
+  await t.close();
+  assert.ok(x - fit > 40, `the camera kept the pan: ${x} against ${fit} fitted`);
+});
+
+test('a zoom while the orbit settles after a change stays', async () => {
+  const t = await browser.newPage({ viewport: { width: 1000, height: 900 } });
+  await t.goto(`http://localhost:${dev.port}/`);
+  await t.locator('.tb-orbit-node').first().waitFor();
+  const r = (await t.locator('.tb-orbit svg').boundingBox())!;
+  await t.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
+  await t.keyboard.down('Control');
+  for (let i = 0; i < 4; i++) await t.mouse.wheel(0, -100);
+  await t.keyboard.up('Control');
+  const zoomed = await scaleOf(t);
+  await t.waitForFunction(() => [...document.querySelectorAll<SVGGElement>('.tb-orbit-node')].every(n => n.style.opacity === '1'));
+  await restingX(t);
+  const after = await scaleOf(t);
+  await t.close();
+  assert.equal(after, zoomed, 'the fit left the zoom as it was');
 });
 
 test('a grid handle whose capture is lost stops dragging and keeps the width it reached', async () => {

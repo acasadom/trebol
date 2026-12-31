@@ -112,6 +112,10 @@ export function orbitCamera(m: Mounted, st: OrbitState): void {
       st.dragged = true;
       svg.setPointerCapture(ev.pointerId);
       svg.classList.add('tb-orbit-panning');
+      // the hand takes the camera from a fit under way, from where it is now: the fit would undo the pan
+      st.camFrom = st.camTo = null;
+      drag.cx = st.cam.x - dx;
+      drag.cy = st.cam.y - dy;
     }
     if (st.dragged) {
       st.cam = { ...st.cam, x: drag.cx + dx, y: drag.cy + dy };
@@ -138,6 +142,8 @@ export function orbitCamera(m: Mounted, st: OrbitState): void {
     // the page scrolls past an orbit; with Ctrl (or a pinch), or when it fills the window, the wheel zooms
     if (!ev.ctrlKey && !ev.metaKey && !flag(m.face, 'fit')) return;
     ev.preventDefault();
+    // the zoom takes the camera from a fit under way, which would undo it
+    st.camFrom = st.camTo = null;
     const box = svg.getBoundingClientRect();
     const ox = box.width / 2 + st.cam.x;
     const oy = box.height / 2 + st.cam.y;

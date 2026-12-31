@@ -602,7 +602,8 @@ glide to their places and the new ones grow from the one picked. Here the graph 
 could just as well be a `fetch`. Picking a node of the trail, or pressing Escape, runs `on-back` if the orbit
 has one, and the action otherwise.
 
-Drag to move the view and double-click to centre it again; Ctrl and the wheel zoom. With `fit`, the orbit
+Drag to move the view and double-click to centre it again; Ctrl and the wheel zoom. After each change the
+orbit glides to fit everything in, and a drag or a zoom while it glides stops it there and wins. With `fit`, the orbit
 takes the height the window has left, and then the wheel alone zooms. Tab goes through the bubbles and Enter
 picks one, and a screen reader reads each as a link: "Ada Lovelace, Customer". A test clicks them by their
 title, `click "Road bike"`, and `see` finds the titles on show.
