@@ -57,3 +57,35 @@ test('with no BigInt, jsonOf writes what JSON.stringify writes, also for boxed t
 test('a boxed BigInt is written as its digits, as a BigInt is', () => {
   assert.equal(jsonOf([Object(9007199254740993n), { n: Object(5n) }]), '[9007199254740993,{"n":5}]');
 });
+
+test('a box whose tag hides it is still a box: a subclass, a prototype set again, or a tag of its own', () => {
+  class Label extends String {
+    get [Symbol.toStringTag](): string { return 'Label'; }
+  }
+  class Count extends Number {
+    get [Symbol.toStringTag](): string { return 'Count'; }
+  }
+  const reset = (b: object): object => {
+    Object.setPrototypeOf(b, Object.prototype);
+    Object.defineProperty(b, Symbol.toStringTag, { value: 'Object' });
+    return b;
+  };
+  for (const t of ['\u0000trebol-int:12', '\u0000trebol-str:x', '\u0000trebol-', 'plain']) {
+    const boxes: unknown[] = [new Label(t), { k: new Label(t) }, reset(new String(t)), [reset(new String(t))], new Count(7)];
+    for (const c of boxes) {
+      assert.equal(jsonOf(c), JSON.stringify(c), `${JSON.stringify(t)}: ${String(JSON.stringify(c))}`);
+      // beside a BigInt, the text stays the text it is
+      assert.deepEqual(jsOf(jsonOf([9007199254740993n, c])!), [9007199254740993n, JSON.parse(JSON.stringify(c))]);
+    }
+  }
+  class Big extends Object {
+    get [Symbol.toStringTag](): string { return 'Big'; }
+  }
+  const big = Object(9007199254740993n) as object;
+  Object.setPrototypeOf(big, Big.prototype);
+  assert.equal(jsonOf([big, { n: reset(Object(5n) as object) }]), '[9007199254740993,{"n":5}]');
+  // a cycle still throws as JSON does
+  const loop: unknown[] = [];
+  loop.push(loop);
+  assert.throws(() => jsonOf(loop), TypeError);
+});

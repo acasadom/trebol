@@ -53,39 +53,80 @@ function boxedBy(f: () => unknown, v: object): boolean {
   }
 }
 
+/** The box a value of a boxed kind is in, read from what only that kind holds: no tag or prototype can claim it. */
+function unbox(v: object): unknown {
+  if (boxedBy(String.prototype.valueOf, v)) return String.prototype.valueOf.call(v);
+  if (boxedBy(Number.prototype.valueOf, v)) return Number.prototype.valueOf.call(v);
+  if (boxedBy(Boolean.prototype.valueOf, v)) return Boolean.prototype.valueOf.call(v);
+  if (boxedBy(BigInt.prototype.valueOf, v)) return BigInt.prototype.valueOf.call(v);
+  return v;
+}
+
 /**
  * A value as JSON.stringify writes it, past the replacer: a boxed text, number, boolean or BigInt as the primitive
  * it holds, and raw JSON of a text as that text. The replacer sees the value before JSON takes it out of its box,
- * so without this a boxed text would cross unescaped and a boxed BigInt would fail.
+ * so without this a boxed text would cross unescaped and a boxed BigInt would fail. `every` checks every object
+ * for a box; otherwise only those whose tag says one, which a plain object or array answers at once.
  */
-function asWritten(v: unknown): unknown {
+function asWritten(v: unknown, every: boolean): unknown {
   if (typeof v !== 'object' || v === null) return v;
   const raw = JSON as unknown as { isRawJSON?: (x: unknown) => boolean };
   if (raw.isRawJSON?.(v)) {
     const r = JSON.parse((v as { rawJSON: string }).rawJSON) as unknown;
     return typeof r === 'string' ? r : v;
   }
-  // the tag first, which a plain object or array answers at once; a tag can be claimed, so the box is checked
+  // an array is never a box
+  if (Array.isArray(v)) return v;
+  if (every) return unbox(v);
   switch (Object.prototype.toString.call(v)) {
-    case '[object String]': return boxedBy(String.prototype.valueOf, v) ? String(v) : v;
-    case '[object Number]': return boxedBy(Number.prototype.valueOf, v) ? Number(v) : v;
-    case '[object Boolean]': return boxedBy(Boolean.prototype.valueOf, v) ? Boolean.prototype.valueOf.call(v) : v;
-    case '[object BigInt]': return boxedBy(BigInt.prototype.valueOf, v) ? BigInt.prototype.valueOf.call(v) : v;
+    case '[object String]': case '[object Number]': case '[object Boolean]': case '[object BigInt]': return unbox(v);
     default: return v;
   }
 }
 
-/** A JavaScript value as JSON text, a BigInt as its digits; undefined for what JSON cannot write. Throws on a cycle. */
-export function jsonOf(x: unknown): string | undefined {
+/** How many texts of a JSON text may start with the mark: every one does hold this, and a few others may. */
+function marksIn(json: string): number {
+  let n = 0;
+  for (let i = json.indexOf('"\\u0000trebol-'); i >= 0; i = json.indexOf('"\\u0000trebol-', i + 1)) n++;
+  return n;
+}
+
+/**
+ * JSON.stringify with BigInts and texts that start with the mark marked; with the marks it put. With `every` false,
+ * a box whose tag hides it is missed: a text in it crosses unescaped, and a BigInt in it fails.
+ */
+function stringify(x: unknown, every: boolean): { json: string | undefined; marks: number; big: boolean } {
   let big = false;
+  let marks = 0;
   const json = JSON.stringify(x, (_k, w: unknown) => {
-    const v = asWritten(w);
+    const v = asWritten(w, every);
     if (typeof v === 'bigint') {
       big = true;
+      marks++;
       return BIG + v.toString();
     }
-    return typeof v === 'string' && v.startsWith(MARK) ? STR + v : v;
+    if (typeof v === 'string' && v.startsWith(MARK)) {
+      marks++;
+      return STR + v;
+    }
+    return v;
   }) as string | undefined;
+  return { json, marks, big };
+}
+
+/** A JavaScript value as JSON text, a BigInt as its digits; undefined for what JSON cannot write. Throws on a cycle. */
+export function jsonOf(x: unknown): string | undefined {
+  let out: ReturnType<typeof stringify>;
+  try {
+    out = stringify(x, false);
+    // more texts start with the mark than were marked: one came from a box the tag hid; write again, every box seen
+    if (out.json !== undefined && marksIn(out.json) > out.marks) out = stringify(x, true);
+  } catch (e) {
+    // a BigInt in a box the tag hid, which JSON cannot write: again, every box seen (a cycle throws again)
+    if (!(e instanceof TypeError)) throw e;
+    out = stringify(x, true);
+  }
+  const { json, big } = out;
   if (json === undefined || !json.includes('"\\u0000trebol-')) return json;
   // a whole-token walk: a text that holds the mark in its middle is one token, never cut
   return json.replace(TOKENS, (t: string, key: string | undefined) => {
