@@ -178,7 +178,7 @@ async function startOn(t: Page, on: 'circle' | 'title' | 'background'): Promise<
   return at;
 }
 
-for (const on of ['circle', 'background'] as const) {
+for (const on of ['circle', 'title', 'background'] as const) {
   test(`a finger dragged from the ${on} of an orbit pans as far as it goes`, async () => {
     const { t, finger } = await touchPage();
     const p = await startOn(t, on);
@@ -250,6 +250,25 @@ test('a zoom while the orbit settles after a change stays', async () => {
   const after = await scaleOf(t);
   await t.close();
   assert.equal(after, zoomed, 'the fit left the zoom as it was');
+});
+
+test("a click on a neighbour's name, under its circle, picks it", async () => {
+  const t = await browser.newPage({ viewport: { width: 1000, height: 900 } });
+  await t.goto(`http://localhost:${dev.port}/`);
+  await t.waitForFunction(() => [...document.querySelectorAll<SVGGElement>('.tb-orbit-node')].length === 3 &&
+    [...document.querySelectorAll<SVGGElement>('.tb-orbit-node')].every(n => n.style.opacity === '1'));
+  await restingX(t);
+  const at = await t.evaluate(() => {
+    const node = [...document.querySelectorAll('.tb-orbit-node')].find(n => n.querySelector('title')?.textContent?.startsWith('Gamma'))!;
+    const title = node.querySelector('text.tb-orbit-title')!.getBoundingClientRect();
+    const circle = node.querySelector('circle.tb-orbit-body')!.getBoundingClientRect();
+    // the middle of the name, and a gap between its words is the name too: its middle row, below the circle
+    return { x: title.left + title.width / 2, y: title.top + title.height / 2, below: title.top >= circle.bottom - 1 };
+  });
+  assert.ok(at.below, 'the name is under the circle');
+  await t.mouse.click(at.x, at.y);
+  await t.getByText('Picked c', { exact: true }).waitFor({ timeout: 3000 });
+  await t.close();
 });
 
 test('a grid handle whose capture is lost stops dragging and keeps the width it reached', async () => {
