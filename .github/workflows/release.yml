@@ -28,6 +28,8 @@ jobs:
       - run: npm ci
       - name: The docs pin this build's version and integrity (npm run sri writes them in the bump PR)
         run: npm run sri -- --check
+      # The add-on packages of addons/ are built first: the docs examples and tests import them.
+      - run: npm run addons
       - run: npm run typecheck
       # One test file at a time, as in check.yml: all files at once take the runner down.
       - run: node --test --test-concurrency=1 --test-timeout=120000 "test/**/*.test.ts"
@@ -49,3 +51,8 @@ jobs:
       # no install scripts of dependencies run while the token can be minted
       - run: npm ci --ignore-scripts
       - run: npm stage publish
+      # the add-on packages of addons/ go out with the same version (test/addons-version.test.ts)
+      - run: npm stage publish
+        working-directory: addons/paint
+      - run: npm stage publish
+        working-directory: addons/graph

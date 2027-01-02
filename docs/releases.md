@@ -3,6 +3,70 @@
 What changed in each version of the `trebol` package, newest first. The same text is the version's
 [release on GitHub](https://github.com/acasadom/trebol/releases).
 
+## Unreleased
+
+Paint moves out of Trebol into an add-on package, `trebol-paint`, and any JavaScript module can now be an add-on
+that extends the draw dialect without a change to Trebol. An app that never paints downloads 11 KB less.
+
+### What changes for existing code
+
+- **Gradients, shadows, clips and pictures need `import 'trebol-paint`.** `npm install trebol-paint` next to the
+  app and import it once, before the first drawing that paints. Without it, `shadow`, `clip` and `image` are
+  unknown commands and `linear` or `radial` after a pen is not a color, so the canvas stops there with that error.
+  With it, every drawing is drawn exactly as in 0.13.0. One import paints the whole page: every app on it.
+- **A built app that paints needs a server.** `trebol build` puts `trebol-paint` next to the page as a JavaScript
+  module, and a browser loads those only from a server: the page no longer opens from the disk with a double click.
+- **A page that brings Trebol from a CDN imports paint by its address**, with Trebol's version:
+  `import https://cdn.jsdelivr.net/npm/trebol-paint@<version>/dist/paint.js`. Such a page has no `node_modules/`
+  folder for `import 'trebol-paint` to find.
+- **An add-on goes with its own Trebol.** `trebol-paint` and `trebol-graph` have Trebol's version and name
+  `trebol` of that version as an optional peer: npm refuses them next to an older `trebol`, and installs them alone
+  for a page that brings Trebol from a CDN.
+
+- **An integer past 2^53 reaches JavaScript as a `BigInt`**, in a widget's value, props, facets, events and
+  actions, and in the values a JavaScript module exports and the arguments and results of its functions, and comes back
+  with every digit.
+  It was a number, rounded, so two such ids could become one. A value goes as `JSON.stringify` writes it: its
+  getters, `toJSON`, conversions and a `Proxy`'s traps run as they run there, what one of them throws comes out as
+  the error, and a box of a `BigInt` is the same `TypeError`.
+
+- **The page shows a short action's changes together.** An action longer than the scheduler's slice, a few
+  milliseconds, was drawn as it went, so the page could show one face it set and not the next. Now the page is
+  drawn when no action is left in the middle of its work: each one ended or waits. Work that goes on for more
+  than a tenth of a second is still drawn as it goes, about ten times a second. `wait 0` has the page drawn at
+  that point.
+
+- **A widget's `change` runs `on-change` only when its value changed.** An element that sends `change` with the
+  same value as before, for instance to say a facet changed, no longer runs it.
+
+### New
+
+- **Add-ons**: a JavaScript module that exports `install` gets it called once, by its first `import`, with `host`,
+  a versioned object (`host.version` is 1) through which it registers draw commands, pen kinds and hooks. See the
+  add-on guide.
+- **Widgets share more than a value.** An element's event that carries an object gives each of its keys as a word
+  of `event`, and one that carries a `row` runs its handler with that row in `row`; `select` and `menu` sent by the element choose and open the context menu as on Trebol's own faces,
+  and one widget's events are handled in the order they were sent. A style made from `widget` names `facets:`,
+  fields kept in step with the element's properties both ways, and `actions:`, methods of the element the program
+  calls with `act`. Screen tests send an element's events with `signal`.
+- **A graph, an add-on**: `npm install trebol-graph` and `import 'trebol-graph` give the `graph` face, a node-link
+  view of two blocks of rows, `nodes` and `edges`, laid out by itself, with rules of color, size and caption by
+  label and type, choosing, expanding, a context menu, the keyboard, `positions` to save and restore a workspace,
+  `highlight` and `hide`, and the actions `fit`, `fit-selection`, `unpin` and `picture`. See the graph page of
+  the UI tutorial. 1,000 nodes and 5,000 edges settle in 0.3 s in Chrome and WebKit (1.0 s in Chrome four times
+  slower), 10,000 nodes and 20,000 edges in about 4 s; panning and zooming keep the screen's frame rate. Where
+  each frame costs the browser a lot, a graph nobody touches takes fewer, longer frames, so it still rests in not much
+  more than the time its layout takes.
+- **A package's module may be JavaScript**: its `package.json` names it as `"trebol"`, and `trebol build` copies
+  the `.js` files of that module's folder next to the built page.
+
+### Fixed
+
+- **An orbit's drag goes as far as the pointer** from its first move, however few moves the browser sends, and a
+  drag or a zoom while the orbit glides to fit a change stops the glide and stays. A change or a resize while the
+  hand holds the view leaves it where the hand puts it. A drag ends when the pointer's capture is lost or its button
+  comes up outside, and a click or a tap on a neighbour's name picks it, as one on its circle does.
+
 ## 0.13.0
 
 Released 2026-12-27.

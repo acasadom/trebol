@@ -17,9 +17,9 @@ test('CDN links name the current version', () => {
   const found: string[] = [];
   const wrong: string[] = [];
   for (const f of files) {
-    for (const m of readFileSync(join(ROOT, f), 'utf8').matchAll(/npm\/trebol@([0-9][^/"'\s]*)/g)) {
+    for (const m of readFileSync(join(ROOT, f), 'utf8').matchAll(/npm\/(trebol(?:-[a-z0-9-]+)?)@([0-9][^/"'\s]*)/g)) {
       found.push(f);
-      if (m[1] !== version) wrong.push(`${f}: trebol@${m[1]}`);
+      if (m[2] !== version) wrong.push(`${f}: ${m[1]}@${m[2]}`);
     }
   }
   assert.ok(found.includes('README.md'), 'README.md has a CDN link');

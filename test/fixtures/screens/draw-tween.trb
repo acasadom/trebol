@@ -1,5 +1,7 @@
 Trebol [title: "A drawing that moves to its next one"]
 
+import 'trebol-paint
+
 dot: function [r color] [compose [fill-pen (color) pen text spot: circle 100x50 (r) text 4x4 (rejoin ["r " r])]]
 
 view [

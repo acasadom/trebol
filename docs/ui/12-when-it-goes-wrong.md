@@ -181,6 +181,27 @@ show-open: does [status/text: "Open"]
 its key in `values`. A text, a heading or a button take no such word; give them a name with a set-word before
 them: `total: text "0"`.
 
+**A short action shows its changes together.** The page does not show half of what an action did: while an
+action is still working, nothing it changed is drawn, so two faces it sets one after the other change
+together. An action that waits, for the network or for `wait`, lets the page show what it did so far. An action
+that works longer than a tenth of a second without waiting is drawn as it goes, about ten times a second, so
+the page shows how far it got. To have the page drawn at a point of your choosing, wait for no time at all,
+`wait 0`:
+
+```text
+button "Count" [
+    repeat i length? files [
+        check-one pick files i
+        done/text: rejoin [i " of " length? files]
+        wait 0
+    ]
+]
+```
+
+With `wait 0` the page shows every count. Without it, a loop of short checks shows a count every tenth of a
+second, and one shorter than that only the last count. While one action works, the other actions' changes wait
+for the same moments.
+
 ## Where to go from here
 
 When the trouble is in the language rather than the screen, the console of `npx trebol` is the quickest

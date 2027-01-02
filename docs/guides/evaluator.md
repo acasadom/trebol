@@ -79,7 +79,10 @@ inside `fetch` says `fetch` and points at the line of your program that called i
 
 The host's scheduler (`scheduler.ts`) runs tasks cooperatively on the JavaScript event loop. Each ready
 task runs a slice of 10,000 steps, then the scheduler gives the page a turn before going on, so even a long
-computation without any waiting does not freeze it. A task that returned `await` is parked; when its
+computation without any waiting does not freeze it. The page is repainted only at a quiet point, after a round
+that leaves no task in the middle of its work: a handler shows its changes when it ends or waits (`wait 0`),
+not half of them. Work that goes on for more than 100 ms without a quiet point is repainted anyway, about once
+per 100 ms, so it shows how far it went. A task that returned `await` is parked; when its
 promise settles, the host puts the value in `task.v` and the task is ready again. The core never calls
 `.then`: promises exist only on the host's side.
 

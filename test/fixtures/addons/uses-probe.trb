@@ -1,0 +1,3 @@
+Trebol [type: module title: "A module that imports the probe add-on"]
+
+export probe: import %probe.js

@@ -11,10 +11,18 @@
 // exclude, because the pointer goes through what a mask hides. Ids come from the canvas in the order the
 // block makes them, as gradients do.
 
-import { K, spell, type Cell, type WordCell } from '../core/index.ts';
-import { svgEl, bounded, DrawError, type El, type Spread } from './draw.ts';
-import type { Paint } from './draw-paint.ts';
-import { times, inverse, type Matrix } from './draw-matrix.ts';
+import type { Cell, WordCell } from '../../../src/core/index.ts';
+import type { El, Spread } from '../../../src/host/draw.ts';
+import { kept, type Paint } from './draw-paint.ts';
+import type { Matrix } from '../../../src/host/draw-matrix.ts';
+import type { Host } from '../../../src/host/addons.ts';
+import { host } from './paint-host.ts';
+
+// Trebol's, through the host paint is installed into
+const svgEl = (...a: Parameters<Host['draw']['svgEl']>): El => host.draw.svgEl(...a);
+const bounded = (n: number): number => host.draw.bounded(n);
+const times = (a: Matrix, b: Matrix): Matrix => host.draw.matrix.times(a, b);
+const inverse = (m: Matrix): Matrix => host.draw.matrix.inverse(m);
 
 /** A part of the canvas: a box in the space it was drawn in, all but a part, or two parts joined. */
 export type Region =
@@ -38,11 +46,11 @@ export function readClip(d: Cell[], at: number, spread: Spread, held: Region | n
   let i = at;
   const point = (): [number, number] => {
     const c = d[i];
-    if (c === undefined || c.t !== K.Pair) {
-      if (i === at && c !== undefined && c.t === K.Block) {
-        throw new DrawError(`draw: clip takes two corners of a box: there are no shapes to clip to yet; clip is written ${CLIP_FORM}`);
+    if (c === undefined || c.t !== host.core.K.Pair) {
+      if (i === at && c !== undefined && c.t === host.core.K.Block) {
+        throw new host.draw.DrawError(`draw: clip takes two corners of a box: there are no shapes to clip to yet; clip is written ${CLIP_FORM}`);
       }
-      throw new DrawError(`draw: clip is written ${CLIP_FORM}`);
+      throw new host.draw.DrawError(`draw: clip is written ${CLIP_FORM}`);
     }
     i++;
     return [bounded(c.x) * spread.x, bounded(c.y) * spread.y];
@@ -50,14 +58,14 @@ export function readClip(d: Cell[], at: number, spread: Spread, held: Region | n
   const [x1, y1] = point();
   const [x2, y2] = point();
   const box: Region = { k: 'box', x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1), m, n };
-  const w = d[i] !== undefined && (d[i]!.t === K.Word || d[i]!.t === K.LitWord) ? spell((d[i] as WordCell).sym).toLowerCase() : null;
+  const w = d[i] !== undefined && (d[i]!.t === host.core.K.Word || d[i]!.t === host.core.K.LitWord) ? host.core.spell((d[i] as WordCell).sym).toLowerCase() : null;
   let mode = 'replace';
   if (w !== null && MODES.includes(w)) {
     mode = w;
     i++;
   }
   const next = d[i];
-  const block = next !== undefined && next.t === K.Block ? next : null;
+  const block = next !== undefined && next.t === host.core.K.Block ? next : null;
   if (block !== null) i++;
   return { region: join(held, box, mode), block, i };
 }
@@ -88,12 +96,12 @@ const named = (r: Region): string => r.k === 'box' ? `${r.n}` : r.k === 'not' ? 
 
 /** Made once per paint and key: the same region seen from the same space is one def. */
 function once(kit: Paint, key: string, make: (id: string) => El): string {
-  const made = kit.filters.get(key);
+  const made = kept(kit).filters.get(key);
   if (made !== undefined) return made;
   const id = `${kit.ids}-${++kit.count}`;
   kit.defs.push(make(id));
   const url = `url(#${id})`;
-  kit.filters.set(key, url);
+  kept(kit).filters.set(key, url);
   return url;
 }
 

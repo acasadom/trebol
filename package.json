@@ -43,16 +43,21 @@
     "README.md",
     "editors/vscode"
   ],
+  "workspaces": [
+    "addons/*"
+  ],
   "engines": {
     "node": ">=22.18"
   },
   "scripts": {
+    "pretest": "npm run addons",
     "test": "node --test --test-timeout=120000 \"test/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
     "check": "npm run typecheck && npm test",
     "readme-shot": "node --disable-warning=ExperimentalWarning tools/readme-shot.ts",
-    "test:browser": "node --disable-warning=ExperimentalWarning --test \"test/browser/*.browser.ts\"",
+    "test:browser": "npm run addons && node --disable-warning=ExperimentalWarning --test \"test/browser/*.browser.ts\"",
     "build": "node --disable-warning=ExperimentalWarning tools/build.ts",
+    "addons": "node --disable-warning=ExperimentalWarning tools/build-addons.ts",
     "prepack": "npm run build",
     "mold": "node tools/mold.ts",
     "trb": "node --disable-warning=ExperimentalWarning tools/cli.ts",
@@ -65,7 +70,7 @@
     "site": "npm run docs && node --disable-warning=ExperimentalWarning tools/web.ts",
     "site:serve": "npm run site && node --disable-warning=ExperimentalWarning tools/cli.ts dev _site --port 8000",
     "docs:lock": "uv pip compile docs/requirements.in --universal --python-version 3.12 --quiet -o docs/requirements.txt --custom-compile-command \"npm run docs:lock\"",
-    "docs": "uv run --quiet --no-project --python 3.12 --with-requirements docs/requirements.txt sphinx-build -q -E -b html docs docs/_build/html",
+    "docs": "npm run addons && uv run --quiet --no-project --python 3.12 --with-requirements docs/requirements.txt sphinx-build -q -E -b html docs docs/_build/html",
     "vsix": "mkdir -p vsix && cd editors/vscode && npx --yes @vscode/vsce@4.1.1 package --no-dependencies --skip-license --out ../../vsix/",
     "sri": "node --disable-warning=ExperimentalWarning tools/sri.ts",
     "release-notes": "node --disable-warning=ExperimentalWarning tools/release-notes.ts",

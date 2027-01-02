@@ -1,5 +1,7 @@
 Trebol [title: "A drawing with paint"]
 
+import 'trebol-paint
+
 view [
     canvas 200x60 "Fade" [pen off fill-pen linear black white box 0x0 200x60]
     canvas 200x60 "Again" [pen off fill-pen linear white black box 0x0 200x60]

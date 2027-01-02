@@ -1,0 +1,42 @@
+Trebol [title: "Graphs in places"]
+
+import 'trebol-graph
+
+runs: 0  sels: 0
+said: func [face row] [sels: sels + 1  sel/text: rejoin ["SEL " sels "|" to-json face "|" to-json all [map? row row/id]]]
+
+view [
+    global out: text "OUT 0 null"
+    global code: field "Code"
+    button "Run" [
+        runs: runs + 1
+        run-b: load code/value
+        run-r: try [do either block? :run-b [run-b] [reduce [:run-b]]]
+        out/text: either error? :run-r [rejoin ["ERR " runs " " form :run-r]] [
+            run-j: try [to-json :run-r]
+            rejoin ["OUT " runs " " either error? :run-j [mold :run-r] [run-j]]
+        ]
+    ]
+    global sel: text "SEL 0"
+    global graph p1 [] on-select [said "p1" row]
+    global graph p2 [] on-select [said "p2" row]
+    global hp: panel "Hidden part" hidden [
+        global graph hg [caption name] on-select [said "hg" row]
+    ]
+    panel "Inert part" inert [
+        global graph ig [caption name] on-select [said "ig" row]
+    ]
+    canvas 10x1600 "Spacer" []
+    row [
+        panel "Far down" [
+            global graph sg [caption name label Customer [color red] label Bike [color blue]] on-select [said "sg" row]
+        ]
+    ]
+]
+
+two: func [g] [
+    g/nodes: copy/deep [#(id: 1 labels: [Customer] name: "Ada") #(id: 2 labels: [Bike] name: "Road bike")]
+    g/edges: []
+    true
+]
+pin-two: func [g] [g/positions: reduce [reduce [1 -100 0 true] reduce [2 100 0 true]] true]

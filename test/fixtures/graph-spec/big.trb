@@ -1,0 +1,30 @@
+Trebol [title: "A big graph"]
+
+import 'trebol-graph
+
+runs: 0
+big-nodes: none  big-edges: none
+make-big: does [
+    big-nodes: collect [repeat i 1000 [
+        keep make map! reduce ['id i 'labels compose [(pick [Customer Bike Repair Part] (mod i 4) + 1)] 'name rejoin ["Node " i]]
+    ]]
+    big-edges: collect [repeat i 5000 [
+        keep make map! reduce ['id 10000 + i 'type 'LINK 'from (mod i 1000) + 1 'to (mod i * 7919 + 13 1000) + 1]
+    ]]
+    true
+]
+
+view [
+    global out: text "OUT 0 null"
+    global code: field "Code"
+    button "Run" [
+        runs: runs + 1
+        run-b: load code/value
+        run-r: try [do either block? :run-b [run-b] [reduce [:run-b]]]
+        out/text: either error? :run-r [rejoin ["ERR " runs " " form :run-r]] [
+            run-j: try [to-json :run-r]
+            rejoin ["OUT " runs " " either error? :run-j [mold :run-r] [run-j]]
+        ]
+    ]
+    global graph g [caption name]
+]

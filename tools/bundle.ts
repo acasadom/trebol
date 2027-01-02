@@ -7,7 +7,10 @@
 // anything else (the app's backend, package.json, dotfiles) stays out. A package the app imports by
 // name (`import 'trebol-es`), found in node_modules as Node finds it, goes in too: its package.json
 // and its .trb, under node_modules/<name>/, where the page looks for them; a package's own version of
-// another goes under its own node_modules/, as on disk.
+// another goes under its own node_modules/, as on disk. A package whose module is JavaScript (an add-on, as
+// trebol-paint) has its .js and .mjs copied next to the page at that path, as the folder's own .js are: a
+// browser imports a script from a server, never from inside the page. So does a package of Trebol code whose
+// .trb imports a module of its own by file (trebol-graph's `import %dist/graph.js`): that module's folder goes.
 //
 // The page has only the fonts its own text needs beyond Latin: Latin and Latin Extended always, the
 // Cyrillic, Greek and Vietnamese files only when some .trb has one of their letters. Other letters
@@ -75,26 +78,34 @@ async function filesOf(root: string, skip: string): Promise<string[]> {
   return out.sort();
 }
 
-/** The packages a source imports by name: the lit-word after each `import`, at any depth. */
-function packagesIn(src: string): string[] {
+/**
+ * What a source imports, at any depth, as loaded (so not what a comment or a text says): packages by name, the
+ * lit-word after `import`, and JavaScript modules by file, the .js or .mjs file after it.
+ */
+function importsIn(src: string): { packages: string[]; scripts: string[] } {
+  const out = { packages: [] as string[], scripts: [] as string[] };
   let code;
   try {
     code = load(src);
   } catch {
-    return [];
+    return out;
   }
-  const out: string[] = [];
   const walk = (cells: readonly Cell[]): void => {
     for (let i = 0; i < cells.length; i++) {
       const c = cells[i]!;
       const next = cells[i + 1];
-      if (c.t === K.Word && spell(c.sym).toLowerCase() === 'import' && next?.t === K.LitWord) out.push(spell(next.sym));
-      else if (c.t === K.Block || c.t === K.Paren) walk(c.s.data.slice(c.i));
+      if (c.t === K.Word && spell(c.sym).toLowerCase() === 'import' && next !== undefined) {
+        if (next.t === K.LitWord) out.packages.push(spell(next.sym));
+        else if (next.t === K.File && /\.m?js$/i.test(text(next as StringCell))) out.scripts.push(text(next as StringCell));
+      } else if (c.t === K.Block || c.t === K.Paren) walk(c.s.data.slice(c.i));
     }
   };
   walk(code.s.data.slice(code.i));
   return out;
 }
+
+/** The packages a source imports by name. */
+const packagesIn = (src: string): string[] => importsIn(src).packages;
 
 /** The folder of a package: node_modules/<name> in `from` or the nearest folder above it that has one. */
 function packageDir(from: string, name: string): string {
@@ -110,8 +121,9 @@ function packageDir(from: string, name: string): string {
  * package goes where the page's own lookup finds it, going up from the importer as on disk, so a package that
  * keeps its own version of another in its node_modules gets that one, not the version the app has.
  */
-async function packagesOf(root: string, texts: Record<string, string>): Promise<Record<string, string>> {
+async function packagesOf(root: string, texts: Record<string, string>): Promise<{ texts: Record<string, string>; scripts: Array<{ from: string; to: string }> }> {
   const out: Record<string, string> = {};
+  const scripts: Array<{ from: string; to: string }> = [];
   // the folder on disk of each package taken, by its path in the page
   const placed = new Map<string, string>();
   const todo = Object.values(texts).flatMap(src => packagesIn(src).map(name => ({ name, from: root, at: '' })));
@@ -127,15 +139,48 @@ async function packagesOf(root: string, texts: Record<string, string>): Promise<
     if (was === dir) continue;
     if (was !== undefined) throw new Error(`two versions of the package ${name} would go in ${path}: ${was} and ${dir}`);
     placed.set(path, dir);
-    out[`${path}/package.json`] = await readFile(join(dir, 'package.json'), 'utf8');
-    for (const f of await filesOf(dir, '')) {
+    const json = await readFile(join(dir, 'package.json'), 'utf8');
+    out[`${path}/package.json`] = json;
+    const main = mainOf(json);
+    const js = main !== null && /\.m?js$/i.test(main);
+    if (js && !existsSync(join(dir, main))) {
+      throw new Error(`the package ${name} has no ${main}, the module its package.json names: build it first`);
+    }
+    const files = await filesOf(dir, '');
+    // a JavaScript module brings the scripts of its own folder (its chunks), not the package's tools; the module
+    // must be a plain file of the package, as filesOf takes no link
+    const own = js ? relative(dir, resolve(dir, main)).split(sep).join('/') : '';
+    if (js && !files.includes(own)) throw new Error(`the package ${name} names ${main} as its module, which is not a file of the package`);
+    const folderOf = (f: string): string => f.includes('/') ? f.slice(0, f.lastIndexOf('/') + 1) : '';
+    // the folders whose scripts go: the module's own, and those of the modules its .trb files import by file
+    const folders = new Set<string>(js ? [folderOf(own)] : []);
+    for (const f of files) {
       if (!f.endsWith('.trb') || f.endsWith('.test.trb')) continue;
       const src = await readFile(join(dir, f), 'utf8');
       out[`${path}/${f}`] = src;
-      for (const n of packagesIn(src)) todo.push({ name: n, from: dir, at: path });
+      const imports = importsIn(src);
+      for (const n of imports.packages) todo.push({ name: n, from: dir, at: path });
+      for (const m of imports.scripts) {
+        const to = relative(dir, resolve(dir, folderOf(f), m)).split(sep).join('/');
+        if (!files.includes(to)) throw new Error(`the package ${name} imports ${m} in ${f}, which is not a file of the package`);
+        folders.add(folderOf(to));
+      }
+    }
+    for (const f of files) {
+      if (/\.m?js$/i.test(f) && [...folders].some(d => f.startsWith(d))) scripts.push({ from: join(dir, f), to: `${path}/${f}` });
     }
   }
-  return out;
+  return { texts: out, scripts };
+}
+
+/** The "trebol" file a package.json names, or null when it names none. */
+function mainOf(json: string): string | null {
+  try {
+    const main = (JSON.parse(json) as { trebol?: unknown }).trebol;
+    return typeof main === 'string' ? main : null;
+  } catch {
+    return null;
+  }
 }
 
 /** The header's `title:`, `description:` (strings) and `icon:` (a file), as the page's head shows them. */
@@ -215,7 +260,7 @@ export async function buildApp(folder: string, out?: string, options: BuildOptio
   if (clash !== undefined) throw new Error(`${clash} would take the place of the runtime or its fonts; move it to build with --csp`);
   const texts: Record<string, string> = {};
   for (const f of sources) texts[f] = await readFile(join(root, f), 'utf8');
-  const packages = await packagesOf(root, texts);
+  const { texts: packages, scripts } = await packagesOf(root, texts);
   Object.assign(texts, packages);
 
   // the letters of the app choose its fonts
@@ -269,5 +314,12 @@ ${tail}`;
     await mkdir(dirname(join(dest, f)), { recursive: true });
     await cp(join(root, f), join(dest, f));
   }
-  return { page: join(dest, 'index.html'), size: (await stat(join(dest, 'index.html'))).size, sources: [...sources, ...Object.keys(packages).filter(f => f.endsWith('.trb'))], copied, split };
+  for (const s of scripts) {
+    await mkdir(dirname(join(dest, s.to)), { recursive: true });
+    await cp(s.from, join(dest, s.to));
+  }
+  return {
+    page: join(dest, 'index.html'), size: (await stat(join(dest, 'index.html'))).size,
+    sources: [...sources, ...Object.keys(packages).filter(f => f.endsWith('.trb'))], copied: [...copied, ...scripts.map(s => s.to)], split,
+  };
 }

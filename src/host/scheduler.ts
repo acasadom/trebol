@@ -5,6 +5,12 @@
 // task that returns `await` is parked until its promise settles. Event
 // handlers, `spawn` and timers all create new tasks here.
 //
+// The host repaints at quiet points: after a round in which no task is left in
+// the middle of its work because its slice ran out. A handler shows its changes
+// when it ends, waits (`wait 0` is the explicit one), or the debugger pauses
+// it; never half of them, unless it works longer than VALVE: then the page is
+// repainted anyway, about once per VALVE, so long work shows how far it went.
+//
 // Host resources (tasks, sockets, timers) are exposed to Trebol as handle!
 // cells holding only a kind and a numeric id; the objects live in a table
 // here, so no JS object is stored inside a Trebol value.
@@ -17,12 +23,19 @@ import {
 /** Steps a task runs before the scheduler yields to the host. */
 export const SLICE = 10_000;
 
+/** Milliseconds without a quiet point after which the host repaints anyway. */
+export const VALVE = 100;
+
+const clock: () => number = typeof performance !== 'undefined' ? () => performance.now() : () => Date.now();
+
 export interface HostTask {
   readonly id: number;
   readonly task: Task;
   state: 'ready' | 'waiting' | 'paused' | 'done' | 'failed' | 'cancelled';
   result: Cell;
   error: ObjectCell | null;
+  /** Its last slice ran out in the middle of its work: the page must not see it yet. */
+  midway: boolean;
   /** Aborts the operation the task is waiting on, if any. */
   abort: (() => void) | null;
   /** Called when the task finishes, fails or is cancelled. */
@@ -37,8 +50,17 @@ export interface Scheduler {
   onError: (e: ObjectCell, t: HostTask) => void;
   pumping: boolean;
   live: number;
-  /** Called after each round of slices: the browser host syncs the DOM here. */
-  afterPump: (() => void) | null;
+  /** Tasks whose last slice ran out in the middle of their work. */
+  midway: number;
+  /** When the program stopped being quiet, or last repainted through the valve; null while quiet. */
+  busySince: number | null;
+  /**
+   * Called after each round of slices that ends quiet (see `quiet`), and through the valve (`valve` true) after
+   * VALVE ms of long work: the browser host syncs the DOM here.
+   */
+  afterPump: ((valve: boolean) => void) | null;
+  /** Waiting for the next quiet point, after its `afterPump` (see `whenQuiet`). */
+  readonly quietWaiters: Array<() => void>;
   /** The debugger: every task started gets this probe, and a pause stops the whole scheduler (see `resumeDebug`). */
   probe: Probe | null;
   /** Called when a task pauses; the task is then `sch.paused` and nothing runs until `resumeDebug`. */
@@ -78,7 +100,7 @@ export function dropHandle(c: Cell): void {
 const schedulers = new WeakMap<Runtime, Scheduler>();
 
 export function makeScheduler(rt: Runtime, onError: Scheduler['onError']): Scheduler {
-  const sch: Scheduler = { rt, ready: [], byTask: new WeakMap(), onError, pumping: false, live: 0, afterPump: null, probe: null, onPause: null, paused: null };
+  const sch: Scheduler = { rt, ready: [], byTask: new WeakMap(), onError, pumping: false, live: 0, midway: 0, busySince: null, afterPump: null, quietWaiters: [], probe: null, onPause: null, paused: null };
   schedulers.set(rt, sch);
   return sch;
 }
@@ -100,7 +122,7 @@ export function schedulerOf(t: Task): Scheduler {
 export function spawn(sch: Scheduler, s: Series<Cell>, i = 0): HostTask {
   const task = newTask(sch.rt, s, i);
   task.probe = sch.probe;
-  const ht: HostTask = { id: nextId++, task, state: 'ready', result: UNSET, error: null, abort: null, watchers: [] };
+  const ht: HostTask = { id: nextId++, task, state: 'ready', result: UNSET, error: null, midway: false, abort: null, watchers: [] };
   sch.byTask.set(task, ht);
   sch.live++;
   sch.ready.push(ht);
@@ -146,7 +168,23 @@ function schedule(sch: Scheduler): void {
   defer(() => pump(sch));
 }
 
+/** Marks whether a task stopped in the middle of its work, keeping the scheduler's count. */
+function setMidway(sch: Scheduler, ht: HostTask, on: boolean): void {
+  if (ht.midway === on) return;
+  ht.midway = on;
+  sch.midway += on ? 1 : -1;
+}
+
+/**
+ * Whether the program is at a quiet point: no task stopped in the middle of its work because its slice ran out,
+ * or the debugger holds it. Only then may the page show what the tasks changed.
+ */
+export function quiet(sch: Scheduler): boolean {
+  return sch.midway === 0 || sch.paused !== null;
+}
+
 function finish(sch: Scheduler, ht: HostTask, state: HostTask['state']): void {
+  setMidway(sch, ht, false);
   ht.state = state;
   ht.abort = null;
   sch.live--;
@@ -157,6 +195,7 @@ function finish(sch: Scheduler, ht: HostTask, state: HostTask['state']): void {
 /** Runs one slice of a ready task; true if it yielded and has more to do. */
 function slice(sch: Scheduler, ht: HostTask): boolean {
   const r = run(ht.task, SLICE);
+  setMidway(sch, ht, r.k === 'yield');
   switch (r.k) {
     case 'done':
       ht.result = r.v;
@@ -212,8 +251,27 @@ function pump(sch: Scheduler): void {
       break;
     }
   }
-  sch.afterPump?.();
+  if (quiet(sch)) {
+    sch.busySince = null;
+    sch.afterPump?.(false);
+    // afterPump may start a reaction that runs out of its slices: then the quiet point is the next one
+    if (quiet(sch)) for (const w of sch.quietWaiters.splice(0)) w();
+  } else if (sch.busySince === null) {
+    sch.busySince = clock();
+  } else if (clock() - sch.busySince >= VALVE) {
+    // long work: the page shows how far it went, about once per valve
+    sch.busySince = clock();
+    sch.afterPump?.(true);
+  }
   if (sch.ready.length > 0) schedule(sch);
+}
+
+/** Resolves after the next quiet point's `afterPump`: the page then shows every task's work up to there. */
+export function whenQuiet(sch: Scheduler): Promise<void> {
+  return new Promise(resolve => {
+    sch.quietWaiters.push(resolve);
+    schedule(sch);
+  });
 }
 
 /** Lets the task the debugger paused go on, and with it the rest of the program. */
@@ -237,7 +295,7 @@ const NOW_SLICES = 10;
 export function runNow(sch: Scheduler, s: Series<Cell>, i = 0): HostTask {
   const task = newTask(sch.rt, s, i);
   task.probe = sch.probe;
-  const ht: HostTask = { id: nextId++, task, state: 'ready', result: UNSET, error: null, abort: null, watchers: [] };
+  const ht: HostTask = { id: nextId++, task, state: 'ready', result: UNSET, error: null, midway: false, abort: null, watchers: [] };
   sch.byTask.set(task, ht);
   sch.live++;
   // the debugger holds the program: this task goes on after the resume, in its turn

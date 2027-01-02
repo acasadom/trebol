@@ -12,7 +12,7 @@ import { swallowNextClick } from './swipe.ts';
 import type { MenuEntry } from './menus.ts';
 import { hostSorted } from './tables.ts';
 import { groupParent, treeTarget } from './trees.ts';
-import { syncDirty } from './sync.ts';
+import { repaintQuiet } from './sync.ts';
 
 /** Mounted faces that accept drops. */
 export const dropZones = new Set<Mounted>();
@@ -169,7 +169,7 @@ export const int = (n: number): Cell => ({ t: K.Integer, v: n });
 export async function reorder(m: Mounted, from: number, to: number, group?: HTMLElement, parent: Cell = NONE): Promise<void> {
   const had = document.activeElement !== null && document.activeElement !== document.body && m.el.contains(document.activeElement);
   await fire('ui-reorder', m.face, int(from + 1), int(to + 1), parent);
-  syncDirty();
+  await repaintQuiet();
   if (!had) return;
   const e = group !== undefined ? group.children[to] as HTMLElement | undefined : slots(m)[to - m.first];
   const focusable = e?.matches('[tabindex], button, a, input, textarea, select') ? e : e?.querySelector<HTMLElement>('[tabindex], button, a, input, textarea, select');
@@ -248,6 +248,8 @@ export function onPointerDown(ev: PointerEvent): void {
 export function onPointerMove(ev: PointerEvent): void {
   const d = dragging;
   if (d === null || ev.pointerId !== d.id) return;
+  // the button came up where the page never heard it: the drag is over, and lands nowhere
+  if (ev.buttons === 0) return endDrag(false);
   if (!d.on) {
     const far = Math.hypot(ev.clientX - d.x, ev.clientY - d.y) > 5;
     if (!far) return;

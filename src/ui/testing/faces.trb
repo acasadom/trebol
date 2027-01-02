@@ -193,7 +193,18 @@ test-face: function [action [word!] styles [block!] what /local f p] [
     foreach [f p] test-shown [
         if all [find styles f/style  test-called? f what] [append found reduce [f p]]
     ]
-    if empty? found [do make error! rejoin [action ": nothing on the screen is " mold what]]
+    if empty? found [
+        ; on show but of another style: say what it is, not that it is missing
+        foreach [f p] test-shown [
+            if test-called? f what [
+                do make error! rejoin [
+                    action ": " mold what " is " either find "aeiou" first form f/style ["an "] ["a "] f/style
+                    ", which " action " cannot be used on"
+                ]
+            ]
+        ]
+        do make error! rejoin [action ": nothing on the screen is " mold what]
+    ]
     if 2 < length? found [do make error! rejoin [action ": " (length? found) / 2 " faces on the screen are " mold what]]
     f: first found
     if any [f/disabled  f/inert  f/readonly] [do make error! rejoin [action ": " mold what " cannot be used now"]]

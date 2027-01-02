@@ -1,0 +1,31 @@
+Trebol [title: "Screen tests of widget events"]
+
+"widget events"
+[
+    signal "Net" 'select #(row: #(id: 3) kind: "node")
+    see "chose 3 node"
+    n: face-of "Net"
+    n/selected/id = 3
+]
+[
+    signal "Net" 'expand #(row: #(id: 7) kind: "edge")
+    see "expand 7 edge edge row 7"
+]
+[
+    signal "Net" 'menu #(row: #(id: 9) x: 10 y: 20)
+    see "nothing yet"
+    pick-menu "Net" "Open"
+    see "open on 9"
+]
+[
+    click "Fit"
+    see "none"
+]
+[
+    click "Wrong"
+]
+[
+    signal "Net" 'select #(row: [#(id: 5) #(id: 6)] kind: "many")
+    see "chose 2rows many"
+    2 = length? n: get in face-of "Net" 'selected
+]

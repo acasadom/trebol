@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { drawSvg } from '../src/host/draw.ts';
 import { tweenTo, tweenAt } from '../src/host/draw-tween.ts';
 import { all, block, castOf, casts, filters, near, ok, one, plainColor, ref, shapes, type El } from './draw-shadow-helpers.ts';
+import './paint.ts';
 
 describe('shadow: a drawing that moves (10-charts.md "A shadow that changes ... runs from its old offset, blur and color")', () => {
   /** The frame at a part of the way between two drawings on one canvas, or null if drawn at once. */

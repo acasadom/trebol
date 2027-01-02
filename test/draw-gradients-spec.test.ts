@@ -6,6 +6,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { load } from '../src/core/index.ts';
 import { drawSvg, type El } from '../src/host/draw.ts';
+import './paint.ts';
 
 type Spread = { x: number; y: number };
 const draw = (src: string, spread: Spread = { x: 1, y: 1 }, ids = 'tb-draw') =>

@@ -299,6 +299,10 @@ JavaScript does not catch it, it is reported as the error of any task nobody wai
 function and call it later, as often as it likes. Only a function given as an argument crosses this way: one
 inside a block or a map is left out, as JSON leaves it out.
 
+A JavaScript module can also teach Trebol something new, such as a command of the draw dialect: such a module
+is an add-on, and exports a function named `install` that `import` calls once. The
+[add-ons guide](../guides/addons.md) says what it gets and what it can add.
+
 ## A package
 
 Modules other people wrote come as packages, installed with npm as JavaScript ones are:

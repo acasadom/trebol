@@ -1,0 +1,59 @@
+Trebol [title: "Widget edges"]
+
+import %edge-el.js
+
+stylize [
+    probe: widget [
+        tag: "edge-probe"
+        selectedIds: none
+        src: none
+        facets: [selectedIds src]
+        actions: [Fit2 none big loop nope setHTMLUnsafe]
+    ]
+    pair: widget [tag: "edge-pair" picked: none facets: [picked]]
+]
+
+log: copy []
+note: func [x] [append/only log x  said/text: rejoin ["LOG " mold log]]
+good: "ok"
+show: func [x] [out/text: rejoin ["OUT " mold x]]
+tried: func [code [block!] /local r] [
+    either error? r: try code [out/text: rejoin ["ERR " form r]] [show r]
+]
+
+view [
+    global said: text "LOG []"
+    global out: text "OUT none"
+    p: probe "Probe" [title: "p"]
+        menu ["Open" open]
+        on-change [either value = "bad" [face/value: good] [good: value]  note reduce ['change value]]
+        on-menu [note reduce ['menu face/selected]]
+        on-slow [wait 0.3  note 'slow]
+        on-ping [note reduce ['ping event/detail]]
+    pr: pair on-change [
+        if value = "slow" [wait 0.3]
+        note reduce ['pair value face/picked]
+        ; handlers that write back while later changes wait their turn
+        switch value [
+            "A" [face/picked: 99]
+            "V" [face/value: "Vx"]
+            "late" [wait 0.3  face/picked: 77]
+            "Vlate" [wait 0.3  face/value: "Vy"]
+            "solo" [face/picked: 55]
+        ]
+    ]
+    button "Start" [p/value: good]
+    button "Ids" [p/selectedIds: [1 2]]
+    button "Show ids" [show p/selectedIds]
+    button "Src" [p/src: "javascript:alert(1)"]
+    button "Reset" [out/text: "OUT reset"]
+    button "Pair state" [show reduce [pr/value pr/picked]]
+    button "Act Fit2" [tried [act p 'fit2]]
+    button "Act none" [tried [act p 'none]]
+    button "Act big" [tried [act p 'big]]
+    button "Act loop" [tried [act p 'loop]]
+    button "Act nope" [tried [act p 'nope]]
+    button "Act html" [tried [act/with p 'setHTMLUnsafe ["<b id=planted>x</b>"]]]
+    button "Act direct" [tried [ui-act p 'insertAdjacentHTML ["beforeend" "<b id=planted>x</b>"]]]
+    button "Act unlisted direct" [tried [ui-act p 'personValue ["x"]]]
+]

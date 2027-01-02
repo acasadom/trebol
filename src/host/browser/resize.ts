@@ -144,6 +144,8 @@ function handle(node: HTMLElement, g0: Grid, i: number): HTMLElement {
   };
   h.addEventListener('pointerup', end);
   h.addEventListener('pointercancel', end);
+  // the handle lost the pointer (taken from the page, or released): its release would never come
+  h.addEventListener('lostpointercapture', end);
   h.addEventListener('dblclick', () => {
     const g = grid();
     g.widths[target(g, i)[0]] = null;

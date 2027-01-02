@@ -1,0 +1,45 @@
+; A widget's element speaks to the program: its events, the facets it keeps in step, the methods the program
+; may call on it. The host calls ui-widget-event and ui-facets; programs call act.
+
+ui-widget-event: function [
+    "Called by the host when the element of a widget sends an event other than change; detail is what it carries."
+    f name [word!] detail
+] [
+    fields: copy []
+    if map? :detail [
+        foreach k keys-of detail [
+            if all [word? k  not find [type detail] k] [append fields reduce [to set-word! k  quoted select detail k]]
+        ]
+    ]
+    append fields reduce [quote detail: quoted :detail]
+    row: either all [map? :detail  find keys-of detail 'row] [select detail 'row] [:detail]
+    switch name [
+        select [f/selected: :row]
+        menu [f/selected: :row  exit]
+    ]
+    ; any other event that carries a row runs its handler with that row, as on-expand on a node
+    either all [map? :detail  find keys-of detail 'row] [
+        if h: handler-for f to word! join "on-" name [
+            run-handler/with/on f h make object! append reduce [quote type: to lit-word! name] fields :row
+        ]
+    ] [fire-event f to word! join "on-" name fields]
+]
+
+ui-facets: function [
+    "Called by the host when a widget's element sent change: the facets it reads back, a block of name and value."
+    f facets [block!]
+] [
+    foreach [name v] facets [if in f name [set in f name :v]]
+]
+
+act: function [
+    "Asks the element of a widget to do something: calls its method of that name, one its style names in actions:, and gives what it answers."
+    face [object!]
+    name [word!] "A word of the face's actions"
+    /with args [block!] "The values passed to it"
+] [
+    unless all [block? face/actions  find face/actions name] [
+        do make error! rejoin ["act: " mold name " is not one of the actions of " either face/tag [face/tag] ["the face"]]
+    ]
+    ui-act face name either with [reduce args] [copy []]
+]

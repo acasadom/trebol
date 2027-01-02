@@ -96,6 +96,7 @@ ui/10-charts
 ui/11-testing
 ui/12-when-it-goes-wrong
 ui/13-styles-of-your-own
+ui/14-graphs
 ```
 
 ## Design with the mouse
@@ -150,6 +151,7 @@ reference/index
 
 from-rebol
 strict-csp
+guides/addons
 ```
 
 ```{toctree}

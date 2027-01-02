@@ -68,6 +68,8 @@ export const MEDIA = String.raw`
 .tb-orbit-node:hover .tb-orbit-halo, .tb-orbit-node:focus-visible .tb-orbit-halo { opacity: 1; }
 .tb-orbit-node text { pointer-events: none; fill: var(--tb-text); text-anchor: middle; dominant-baseline: middle; font-family: var(--tb-font); }
 .tb-orbit-node .tb-orbit-count { fill: var(--tb-muted); }
+/* a bubble's name, under its circle for a neighbour, picks it as the circle does: the box round the words, gaps too */
+.tb-orbit-node .tb-orbit-title { pointer-events: visiblePainted; pointer-events: bounding-box; }
 .tb-orbit-line, .tb-orbit-step { fill: none; vector-effect: non-scaling-stroke; pointer-events: none; }
 .tb-orbit-line { stroke-width: 1; }
 .tb-orbit-step { stroke-linecap: round; }

@@ -8,6 +8,11 @@ wide and the size of the page's text. Colors are the theme's, so a drawing looks
 roles `primary`, `accent`, `danger`, `success`, `warning`, `muted`, `text`, `border`, `border-strong` (a line
 that must be seen), `surface`, `raised` (the color of a card) and `bg`, or Red's color words. A canvas with `stretch` spreads its points across its width,
 and only its points: radii, sizes of ellipses and arcs, widths of lines and text stay what they say.
+
+Gradients (`linear` and `radial` after a pen), [`shadow`](#draw-shadow), [`clip`](#draw-clip) and
+[`image`](#draw-image) are paint, which comes from the add-on package `trebol-paint`: `npm install trebol-paint`,
+then `import 'trebol-paint` before the first drawing that paints (see [Paint, an add-on](../ui/10-charts.md)).
+Without it they are errors: a command the drawing does not know, or a pen that is not a color.
 A radius of a shape, the size of an ellipse or of text, or the width of a line below 0 counts as 0 (a gradient's
 radius below 0 is an error), and a number past 1e15 either way counts as 1e15.
 A set-word before a command names what it draws, as Red marks a place in the block: `sun: circle 60x60 20`.
@@ -111,7 +116,7 @@ Makes the rest of the drawing bigger or smaller, by x and y; with one number, by
 
 ## shadow
 
-A shadow under every shape drawn after it, text too: `shadow 0x4 8 0 black 20%`. The offset is how far it
+From the add-on `trebol-paint` (`import 'trebol-paint`). A shadow under every shape drawn after it, text too: `shadow 0x4 8 0 black 20%`. The offset is how far it
 falls; then, each optional, how much it is blurred, how much bigger than the shape it is (less than 0 makes it
 smaller), and its color, with a percent for how much of it shows; black, a third of it showing, when no color
 is given. `inset` casts it inside the shape, over it. Each `shadow` adds one to those in force, the first on
@@ -127,7 +132,7 @@ number, color or `inset` ends the shadow and is read as the next command.
 
 ## clip
 
-Shows the shapes drawn after it only inside a box: `clip 10x10 90x50`, two corners in the canvas's own space.
+From the add-on `trebol-paint` (`import 'trebol-paint`). Shows the shapes drawn after it only inside a box: `clip 10x10 90x50`, two corners in the canvas's own space.
 Then, optional, how the box joins the clip in force: `replace` (the default) starts over, `intersect` keeps
 what both share, `union` both together, `xor` what only one of them covers and `exclude` the clip in force
 without the box. With a block after it, only the block is clipped; without one, the rest of the drawing,
@@ -140,7 +145,7 @@ part of the canvas past the clip shows them wrong, and under `scale 0.000001` th
 
 ## image
 
-Draws a picture: a file, a url or a word set to one, `image %logo.png 10x10 90x70`. With two corners it is
+From the add-on `trebol-paint` (`import 'trebol-paint`). Draws a picture: a file, a url or a word set to one, `image %logo.png 10x10 90x70`. With two corners it is
 stretched to their box; with one it is its own size there; with none, its own size at `0x0`. Then, optional,
 `crop offset size` shows only that part of it, in its own pixels, and a percent shows that much of it.
 Shadows, clips and transforms apply to it as to a shape, and its address goes through the same asset hook as

@@ -33,9 +33,20 @@ import { output, runSource, report, startHost, startUi } from '../src/host/index
 import { Repl, consoleHost, PROMPT, MORE } from '../tools/console.ts';
 import { startSupplier } from '../docs/_servers/supplier.ts';
 import { installWorkshop } from '../docs/_servers/workshop.ts';
+import { extendDraw } from '../src/host/draw-ext.ts';
 
 const DOCS = fileURLToPath(new URL('../docs/', import.meta.url));
 const ROOT = join(DOCS, '..');
+const ADDONS = join(ROOT, 'addons');
+const PACKAGES = 'file:///node_modules/';
+/** The add-on package folder an address of the live pages' node_modules is in, and the path inside it. */
+function addOn(href: string): { dir: string; name: string; rest: string } | null {
+  if (!href.startsWith(PACKAGES)) return null;
+  const [pkg, ...rest] = href.slice(PACKAGES.length).split('/');
+  if (pkg === undefined || !pkg.startsWith('trebol-')) return null;
+  const name = pkg.slice('trebol-'.length);
+  return { dir: join(ADDONS, name), name, rest: rest.join('/') };
+}
 
 // what the browser host does, done here without a page: a view is drawn, nothing more
 let shown = 0;
@@ -124,10 +135,22 @@ async function runApp(code: string, where: string): Promise<void> {
   // Trebol's own files only: a live example runs in a page of its own, with nothing next to it to import
   const loader = {
     base: 'file:///',
-    read: (href: string) => readFile(fileURLToPath(href), 'utf8'),
-    // its JavaScript is in docs/_media, which the site copies next to each live page
-    importJs: (href: string) => import(pathToFileURL(join(DOCS, '_media', basename(new URL(href).pathname))).href),
+    // the add-on packages, as the site puts them in the live pages' folder (tools/site.ts)
+    read: (href: string) => {
+      const a = addOn(href);
+      return readFile(a !== null ? join(a.dir, a.rest) : fileURLToPath(href), 'utf8');
+    },
+    // its JavaScript is in docs/_media, which the site copies next to each live page; an add-on's is its source,
+    // a new copy each time so each app that imports it installs it
+    importJs: async (href: string) => {
+      const a = addOn(href);
+      return a !== null
+        ? { ...await import(pathToFileURL(join(a.dir, 'src', `${a.name}.ts`)).href) as Record<string, unknown> }
+        : import(pathToFileURL(join(DOCS, '_media', basename(new URL(href).pathname))).href);
+    },
   };
+  // each example starts without paint: one that draws with it says `import 'trebol-paint`
+  extendDraw({ name: 'paint' });
   const host = startHost({ onError: e => { failed = e; }, loader });
   await startUi(host);
   const before = shown;

@@ -1,0 +1,49 @@
+Trebol [title: "A graph in screen tests"]
+
+import 'trebol-graph
+
+start-nodes: [
+    #(id: 1 labels: [Customer] name: "Ada Lovelace")
+    #(id: 2 labels: [Customer] name: "Grace Hopper")
+    #(id: 3 labels: [Bike] name: "Road bike")
+    #(id: 4 labels: [Bike] name: "Cargo bike")
+    #(id: 5 labels: [Repair] name: "Rear brake")
+    #(id: 6 labels: [Part] name: "Brake pads")
+]
+start-edges: [
+    #(id: 10 type: RIDES from: 1 to: 3)
+    #(id: 11 type: RIDES from: 2 to: 4)
+    #(id: 12 type: RIDES from: 2 to: 3)
+    #(id: 13 type: NEEDS from: 3 to: 5)
+    #(id: 14 type: USES from: 5 to: 6)
+]
+
+view [
+    global said: text "Nothing chosen"
+    global expanded: text "Nothing expanded"
+    global picked: text "Nothing picked"
+    global graph shop "Nothing in the workshop yet" [
+        caption name
+        label Customer [color teal]
+        label Bike [color orange size-by repairs 10 28]
+        type NEEDS [color red]
+        type RIDES [caption none]
+    ] menu ["Open" open "Unpin" unpin] on-select [
+        said/text: case [
+            none? row [reform ["Chose nothing" mold event/kind]]
+            event/kind = "many" [reform [length? row "chosen"]]
+            event/kind = "edge" [reform ["Edge" row/id "of type" row/type]]
+            true [reform ["Node" row/id row/name]]
+        ]
+    ] on-expand [
+        expanded/text: reform ["Expanded" row/id]
+        append shop/nodes make map! reduce ['id 100 + row/id 'labels [Part] 'name "More"]
+        append shop/edges make map! reduce ['id 200 + row/id 'type 'USES 'from row/id 'to 100 + row/id]
+        shop/nodes: shop/nodes  shop/edges: shop/edges
+    ] on-menu [picked/text: reform ["Picked" event/picked "on" shop/selected/id]]
+    button "Load" [shop/nodes: copy/deep start-nodes  shop/edges: copy/deep start-edges]
+    button "Mark" [shop/highlight: #(nodes: [1 3] edges: [10])  shop/hide: #(nodes: [6])]
+    button "Clear marks" [shop/highlight: none  shop/hide: #()]
+    button "Place" [shop/positions: reduce [reduce [1 -120.5 40.0 false] reduce [3 80.0 -12.5 true]]]
+    button "Fit" [said/text: reform ["Fit gave" mold act shop 'fit]]
+]

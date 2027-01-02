@@ -24,3 +24,6 @@ export function laterThen(f, x) { setTimeout(() => { f(x).then(v => v); }, 0); }
 export function laterThenCatch(f, x) { setTimeout(() => { f(x).then(v => v, () => {}); }, 0); }
 export function laterCatch(f, x) { setTimeout(() => { f(x).catch(() => {}); }, 0); }
 export function laterThenOkCatch(f, x) { setTimeout(() => { f(x).then(v => v).catch(() => {}); }, 0); }
+
+export function same(x) { return x; }
+export async function back(f, x) { return f(x); }

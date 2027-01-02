@@ -12,6 +12,7 @@ import { tweenTo, tweenAt } from '../src/host/draw-tween.ts';
 import { times, inverse, IDENTITY, type Matrix } from '../src/host/draw-matrix.ts';
 import { all, apply, block, clipsLet, draw, inBox, parseTransform, path, valid, ref, type El, type Pt, type Spread } from './draw-clip-helpers.ts';
 import { castOf, casts, filterOf } from './draw-shadow-helpers.ts';
+import './paint.ts';
 
 // ---------- reading a picture out of the SVG ----------
 

@@ -1,0 +1,8 @@
+Trebol [title: "Paint"]
+
+import 'trebol-paint
+
+view [
+    canvas 100x60 "First" [pen off fill-pen linear black white box 0x0 100x60 shadow 0x4 clip 0x0 50x60 [box 0x0 100x60]]
+    canvas 100x60 "Second" [pen off fill-pen linear black white box 0x0 100x60 shadow 0x4 clip 0x0 50x60 [box 0x0 100x60]]
+]

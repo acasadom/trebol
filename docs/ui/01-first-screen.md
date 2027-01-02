@@ -193,6 +193,15 @@ The tag names an exact version and gives the hash of its `trebol.js` (`integrity
 served another file, the browser would refuse to run it. To move to a newer version, change the version in the URL
 and the hash with it; the README of each version has both.
 
+A page like this has no `node_modules/` folder, so an add-on package such as `trebol-paint` comes from the CDN
+too, by its address, with the same version as Trebol:
+
+```text
+import https://cdn.jsdelivr.net/npm/trebol-paint@0.13.0/dist/paint.js
+```
+
+`import` takes no hash, so this line trusts the CDN as a tag without `integrity` would.
+
 ## What's next
 
 The shop's first real screen books a repair in: a customer, a bike, a price and a due date. The

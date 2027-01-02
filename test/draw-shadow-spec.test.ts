@@ -6,6 +6,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { all, castOf, casts, draw, filterOf, filters, near, ok, one, path, plainColor, ref, shapes, type Cast, type El } from './draw-shadow-helpers.ts';
+import './paint.ts';
 
 describe('shadow: what it casts (21-draw.md shadow)', () => {
   test('the reference example: offset 0x4, blur 8, spread 0, black 20%', () => {
